@@ -20,6 +20,7 @@ import argparse
 import hashlib
 import json
 import os
+import re
 import shlex
 import socket
 import subprocess
@@ -35,6 +36,10 @@ from typing import Any, Callable
 MODEL = "ext:echo"
 NODE_NAME = "conformance"
 CHANGE_YOUR_MIND = "change your mind"
+
+
+# "(Current time for the user: 5:47 PM AKST, Sunday.)" and the blank line after it.
+TIME_NOTE = re.compile(r"\A\(Current time for the user: [^)]*\)\s*")
 
 
 class ScriptedModel(BaseHTTPRequestHandler):
@@ -59,11 +64,15 @@ class ScriptedModel(BaseHTTPRequestHandler):
         last = [m for m in req["messages"] if m["role"] == "user"][-1]["content"]
         if isinstance(last, list):
             last = " ".join(p.get("text", "") for p in last if isinstance(p, dict))
+        # Core puts the user's local time ahead of each question (core #1524);
+        # the scripted model answers the question alone.
+        last = TIME_NOTE.sub("", last, count=1)
         text = "You said: " + last
         # The default profile can't use this tool, and Core says so: the next message is that.
         if last == CHANGE_YOUR_MIND:
             text = 'Let me check. {"tool_call":{"id":"git.status","args":{}}}'
-        elif any(m["role"] == "user" and m["content"] == CHANGE_YOUR_MIND for m in req["messages"]):
+        elif any(m["role"] == "user" and isinstance(m["content"], str) and TIME_NOTE.sub("", m["content"], count=1) == CHANGE_YOUR_MIND
+                 for m in req["messages"]):
             text = "All clean."
         usage = {"prompt_tokens": 3, "completion_tokens": len(text.split()), "total_tokens": 3 + len(text.split())}
         if not req.get("stream"):
