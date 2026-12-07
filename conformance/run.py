@@ -71,7 +71,8 @@ class ScriptedModel(BaseHTTPRequestHandler):
         # The default profile can't use this tool, and Core says so: the next message is that.
         if last == CHANGE_YOUR_MIND:
             text = 'Let me check. {"tool_call":{"id":"git.status","args":{}}}'
-        elif any(m["role"] == "user" and m["content"] == CHANGE_YOUR_MIND for m in req["messages"]):
+        elif any(m["role"] == "user" and isinstance(m["content"], str) and TIME_NOTE.sub("", m["content"], count=1) == CHANGE_YOUR_MIND
+                 for m in req["messages"]):
             text = "All clean."
         usage = {"prompt_tokens": 3, "completion_tokens": len(text.split()), "total_tokens": 3 + len(text.split())}
         if not req.get("stream"):
