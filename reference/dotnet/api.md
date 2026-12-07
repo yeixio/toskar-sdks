@@ -1081,6 +1081,22 @@ GGUF models LM Studio, Ollama (through its manifests), llama.cpp, and GPT4All al
 Task<M.FoundModels> FindModelsInOtherAppsAsync(CancellationToken cancellationToken = default)
 ```
 
+### ForgetOwnAvatarAsync()
+
+Go back to the default character
+
+```csharp
+Task ForgetOwnAvatarAsync(CancellationToken cancellationToken = default)
+```
+
+### ForgetOwnThinkingSoundAsync()
+
+Go back to the bubbles
+
+```csharp
+Task ForgetOwnThinkingSoundAsync(CancellationToken cancellationToken = default)
+```
+
 ### GetAboutAsync()
 
 AGPL corresponding-source offer
@@ -1455,6 +1471,26 @@ Whether sign-in with an OpenID Connect provider is offered (#206)
 
 ```csharp
 Task<M.OIDCInfo> GetOIDCAsync(CancellationToken cancellationToken = default)
+```
+
+### GetOwnAvatarAsync()
+
+Your own voice chat avatar
+
+The picture voice chat shows when voice_avatar is "own" (#1477, contract 1.138), as cleaned SVG. Parts with the ids body, eye-left, eye-right and mouth move; mouth-open, when there is one, shows while the mouth is open.
+
+```csharp
+Task<byte[]> GetOwnAvatarAsync(CancellationToken cancellationToken = default)
+```
+
+### GetOwnThinkingSoundAsync()
+
+Your own thinking sound
+
+The sound voice chat, the phone, the car and the door play in place of the bubbles while an answer is on its way (#1484, contract 1.137), as a 24 kHz mono WAV.
+
+```csharp
+Task<byte[]> GetOwnThinkingSoundAsync(CancellationToken cancellationToken = default)
 ```
 
 ### GetPersonalizationAsync()
@@ -2468,6 +2504,16 @@ When the relay says the Stripe subscription bought here is tied to another route
 Task MoveSubscriptionAsync(CancellationToken cancellationToken = default)
 ```
 
+### MyCarAvatarAsync()
+
+Your own avatar as the car shows it (apps
+
+CarPlay can't draw SVG, so the computer draws your own avatar's loops for its voice screen: 10 frames while listening, 8 while thinking and 6 while answering, each a 240-pixel PNG in base64, posed as the phone poses it. Paired devices may use it (contract 1.141).
+
+```csharp
+Task<M.CarAvatar> MyCarAvatarAsync(CancellationToken cancellationToken = default)
+```
+
 ### OidcCallbackAsync(state, code)
 
 Where the provider sends people back (#206)
@@ -3452,6 +3498,34 @@ Parameters:
 
 ```csharp
 Task<JsonObject> SetMyPreferencesAsync(M.SetMyPreferencesRequest body, CancellationToken cancellationToken = default)
+```
+
+### SetOwnAvatarAsync(body)
+
+Keep your own voice chat avatar
+
+An SVG of at most 200 KB. Toskar keeps shapes, paths, gradients, clipping and embedded PNG, JPEG or WebP pictures, and leaves out everything else, such as scripts, fonts and links to other sites. It then shows the picture in voice chat. Refused with INVALID_AVATAR when it isn't usable SVG, and with AVATAR_UPLOADS_OFF when an Admin turned uploads off for Members.
+
+Parameters:
+
+- `body`: The request.
+
+```csharp
+Task<M.OwnAvatarSaved> SetOwnAvatarAsync(string body, CancellationToken cancellationToken = default)
+```
+
+### SetOwnThinkingSoundAsync(body)
+
+Keep your own thinking sound
+
+A 16-bit PCM WAV recording, at most 8 MB. Toskar trims the silence around it, keeps at most 1.5 seconds, fades it in and out, and makes it as soft as the bubbles. A silent or unreadable file is refused with INVALID_SOUND.
+
+Parameters:
+
+- `body`: The request.
+
+```csharp
+Task SetOwnThinkingSoundAsync(byte[] body, CancellationToken cancellationToken = default)
 ```
 
 ### SetPersonalizationAsync(body)

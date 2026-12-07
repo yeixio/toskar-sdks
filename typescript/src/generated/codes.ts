@@ -34,6 +34,8 @@ export const ErrorCodes = {
   /** The run took longer than {{minutes}} minutes and was stopped. Try a faster model or a shorter prompt. */
   AUTOMATION_TIMEOUT: 'AUTOMATION_TIMEOUT',
   /** {{detail}} */
+  AVATAR_UPLOADS_OFF: 'AVATAR_UPLOADS_OFF',
+  /** {{detail}} */
   BAD_REQUEST: 'BAD_REQUEST',
   /** The Toskar service sent an answer the app couldn't read (HTTP {{status}}). Try again; if it keeps happening, report it. */
   BAD_RESPONSE: 'BAD_RESPONSE',
@@ -168,6 +170,8 @@ export const ErrorCodes = {
   /** {{detail}} */
   INTERNAL_ERROR: 'INTERNAL_ERROR',
   /** {{detail}} */
+  INVALID_AVATAR: 'INVALID_AVATAR',
+  /** {{detail}} */
   INVALID_BODY: 'INVALID_BODY',
   /** Send one of parent_id, retry_of, or edit_of, with the chat's conversation_id. */
   INVALID_BRANCH: 'INVALID_BRANCH',
@@ -185,6 +189,8 @@ export const ErrorCodes = {
   INVALID_RETENTION: 'INVALID_RETENTION',
   /** “{{value}}” isn't a valid value for {{setting}}. */
   INVALID_SETTING: 'INVALID_SETTING',
+  /** {{detail}} */
+  INVALID_SOUND: 'INVALID_SOUND',
   /** That voice isn't one {{language}} can be read in here. */
   INVALID_VOICE: 'INVALID_VOICE',
   /** This link has expired or was already used. Ask for a new one. */
@@ -537,6 +543,8 @@ export const ErrorCodes = {
   RUN_NOT_FOUND: 'RUN_NOT_FOUND',
   /** This copy of Toskar runs in the macOS App Sandbox, which can't run a Python environment it downloads. */
   SANDBOXED: 'SANDBOXED',
+  /** {{detail}} */
+  SAVE_FAILED: 'SAVE_FAILED',
   /** Couldn't reach the local Toskar service ({{detail}}). If this is the desktop app, quit and reopen it so the service restarts. */
   SERVICE_UNREACHABLE: 'SERVICE_UNREACHABLE',
   /** Couldn't read settings. */
@@ -607,6 +615,8 @@ export const ErrorCodes = {
   TOOL_TEST_FAILED: 'TOOL_TEST_FAILED',
   /** {{detail}} */
   TOOL_UPDATE_FAILED: 'TOOL_UPDATE_FAILED',
+  /** {{detail}} */
+  TOO_LARGE: 'TOO_LARGE',
   /** Training was cancelled. */
   TRAINING_CANCELLED: 'TRAINING_CANCELLED',
   /** There's no active person to give their data to. */

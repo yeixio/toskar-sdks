@@ -137,6 +137,10 @@ One method per route, named after its operation in Core's API spec. `AsyncToskar
 | `sign_out_mcpserver(id: str)` | `POST /api/v1/mcp/servers/{id}/sign-out` | Forget the tool source's sign-in |
 | `mcp_share()` | `GET /api/v1/mcp/share` | The address and command other apps use to reach Toskar's MCP server |
 | `get_me()` | `GET /api/v1/me` | Who the request is from (#206) |
+| `get_own_avatar()` | `GET /api/v1/me/avatar` | Your own voice chat avatar |
+| `set_own_avatar()` | `PUT /api/v1/me/avatar` | Keep your own voice chat avatar |
+| `forget_own_avatar()` | `DELETE /api/v1/me/avatar` | Go back to the default character |
+| `my_car_avatar()` | `GET /api/v1/me/avatar/car` | Your own avatar as the car shows it (apps |
 | `disconnect_this_device()` | `DELETE /api/v1/me/device` | Disconnect this device, with its companions (#766) |
 | `list_my_devices()` | `GET /api/v1/me/devices` | Your connected devices (#206) |
 | `add_companion_device(*, body: dict[str, Any])` | `POST /api/v1/me/devices` | Connect a companion device, such as a watch with its phone |
@@ -146,6 +150,9 @@ One method per route, named after its operation in Core's API spec. `AsyncToskar
 | `get_push_status()` | `GET /api/v1/me/push` | Push to the Toskar app on this device (#460) |
 | `register_push(*, body: dict[str, Any])` | `PUT /api/v1/me/push` | Register this device's push handle |
 | `unregister_push()` | `DELETE /api/v1/me/push` | Stop pushes to this device |
+| `get_own_thinking_sound()` | `GET /api/v1/me/thinking-sound` | Your own thinking sound |
+| `set_own_thinking_sound()` | `PUT /api/v1/me/thinking-sound` | Keep your own thinking sound |
+| `forget_own_thinking_sound()` | `DELETE /api/v1/me/thinking-sound` | Go back to the bubbles |
 | `list_memories()` | `GET /api/v1/memory` | Memories and the categories they can have |
 | `add_memory(*, body: dict[str, Any])` | `POST /api/v1/memory` | Add a memory; an existing equal memory is returned instead |
 | `update_memory(id: str, *, body: dict[str, Any])` | `PATCH /api/v1/memory/{id}` | Edit, turn off, or keep a memory on this computer only |

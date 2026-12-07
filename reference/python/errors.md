@@ -26,6 +26,7 @@ except ToskarError as err:
 | `AUTOMATION_RUNNING` | This automation is already running. Its result will appear here when it finishes. |
 | `AUTOMATION_RUN_IN_PROGRESS` | This run is still going. Remove it once it finishes. |
 | `AUTOMATION_TIMEOUT` | The run took longer than {{minutes}} minutes and was stopped. Try a faster model or a shorter prompt. |
+| `AVATAR_UPLOADS_OFF` |  |
 | `BAD_REQUEST` |  |
 | `BAD_RESPONSE` | The Toskar service sent an answer the app couldn't read (HTTP {{status}}). Try again; if it keeps happening, report it. |
 | `BENCHMARK_LIST_FAILED` | Couldn't list benchmarks. |
@@ -93,6 +94,7 @@ except ToskarError as err:
 | `HUGGINGFACE_TOKEN_INVALID` | That isn't a Hugging Face token. Copy a read token from huggingface.co/settings/tokens; it starts with hf_. |
 | `INSTALL_FAILED` |  |
 | `INTERNAL_ERROR` |  |
+| `INVALID_AVATAR` |  |
 | `INVALID_BODY` |  |
 | `INVALID_BRANCH` | Send one of parent_id, retry_of, or edit_of, with the chat's conversation_id. |
 | `INVALID_CONVERSATION_IDS` | Name 1 to {{max}} chats to delete. |
@@ -102,6 +104,7 @@ except ToskarError as err:
 | `INVALID_RATING` | A rating is 1 to 5 stars, with reasons from the list. |
 | `INVALID_RETENTION` |  |
 | `INVALID_SETTING` | “{{value}}” isn't a valid value for {{setting}}. |
+| `INVALID_SOUND` |  |
 | `INVALID_VOICE` | That voice isn't one {{language}} can be read in here. |
 | `INVITE_INVALID` | This link has expired or was already used. Ask for a new one. |
 | `JOIN_BAD_REQUEST` |  |
@@ -278,6 +281,7 @@ except ToskarError as err:
 | `RUNTIME_SETUP_FAILED` | {{runtime}} couldn't be set up, so the model can't start ({{reason}}). Check this computer's internet connection, then choose Start again. |
 | `RUN_NOT_FOUND` | That run isn't recorded, or its record was removed. |
 | `SANDBOXED` | This copy of Toskar runs in the macOS App Sandbox, which can't run a Python environment it downloads. |
+| `SAVE_FAILED` |  |
 | `SERVICE_UNREACHABLE` | Couldn't reach the local Toskar service ({{detail}}). If this is the desktop app, quit and reopen it so the service restarts. |
 | `SETTINGS_READ_FAILED` | Couldn't read settings. |
 | `SETTINGS_UPDATE_FAILED` | Couldn't update settings. |
@@ -313,6 +317,7 @@ except ToskarError as err:
 | `TOOL_SOURCE_ENTRY_NOT_FOUND` | That gallery entry or app setting wasn't found. |
 | `TOOL_TEST_FAILED` |  |
 | `TOOL_UPDATE_FAILED` |  |
+| `TOO_LARGE` |  |
 | `TRAINING_CANCELLED` | Training was cancelled. |
 | `TRANSFER_INVALID` | There's no active person to give their data to. |
 | `TRIAL_FAILED` | Couldn't try that message. Check the topic controls and that a model is ready. |

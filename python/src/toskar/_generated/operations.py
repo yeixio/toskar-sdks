@@ -1132,6 +1132,35 @@ class Api:
         """
         return self._client._request("GET", f"/api/v1/me", query={}, body=None, answer=models.Me, read="json")
 
+    def get_own_avatar(self) -> bytes:
+        """Your own voice chat avatar
+
+        The picture voice chat shows when voice_avatar is "own" (#1477, contract 1.138), as cleaned SVG. Parts with the ids body, eye-left, eye-right and mouth move; mouth-open, when there is one, shows while the mouth is open.
+        """
+        return self._client._request("GET", f"/api/v1/me/avatar", query={}, body=None, answer=None, read="bytes")
+
+    def set_own_avatar(self) -> models.OwnAvatarSaved:
+        """Keep your own voice chat avatar
+
+        An SVG of at most 200 KB. Toskar keeps shapes, paths, gradients, clipping and embedded PNG, JPEG or WebP pictures, and leaves out everything else, such as scripts, fonts and links to other sites. It then shows the picture in voice chat. Refused with INVALID_AVATAR when it isn't usable SVG, and with AVATAR_UPLOADS_OFF when an Admin turned uploads off for Members.
+        """
+        return self._client._request(
+            "PUT", f"/api/v1/me/avatar", query={}, body=None, answer=models.OwnAvatarSaved, read="json"
+        )
+
+    def forget_own_avatar(self) -> None:
+        """Go back to the default character"""
+        return self._client._request("DELETE", f"/api/v1/me/avatar", query={}, body=None, answer=None, read="none")
+
+    def my_car_avatar(self) -> models.CarAvatar:
+        """Your own avatar as the car shows it (apps
+
+        CarPlay can't draw SVG, so the computer draws your own avatar's loops for its voice screen: 10 frames while listening, 8 while thinking and 6 while answering, each a 240-pixel PNG in base64, posed as the phone poses it. Paired devices may use it (contract 1.141).
+        """
+        return self._client._request(
+            "GET", f"/api/v1/me/avatar/car", query={}, body=None, answer=models.CarAvatar, read="json"
+        )
+
     def disconnect_this_device(self) -> None:
         """Disconnect this device, with its companions (#766)
 
@@ -1188,6 +1217,7 @@ class Api:
             suggest_models: Answers may offer a better-fitting model to install (#707)
             thinking_sound: Voice chat plays a soft chime while a spoken answer takes a while (#1334, contract 1.121); on by default
             voice_avatar: The character you see in voice chat, whose mouth moves with the spoken answer (#1369, contract 1.130); ratatoskr until you choose, and none for the plain circle (contract 1.135). "" from older apps means none Known values: ``, `none`, `ratatoskr`, `pebble`, `lumen`; others may be added.
+            voice_fillers
             notify_task_finish: Your finished automations notify you, with a push to your own phones and, for the Owner, a desktop notice (#1391, contract 1.128); until you choose, the Owner's choice. On by default
         """
         return self._client._request(
@@ -1218,6 +1248,28 @@ class Api:
     def unregister_push(self) -> None:
         """Stop pushes to this device"""
         return self._client._request("DELETE", f"/api/v1/me/push", query={}, body=None, answer=None, read="none")
+
+    def get_own_thinking_sound(self) -> bytes:
+        """Your own thinking sound
+
+        The sound voice chat, the phone, the car and the door play in place of the bubbles while an answer is on its way (#1484, contract 1.137), as a 24 kHz mono WAV.
+        """
+        return self._client._request(
+            "GET", f"/api/v1/me/thinking-sound", query={}, body=None, answer=None, read="bytes"
+        )
+
+    def set_own_thinking_sound(self) -> None:
+        """Keep your own thinking sound
+
+        A 16-bit PCM WAV recording, at most 8 MB. Toskar trims the silence around it, keeps at most 1.5 seconds, fades it in and out, and makes it as soft as the bubbles. A silent or unreadable file is refused with INVALID_SOUND.
+        """
+        return self._client._request("PUT", f"/api/v1/me/thinking-sound", query={}, body=None, answer=None, read="none")
+
+    def forget_own_thinking_sound(self) -> None:
+        """Go back to the bubbles"""
+        return self._client._request(
+            "DELETE", f"/api/v1/me/thinking-sound", query={}, body=None, answer=None, read="none"
+        )
 
     def list_memories(self) -> models.MemoryList:
         """Memories and the categories they can have"""
@@ -2463,6 +2515,7 @@ class Api:
             voice
             language
             speed: How fast to read, such as to preview a voice persona; omitted or 0 is the caller's persona's speed, or normal (#1319, contract 1.129)
+            format: wav (the default) is 16-bit PCM at 24 kHz; small is G.711 µ-law at 16 kHz, a third the size, for a watch (#1509, contract 1.140) Known values: `wav`, `small`; others may be added.
         """
         return self._client._request("POST", f"/api/v1/speech/say", query={}, body=body, answer=None, read="bytes")
 
@@ -4344,6 +4397,37 @@ class AsyncApi:
         """
         return await self._client._request("GET", f"/api/v1/me", query={}, body=None, answer=models.Me, read="json")
 
+    async def get_own_avatar(self) -> bytes:
+        """Your own voice chat avatar
+
+        The picture voice chat shows when voice_avatar is "own" (#1477, contract 1.138), as cleaned SVG. Parts with the ids body, eye-left, eye-right and mouth move; mouth-open, when there is one, shows while the mouth is open.
+        """
+        return await self._client._request("GET", f"/api/v1/me/avatar", query={}, body=None, answer=None, read="bytes")
+
+    async def set_own_avatar(self) -> models.OwnAvatarSaved:
+        """Keep your own voice chat avatar
+
+        An SVG of at most 200 KB. Toskar keeps shapes, paths, gradients, clipping and embedded PNG, JPEG or WebP pictures, and leaves out everything else, such as scripts, fonts and links to other sites. It then shows the picture in voice chat. Refused with INVALID_AVATAR when it isn't usable SVG, and with AVATAR_UPLOADS_OFF when an Admin turned uploads off for Members.
+        """
+        return await self._client._request(
+            "PUT", f"/api/v1/me/avatar", query={}, body=None, answer=models.OwnAvatarSaved, read="json"
+        )
+
+    async def forget_own_avatar(self) -> None:
+        """Go back to the default character"""
+        return await self._client._request(
+            "DELETE", f"/api/v1/me/avatar", query={}, body=None, answer=None, read="none"
+        )
+
+    async def my_car_avatar(self) -> models.CarAvatar:
+        """Your own avatar as the car shows it (apps
+
+        CarPlay can't draw SVG, so the computer draws your own avatar's loops for its voice screen: 10 frames while listening, 8 while thinking and 6 while answering, each a 240-pixel PNG in base64, posed as the phone poses it. Paired devices may use it (contract 1.141).
+        """
+        return await self._client._request(
+            "GET", f"/api/v1/me/avatar/car", query={}, body=None, answer=models.CarAvatar, read="json"
+        )
+
     async def disconnect_this_device(self) -> None:
         """Disconnect this device, with its companions (#766)
 
@@ -4402,6 +4486,7 @@ class AsyncApi:
             suggest_models: Answers may offer a better-fitting model to install (#707)
             thinking_sound: Voice chat plays a soft chime while a spoken answer takes a while (#1334, contract 1.121); on by default
             voice_avatar: The character you see in voice chat, whose mouth moves with the spoken answer (#1369, contract 1.130); ratatoskr until you choose, and none for the plain circle (contract 1.135). "" from older apps means none Known values: ``, `none`, `ratatoskr`, `pebble`, `lumen`; others may be added.
+            voice_fillers
             notify_task_finish: Your finished automations notify you, with a push to your own phones and, for the Owner, a desktop notice (#1391, contract 1.128); until you choose, the Owner's choice. On by default
         """
         return await self._client._request(
@@ -4432,6 +4517,30 @@ class AsyncApi:
     async def unregister_push(self) -> None:
         """Stop pushes to this device"""
         return await self._client._request("DELETE", f"/api/v1/me/push", query={}, body=None, answer=None, read="none")
+
+    async def get_own_thinking_sound(self) -> bytes:
+        """Your own thinking sound
+
+        The sound voice chat, the phone, the car and the door play in place of the bubbles while an answer is on its way (#1484, contract 1.137), as a 24 kHz mono WAV.
+        """
+        return await self._client._request(
+            "GET", f"/api/v1/me/thinking-sound", query={}, body=None, answer=None, read="bytes"
+        )
+
+    async def set_own_thinking_sound(self) -> None:
+        """Keep your own thinking sound
+
+        A 16-bit PCM WAV recording, at most 8 MB. Toskar trims the silence around it, keeps at most 1.5 seconds, fades it in and out, and makes it as soft as the bubbles. A silent or unreadable file is refused with INVALID_SOUND.
+        """
+        return await self._client._request(
+            "PUT", f"/api/v1/me/thinking-sound", query={}, body=None, answer=None, read="none"
+        )
+
+    async def forget_own_thinking_sound(self) -> None:
+        """Go back to the bubbles"""
+        return await self._client._request(
+            "DELETE", f"/api/v1/me/thinking-sound", query={}, body=None, answer=None, read="none"
+        )
 
     async def list_memories(self) -> models.MemoryList:
         """Memories and the categories they can have"""
@@ -5697,6 +5806,7 @@ class AsyncApi:
             voice
             language
             speed: How fast to read, such as to preview a voice persona; omitted or 0 is the caller's persona's speed, or normal (#1319, contract 1.129)
+            format: wav (the default) is 16-bit PCM at 24 kHz; small is G.711 µ-law at 16 kHz, a third the size, for a watch (#1509, contract 1.140) Known values: `wav`, `small`; others may be added.
         """
         return await self._client._request(
             "POST", f"/api/v1/speech/say", query={}, body=body, answer=None, read="bytes"

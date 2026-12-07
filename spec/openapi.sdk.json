@@ -2,7 +2,7 @@
   "openapi": "3.0.3",
   "info": {
     "title": "Toskar Control Plane API",
-    "version": "1.135",
+    "version": "1.141",
     "description": "Local AI control plane API for Toskar, its OpenAI-compatible routes, and its MCP server. On the default loopback bind no key is needed. When the daemon listens on any other address, every /api/v1, /v1, and /mcp route needs Authorization: Bearer YOUR_API_KEY; /about and /source do not. Errors are {\"error\": {\"code\", \"message\", \"details\"}}. docs/api.md describes the behavior of each route."
   },
   "servers": [
@@ -2005,6 +2005,211 @@
         }
       }
     },
+    "/api/v1/me/thinking-sound": {
+      "get": {
+        "summary": "Your own thinking sound",
+        "operationId": "getOwnThinkingSound",
+        "tags": [
+          "People"
+        ],
+        "description": "The sound voice chat, the phone, the car and the door play in place of the bubbles while an answer is on its way (#1484, contract 1.137), as a 24 kHz mono WAV.",
+        "responses": {
+          "200": {
+            "description": "The sound",
+            "content": {
+              "audio/wav": {
+                "schema": {
+                  "type": "string",
+                  "format": "binary"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "You haven't added one",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        }
+      },
+      "put": {
+        "summary": "Keep your own thinking sound",
+        "operationId": "setOwnThinkingSound",
+        "tags": [
+          "People"
+        ],
+        "description": "A 16-bit PCM WAV recording, at most 8 MB. Toskar trims the silence around it, keeps at most 1.5 seconds, fades it in and out, and makes it as soft as the bubbles. A silent or unreadable file is refused with INVALID_SOUND.",
+        "requestBody": {
+          "required": true,
+          "content": {
+            "audio/wav": {
+              "schema": {
+                "type": "string",
+                "format": "binary"
+              }
+            }
+          }
+        },
+        "responses": {
+          "204": {
+            "description": "Kept"
+          },
+          "400": {
+            "description": "Not a usable WAV",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        }
+      },
+      "delete": {
+        "summary": "Go back to the bubbles",
+        "operationId": "forgetOwnThinkingSound",
+        "tags": [
+          "People"
+        ],
+        "responses": {
+          "204": {
+            "description": "Removed, or there was none"
+          }
+        }
+      }
+    },
+    "/api/v1/me/avatar/car": {
+      "get": {
+        "summary": "Your own avatar as the car shows it (apps",
+        "description": "CarPlay can't draw SVG, so the computer draws your own avatar's loops for its voice screen: 10 frames while listening, 8 while thinking and 6 while answering, each a 240-pixel PNG in base64, posed as the phone poses it. Paired devices may use it (contract 1.141).",
+        "operationId": "myCarAvatar",
+        "tags": [
+          "People"
+        ],
+        "responses": {
+          "200": {
+            "description": "The frames",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/CarAvatar"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "NOT_FOUND when you haven't added your own avatar",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/me/avatar": {
+      "get": {
+        "summary": "Your own voice chat avatar",
+        "operationId": "getOwnAvatar",
+        "tags": [
+          "People"
+        ],
+        "description": "The picture voice chat shows when voice_avatar is \"own\" (#1477, contract 1.138), as cleaned SVG. Parts with the ids body, eye-left, eye-right and mouth move; mouth-open, when there is one, shows while the mouth is open.",
+        "responses": {
+          "200": {
+            "description": "The picture",
+            "content": {
+              "image/svg+xml": {
+                "schema": {
+                  "type": "string"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "You haven't added one",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        }
+      },
+      "put": {
+        "summary": "Keep your own voice chat avatar",
+        "operationId": "setOwnAvatar",
+        "tags": [
+          "People"
+        ],
+        "description": "An SVG of at most 200 KB. Toskar keeps shapes, paths, gradients, clipping and embedded PNG, JPEG or WebP pictures, and leaves out everything else, such as scripts, fonts and links to other sites. It then shows the picture in voice chat. Refused with INVALID_AVATAR when it isn't usable SVG, and with AVATAR_UPLOADS_OFF when an Admin turned uploads off for Members.",
+        "requestBody": {
+          "required": true,
+          "content": {
+            "image/svg+xml": {
+              "schema": {
+                "type": "string"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Kept",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/OwnAvatarSaved"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Not usable SVG",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "An Admin turned off adding your own avatar",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        }
+      },
+      "delete": {
+        "summary": "Go back to the default character",
+        "operationId": "forgetOwnAvatar",
+        "tags": [
+          "People"
+        ],
+        "responses": {
+          "204": {
+            "description": "Removed, or there was none"
+          }
+        }
+      }
+    },
     "/api/v1/me/preferences": {
       "patch": {
         "summary": "Save your own languages (#206)",
@@ -2042,6 +2247,9 @@
                   "voice_avatar": {
                     "type": "string",
                     "description": "The character you see in voice chat, whose mouth moves with the spoken answer (#1369, contract 1.130); ratatoskr until you choose, and none for the plain circle (contract 1.135). \"\" from older apps means none Known values: ``, `none`, `ratatoskr`, `pebble`, `lumen`; others may be added."
+                  },
+                  "voice_fillers": {
+                    "$ref": "#/components/schemas/VoiceFillers"
                   },
                   "notify_task_finish": {
                     "type": "boolean",
@@ -8561,6 +8769,111 @@
         }
       }
     },
+    "/api/v1/voice/turn": {
+      "post": {
+        "summary": "One tap-to-talk voice turn, over plain HTTPS (#1509)",
+        "description": "For a watch, which can't hold live voice mode's WebSocket. The body is the recording, a WAV file (16-bit PCM, mono, any rate, at most 4 MB). The server transcribes it, answers it in a chat of the caller's, and streams server-sent events: heard with what it heard, token with the answer as it's written, then done with the chat's id, to send as conversation_id with the next turn, and the answer's language for reading it aloud with POST /speech/say. A failure after the stream starts is an error event. Paired devices and watches may use it, with the voice capability (contract 1.140).",
+        "operationId": "voiceTurn",
+        "tags": [
+          "Chat"
+        ],
+        "parameters": [
+          {
+            "name": "conversation_id",
+            "in": "query",
+            "schema": {
+              "type": "string"
+            },
+            "description": "The chat to go on in, from the last turn's done; empty starts one"
+          },
+          {
+            "name": "language",
+            "in": "query",
+            "schema": {
+              "type": "string"
+            },
+            "description": "The language spoken, such as de; empty detects it"
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "audio/wav": {
+              "schema": {
+                "type": "string",
+                "format": "binary"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "The turn as server-sent events",
+            "content": {
+              "text/event-stream": {
+                "schema": {
+                  "type": "string"
+                },
+                "x-events": {
+                  "heard": {
+                    "$ref": "#/components/schemas/VoiceTurnHeard"
+                  },
+                  "token": {
+                    "$ref": "#/components/schemas/ChatToken"
+                  },
+                  "done": {
+                    "$ref": "#/components/schemas/VoiceTurnDone"
+                  },
+                  "error": {
+                    "$ref": "#/components/schemas/ErrorBody"
+                  }
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "BAD_REQUEST when the body isn't a 16-bit PCM WAV file",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "NOT_FOUND when conversation_id isn't one of the caller's chats",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "413": {
+            "description": "TOO_LARGE",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "SPEECH_UNAVAILABLE",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/api/v1/speech/say": {
       "post": {
         "summary": "Read a little text aloud in the computer's voice (#795)",
@@ -8593,6 +8906,10 @@
                     "minimum": 0.5,
                     "maximum": 2,
                     "description": "How fast to read, such as to preview a voice persona; omitted or 0 is the caller's persona's speed, or normal (#1319, contract 1.129)"
+                  },
+                  "format": {
+                    "type": "string",
+                    "description": "wav (the default) is 16-bit PCM at 24 kHz; small is G.711 µ-law at 16 kHz, a third the size, for a watch (#1509, contract 1.140) Known values: `wav`, `small`; others may be added."
                   }
                 }
               }
@@ -14287,6 +14604,71 @@
       }
     },
     "schemas": {
+      "CarAvatar": {
+        "type": "object",
+        "description": "Your own avatar's loops for CarPlay, 240-pixel PNGs in base64 (apps",
+        "required": [
+          "listening",
+          "thinking",
+          "answering"
+        ],
+        "properties": {
+          "listening": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          },
+          "thinking": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          },
+          "answering": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          }
+        }
+      },
+      "OwnAvatarSaved": {
+        "type": "object",
+        "required": [
+          "removed"
+        ],
+        "properties": {
+          "removed": {
+            "type": "integer",
+            "description": "How many parts Toskar left out of the picture",
+            "such as a script or a link to another site": null
+          }
+        }
+      },
+      "VoiceFillers": {
+        "type": "object",
+        "description": "Your own phrases that voice chat says while an answer waits on a tool, such as a web search (#1493, contract 1.136). Kinds are web, files, data, calendar, home, messages, code, media, other, and still (said when a tool is still running a while later); at most 50 a kind, 80 characters each.",
+        "properties": {
+          "replace": {
+            "type": "boolean",
+            "description": "Say only your phrases for the kinds you filled in, instead of adding them to Toskar's own"
+          },
+          "language": {
+            "type": "string",
+            "description": "The answer language your phrases are said in, such as en; empty for any"
+          },
+          "phrases": {
+            "type": "object",
+            "additionalProperties": {
+              "type": "array",
+              "items": {
+                "type": "string"
+              }
+            }
+          }
+        }
+      },
       "Feature": {
         "type": "object",
         "description": "A feature and whether it works here now (#1355)",
@@ -14415,6 +14797,10 @@
             "type": "number",
             "minimum": 0.5,
             "maximum": 2
+          },
+          "avatar": {
+            "type": "string",
+            "description": "The character voice mode shows while it reads, for people who chose none of their own: a built-in character or none; empty for the default (contract 1.139)"
           },
           "reads": {
             "type": "boolean",
@@ -19707,6 +20093,40 @@
           },
           "metrics": {
             "$ref": "#/components/schemas/GenerationMetrics"
+          }
+        }
+      },
+      "VoiceTurnHeard": {
+        "type": "object",
+        "description": "A voice turn's heard event: what speech to text heard, empty for nothing, and the language it was sure of, or empty (#1509).",
+        "required": [
+          "text",
+          "language"
+        ],
+        "properties": {
+          "text": {
+            "type": "string"
+          },
+          "language": {
+            "type": "string"
+          }
+        }
+      },
+      "VoiceTurnDone": {
+        "type": "object",
+        "description": "A voice turn's done event (#1509).",
+        "required": [
+          "conversation_id",
+          "language"
+        ],
+        "properties": {
+          "conversation_id": {
+            "type": "string",
+            "description": "The chat the answer is in; empty when nothing was heard on a first turn"
+          },
+          "language": {
+            "type": "string",
+            "description": "The answer's language, for reading it aloud; empty when unknown"
           }
         }
       },
