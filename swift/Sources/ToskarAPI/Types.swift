@@ -338,6 +338,51 @@ public protocol APIProtocol: Sendable {
     /// - Remark: HTTP `DELETE /api/v1/me/device`.
     /// - Remark: Generated from `#/paths//api/v1/me/device/delete(disconnectThisDevice)`.
     func disconnectThisDevice(_ input: Operations.DisconnectThisDevice.Input) async throws -> Operations.DisconnectThisDevice.Output
+    /// Your own thinking sound
+    ///
+    /// The sound voice chat, the phone, the car and the door play in place of the bubbles while an answer is on its way (#1484, contract 1.137), as a 24 kHz mono WAV.
+    ///
+    /// - Remark: HTTP `GET /api/v1/me/thinking-sound`.
+    /// - Remark: Generated from `#/paths//api/v1/me/thinking-sound/get(getOwnThinkingSound)`.
+    func getOwnThinkingSound(_ input: Operations.GetOwnThinkingSound.Input) async throws -> Operations.GetOwnThinkingSound.Output
+    /// Keep your own thinking sound
+    ///
+    /// A 16-bit PCM WAV recording, at most 8 MB. Toskar trims the silence around it, keeps at most 1.5 seconds, fades it in and out, and makes it as soft as the bubbles. A silent or unreadable file is refused with INVALID_SOUND.
+    ///
+    /// - Remark: HTTP `PUT /api/v1/me/thinking-sound`.
+    /// - Remark: Generated from `#/paths//api/v1/me/thinking-sound/put(setOwnThinkingSound)`.
+    func setOwnThinkingSound(_ input: Operations.SetOwnThinkingSound.Input) async throws -> Operations.SetOwnThinkingSound.Output
+    /// Go back to the bubbles
+    ///
+    /// - Remark: HTTP `DELETE /api/v1/me/thinking-sound`.
+    /// - Remark: Generated from `#/paths//api/v1/me/thinking-sound/delete(forgetOwnThinkingSound)`.
+    func forgetOwnThinkingSound(_ input: Operations.ForgetOwnThinkingSound.Input) async throws -> Operations.ForgetOwnThinkingSound.Output
+    /// Your own avatar as the car shows it (apps
+    ///
+    /// CarPlay can't draw SVG, so the computer draws your own avatar's loops for its voice screen: 10 frames while listening, 8 while thinking and 6 while answering, each a 240-pixel PNG in base64, posed as the phone poses it. Paired devices may use it (contract 1.141).
+    ///
+    /// - Remark: HTTP `GET /api/v1/me/avatar/car`.
+    /// - Remark: Generated from `#/paths//api/v1/me/avatar/car/get(myCarAvatar)`.
+    func myCarAvatar(_ input: Operations.MyCarAvatar.Input) async throws -> Operations.MyCarAvatar.Output
+    /// Your own voice chat avatar
+    ///
+    /// The picture voice chat shows when voice_avatar is "own" (#1477, contract 1.138), as cleaned SVG. Parts with the ids body, eye-left, eye-right and mouth move; mouth-open, when there is one, shows while the mouth is open.
+    ///
+    /// - Remark: HTTP `GET /api/v1/me/avatar`.
+    /// - Remark: Generated from `#/paths//api/v1/me/avatar/get(getOwnAvatar)`.
+    func getOwnAvatar(_ input: Operations.GetOwnAvatar.Input) async throws -> Operations.GetOwnAvatar.Output
+    /// Keep your own voice chat avatar
+    ///
+    /// An SVG of at most 200 KB. Toskar keeps shapes, paths, gradients, clipping and embedded PNG, JPEG or WebP pictures, and leaves out everything else, such as scripts, fonts and links to other sites. It then shows the picture in voice chat. Refused with INVALID_AVATAR when it isn't usable SVG, and with AVATAR_UPLOADS_OFF when an Admin turned uploads off for Members.
+    ///
+    /// - Remark: HTTP `PUT /api/v1/me/avatar`.
+    /// - Remark: Generated from `#/paths//api/v1/me/avatar/put(setOwnAvatar)`.
+    func setOwnAvatar(_ input: Operations.SetOwnAvatar.Input) async throws -> Operations.SetOwnAvatar.Output
+    /// Go back to the default character
+    ///
+    /// - Remark: HTTP `DELETE /api/v1/me/avatar`.
+    /// - Remark: Generated from `#/paths//api/v1/me/avatar/delete(forgetOwnAvatar)`.
+    func forgetOwnAvatar(_ input: Operations.ForgetOwnAvatar.Input) async throws -> Operations.ForgetOwnAvatar.Output
     /// Save your own languages (#206)
     ///
     /// The request's person's App language, assistant language, model suggestions, thinking sound, and notices for their finished automations, whatever their role. The Owner's are the install's, which others start from until they choose. Answers with the person's settings.
@@ -1409,6 +1454,13 @@ public protocol APIProtocol: Sendable {
     /// - Remark: HTTP `GET /api/v1/voice/realtime`.
     /// - Remark: Generated from `#/paths//api/v1/voice/realtime/get(voiceRealtime)`.
     func voiceRealtime(_ input: Operations.VoiceRealtime.Input) async throws -> Operations.VoiceRealtime.Output
+    /// One tap-to-talk voice turn, over plain HTTPS (#1509)
+    ///
+    /// For a watch, which can't hold live voice mode's WebSocket. The body is the recording, a WAV file (16-bit PCM, mono, any rate, at most 4 MB). The server transcribes it, answers it in a chat of the caller's, and streams server-sent events: heard with what it heard, token with the answer as it's written, then done with the chat's id, to send as conversation_id with the next turn, and the answer's language for reading it aloud with POST /speech/say. A failure after the stream starts is an error event. Paired devices and watches may use it, with the voice capability (contract 1.140).
+    ///
+    /// - Remark: HTTP `POST /api/v1/voice/turn`.
+    /// - Remark: Generated from `#/paths//api/v1/voice/turn/post(voiceTurn)`.
+    func voiceTurn(_ input: Operations.VoiceTurn.Input) async throws -> Operations.VoiceTurn.Output
     /// Read a little text aloud in the computer's voice (#795)
     ///
     /// Answers a WAV file (16-bit PCM, mono, 24 kHz) of the text, read in live voice mode's voice: Kokoro where it speaks the language (English, Spanish, French, Italian, Portuguese), Piper elsewhere. Nothing is kept. Meant for a client that speaks an answer as it arrives, a sentence or a few at a time (at most 1000 characters). voice is a Kokoro voice such as af_heart or a Piper voice; empty is the language's own. language is the text's, such as en or pt-BR; empty detects it. Visitors and paired devices may use it, with the voice capability (contract 1.101).
@@ -2732,6 +2784,77 @@ extension APIProtocol {
     /// - Remark: Generated from `#/paths//api/v1/me/device/delete(disconnectThisDevice)`.
     public func disconnectThisDevice() async throws -> Operations.DisconnectThisDevice.Output {
         try await disconnectThisDevice(Operations.DisconnectThisDevice.Input())
+    }
+    /// Your own thinking sound
+    ///
+    /// The sound voice chat, the phone, the car and the door play in place of the bubbles while an answer is on its way (#1484, contract 1.137), as a 24 kHz mono WAV.
+    ///
+    /// - Remark: HTTP `GET /api/v1/me/thinking-sound`.
+    /// - Remark: Generated from `#/paths//api/v1/me/thinking-sound/get(getOwnThinkingSound)`.
+    public func getOwnThinkingSound(headers: Operations.GetOwnThinkingSound.Input.Headers = .init()) async throws -> Operations.GetOwnThinkingSound.Output {
+        try await getOwnThinkingSound(Operations.GetOwnThinkingSound.Input(headers: headers))
+    }
+    /// Keep your own thinking sound
+    ///
+    /// A 16-bit PCM WAV recording, at most 8 MB. Toskar trims the silence around it, keeps at most 1.5 seconds, fades it in and out, and makes it as soft as the bubbles. A silent or unreadable file is refused with INVALID_SOUND.
+    ///
+    /// - Remark: HTTP `PUT /api/v1/me/thinking-sound`.
+    /// - Remark: Generated from `#/paths//api/v1/me/thinking-sound/put(setOwnThinkingSound)`.
+    public func setOwnThinkingSound(
+        headers: Operations.SetOwnThinkingSound.Input.Headers = .init(),
+        body: Operations.SetOwnThinkingSound.Input.Body
+    ) async throws -> Operations.SetOwnThinkingSound.Output {
+        try await setOwnThinkingSound(Operations.SetOwnThinkingSound.Input(
+            headers: headers,
+            body: body
+        ))
+    }
+    /// Go back to the bubbles
+    ///
+    /// - Remark: HTTP `DELETE /api/v1/me/thinking-sound`.
+    /// - Remark: Generated from `#/paths//api/v1/me/thinking-sound/delete(forgetOwnThinkingSound)`.
+    public func forgetOwnThinkingSound() async throws -> Operations.ForgetOwnThinkingSound.Output {
+        try await forgetOwnThinkingSound(Operations.ForgetOwnThinkingSound.Input())
+    }
+    /// Your own avatar as the car shows it (apps
+    ///
+    /// CarPlay can't draw SVG, so the computer draws your own avatar's loops for its voice screen: 10 frames while listening, 8 while thinking and 6 while answering, each a 240-pixel PNG in base64, posed as the phone poses it. Paired devices may use it (contract 1.141).
+    ///
+    /// - Remark: HTTP `GET /api/v1/me/avatar/car`.
+    /// - Remark: Generated from `#/paths//api/v1/me/avatar/car/get(myCarAvatar)`.
+    public func myCarAvatar(headers: Operations.MyCarAvatar.Input.Headers = .init()) async throws -> Operations.MyCarAvatar.Output {
+        try await myCarAvatar(Operations.MyCarAvatar.Input(headers: headers))
+    }
+    /// Your own voice chat avatar
+    ///
+    /// The picture voice chat shows when voice_avatar is "own" (#1477, contract 1.138), as cleaned SVG. Parts with the ids body, eye-left, eye-right and mouth move; mouth-open, when there is one, shows while the mouth is open.
+    ///
+    /// - Remark: HTTP `GET /api/v1/me/avatar`.
+    /// - Remark: Generated from `#/paths//api/v1/me/avatar/get(getOwnAvatar)`.
+    public func getOwnAvatar(headers: Operations.GetOwnAvatar.Input.Headers = .init()) async throws -> Operations.GetOwnAvatar.Output {
+        try await getOwnAvatar(Operations.GetOwnAvatar.Input(headers: headers))
+    }
+    /// Keep your own voice chat avatar
+    ///
+    /// An SVG of at most 200 KB. Toskar keeps shapes, paths, gradients, clipping and embedded PNG, JPEG or WebP pictures, and leaves out everything else, such as scripts, fonts and links to other sites. It then shows the picture in voice chat. Refused with INVALID_AVATAR when it isn't usable SVG, and with AVATAR_UPLOADS_OFF when an Admin turned uploads off for Members.
+    ///
+    /// - Remark: HTTP `PUT /api/v1/me/avatar`.
+    /// - Remark: Generated from `#/paths//api/v1/me/avatar/put(setOwnAvatar)`.
+    public func setOwnAvatar(
+        headers: Operations.SetOwnAvatar.Input.Headers = .init(),
+        body: Operations.SetOwnAvatar.Input.Body
+    ) async throws -> Operations.SetOwnAvatar.Output {
+        try await setOwnAvatar(Operations.SetOwnAvatar.Input(
+            headers: headers,
+            body: body
+        ))
+    }
+    /// Go back to the default character
+    ///
+    /// - Remark: HTTP `DELETE /api/v1/me/avatar`.
+    /// - Remark: Generated from `#/paths//api/v1/me/avatar/delete(forgetOwnAvatar)`.
+    public func forgetOwnAvatar() async throws -> Operations.ForgetOwnAvatar.Output {
+        try await forgetOwnAvatar(Operations.ForgetOwnAvatar.Input())
     }
     /// Save your own languages (#206)
     ///
@@ -4692,6 +4815,23 @@ extension APIProtocol {
     public func voiceRealtime(headers: Operations.VoiceRealtime.Input.Headers = .init()) async throws -> Operations.VoiceRealtime.Output {
         try await voiceRealtime(Operations.VoiceRealtime.Input(headers: headers))
     }
+    /// One tap-to-talk voice turn, over plain HTTPS (#1509)
+    ///
+    /// For a watch, which can't hold live voice mode's WebSocket. The body is the recording, a WAV file (16-bit PCM, mono, any rate, at most 4 MB). The server transcribes it, answers it in a chat of the caller's, and streams server-sent events: heard with what it heard, token with the answer as it's written, then done with the chat's id, to send as conversation_id with the next turn, and the answer's language for reading it aloud with POST /speech/say. A failure after the stream starts is an error event. Paired devices and watches may use it, with the voice capability (contract 1.140).
+    ///
+    /// - Remark: HTTP `POST /api/v1/voice/turn`.
+    /// - Remark: Generated from `#/paths//api/v1/voice/turn/post(voiceTurn)`.
+    public func voiceTurn(
+        query: Operations.VoiceTurn.Input.Query = .init(),
+        headers: Operations.VoiceTurn.Input.Headers = .init(),
+        body: Operations.VoiceTurn.Input.Body
+    ) async throws -> Operations.VoiceTurn.Output {
+        try await voiceTurn(Operations.VoiceTurn.Input(
+            query: query,
+            headers: headers,
+            body: body
+        ))
+    }
     /// Read a little text aloud in the computer's voice (#795)
     ///
     /// Answers a WAV file (16-bit PCM, mono, 24 kHz) of the text, read in live voice mode's voice: Kokoro where it speaks the language (English, Spanish, French, Italian, Portuguese), Piper elsewhere. Nothing is kept. Meant for a client that speaks an answer as it arrives, a sentence or a few at a time (at most 1000 characters). voice is a Kokoro voice such as af_heart or a Piper voice; empty is the language's own. language is the text's, such as en or pt-BR; empty detects it. Visitors and paired devices may use it, with the voice capability (contract 1.101).
@@ -6268,6 +6408,107 @@ public enum Servers {
 public enum Components {
     /// Types generated from the `#/components/schemas` section of the OpenAPI document.
     public enum Schemas {
+        /// Your own avatar's loops for CarPlay, 240-pixel PNGs in base64 (apps
+        ///
+        /// - Remark: Generated from `#/components/schemas/CarAvatar`.
+        public struct CarAvatar: Codable, Hashable, Sendable {
+            /// - Remark: Generated from `#/components/schemas/CarAvatar/listening`.
+            public var listening: [Swift.String]
+            /// - Remark: Generated from `#/components/schemas/CarAvatar/thinking`.
+            public var thinking: [Swift.String]
+            /// - Remark: Generated from `#/components/schemas/CarAvatar/answering`.
+            public var answering: [Swift.String]
+            /// Creates a new `CarAvatar`.
+            ///
+            /// - Parameters:
+            ///   - listening:
+            ///   - thinking:
+            ///   - answering:
+            public init(
+                listening: [Swift.String],
+                thinking: [Swift.String],
+                answering: [Swift.String]
+            ) {
+                self.listening = listening
+                self.thinking = thinking
+                self.answering = answering
+            }
+            public enum CodingKeys: String, CodingKey {
+                case listening
+                case thinking
+                case answering
+            }
+        }
+        /// - Remark: Generated from `#/components/schemas/OwnAvatarSaved`.
+        public struct OwnAvatarSaved: Codable, Hashable, Sendable {
+            /// How many parts Toskar left out of the picture
+            ///
+            /// - Remark: Generated from `#/components/schemas/OwnAvatarSaved/removed`.
+            public var removed: Swift.Int
+            /// Creates a new `OwnAvatarSaved`.
+            ///
+            /// - Parameters:
+            ///   - removed: How many parts Toskar left out of the picture
+            public init(removed: Swift.Int) {
+                self.removed = removed
+            }
+            public enum CodingKeys: String, CodingKey {
+                case removed
+            }
+        }
+        /// Your own phrases that voice chat says while an answer waits on a tool, such as a web search (#1493, contract 1.136). Kinds are web, files, data, calendar, home, messages, code, media, other, and still (said when a tool is still running a while later); at most 50 a kind, 80 characters each.
+        ///
+        /// - Remark: Generated from `#/components/schemas/VoiceFillers`.
+        public struct VoiceFillers: Codable, Hashable, Sendable {
+            /// Say only your phrases for the kinds you filled in, instead of adding them to Toskar's own
+            ///
+            /// - Remark: Generated from `#/components/schemas/VoiceFillers/replace`.
+            public var replace: Swift.Bool?
+            /// The answer language your phrases are said in, such as en; empty for any
+            ///
+            /// - Remark: Generated from `#/components/schemas/VoiceFillers/language`.
+            public var language: Swift.String?
+            /// - Remark: Generated from `#/components/schemas/VoiceFillers/phrases`.
+            public struct PhrasesPayload: Codable, Hashable, Sendable {
+                /// A container of undocumented properties.
+                public var additionalProperties: [String: [Swift.String]]
+                /// Creates a new `PhrasesPayload`.
+                ///
+                /// - Parameters:
+                ///   - additionalProperties: A container of undocumented properties.
+                public init(additionalProperties: [String: [Swift.String]] = .init()) {
+                    self.additionalProperties = additionalProperties
+                }
+                public init(from decoder: any Decoder) throws {
+                    additionalProperties = try decoder.decodeAdditionalProperties(knownKeys: [])
+                }
+                public func encode(to encoder: any Encoder) throws {
+                    try encoder.encodeAdditionalProperties(additionalProperties)
+                }
+            }
+            /// - Remark: Generated from `#/components/schemas/VoiceFillers/phrases`.
+            public var phrases: Components.Schemas.VoiceFillers.PhrasesPayload?
+            /// Creates a new `VoiceFillers`.
+            ///
+            /// - Parameters:
+            ///   - replace: Say only your phrases for the kinds you filled in, instead of adding them to Toskar's own
+            ///   - language: The answer language your phrases are said in, such as en; empty for any
+            ///   - phrases:
+            public init(
+                replace: Swift.Bool? = nil,
+                language: Swift.String? = nil,
+                phrases: Components.Schemas.VoiceFillers.PhrasesPayload? = nil
+            ) {
+                self.replace = replace
+                self.language = language
+                self.phrases = phrases
+            }
+            public enum CodingKeys: String, CodingKey {
+                case replace
+                case language
+                case phrases
+            }
+        }
         /// A feature and whether it works here now (#1355)
         ///
         /// - Remark: Generated from `#/components/schemas/Feature`.
@@ -6467,6 +6708,10 @@ public enum Components {
             public var voice: Swift.String?
             /// - Remark: Generated from `#/components/schemas/VoicePersona/speed`.
             public var speed: Swift.Double?
+            /// The character voice mode shows while it reads, for people who chose none of their own: a built-in character or none; empty for the default (contract 1.139)
+            ///
+            /// - Remark: Generated from `#/components/schemas/VoicePersona/avatar`.
+            public var avatar: Swift.String?
             /// Whether its voice can read here now; only in answers
             ///
             /// - Remark: Generated from `#/components/schemas/VoicePersona/reads`.
@@ -6483,6 +6728,7 @@ public enum Components {
             ///   - language: A language code
             ///   - voice:
             ///   - speed:
+            ///   - avatar: The character voice mode shows while it reads, for people who chose none of their own: a built-in character or none; empty for the default (contract 1.139)
             ///   - reads: Whether its voice can read here now; only in answers
             ///   - readsWith: The voice that reads in its place when reads is false
             public init(
@@ -6491,6 +6737,7 @@ public enum Components {
                 language: Swift.String? = nil,
                 voice: Swift.String? = nil,
                 speed: Swift.Double? = nil,
+                avatar: Swift.String? = nil,
                 reads: Swift.Bool? = nil,
                 readsWith: Swift.String? = nil
             ) {
@@ -6499,6 +6746,7 @@ public enum Components {
                 self.language = language
                 self.voice = voice
                 self.speed = speed
+                self.avatar = avatar
                 self.reads = reads
                 self.readsWith = readsWith
             }
@@ -6508,6 +6756,7 @@ public enum Components {
                 case language
                 case voice
                 case speed
+                case avatar
                 case reads
                 case readsWith = "reads_with"
             }
@@ -16361,6 +16610,60 @@ public enum Components {
             public enum CodingKeys: String, CodingKey {
                 case content
                 case metrics
+            }
+        }
+        /// A voice turn's heard event: what speech to text heard, empty for nothing, and the language it was sure of, or empty (#1509).
+        ///
+        /// - Remark: Generated from `#/components/schemas/VoiceTurnHeard`.
+        public struct VoiceTurnHeard: Codable, Hashable, Sendable {
+            /// - Remark: Generated from `#/components/schemas/VoiceTurnHeard/text`.
+            public var text: Swift.String
+            /// - Remark: Generated from `#/components/schemas/VoiceTurnHeard/language`.
+            public var language: Swift.String
+            /// Creates a new `VoiceTurnHeard`.
+            ///
+            /// - Parameters:
+            ///   - text:
+            ///   - language:
+            public init(
+                text: Swift.String,
+                language: Swift.String
+            ) {
+                self.text = text
+                self.language = language
+            }
+            public enum CodingKeys: String, CodingKey {
+                case text
+                case language
+            }
+        }
+        /// A voice turn's done event (#1509).
+        ///
+        /// - Remark: Generated from `#/components/schemas/VoiceTurnDone`.
+        public struct VoiceTurnDone: Codable, Hashable, Sendable {
+            /// The chat the answer is in; empty when nothing was heard on a first turn
+            ///
+            /// - Remark: Generated from `#/components/schemas/VoiceTurnDone/conversation_id`.
+            public var conversationId: Swift.String
+            /// The answer's language, for reading it aloud; empty when unknown
+            ///
+            /// - Remark: Generated from `#/components/schemas/VoiceTurnDone/language`.
+            public var language: Swift.String
+            /// Creates a new `VoiceTurnDone`.
+            ///
+            /// - Parameters:
+            ///   - conversationId: The chat the answer is in; empty when nothing was heard on a first turn
+            ///   - language: The answer's language, for reading it aloud; empty when unknown
+            public init(
+                conversationId: Swift.String,
+                language: Swift.String
+            ) {
+                self.conversationId = conversationId
+                self.language = language
+            }
+            public enum CodingKeys: String, CodingKey {
+                case conversationId = "conversation_id"
+                case language
             }
         }
         /// A token event: the next piece of the answer.
@@ -32434,6 +32737,994 @@ public enum Operations {
             case undocumented(statusCode: Swift.Int, OpenAPIRuntime.UndocumentedPayload)
         }
     }
+    /// Your own thinking sound
+    ///
+    /// The sound voice chat, the phone, the car and the door play in place of the bubbles while an answer is on its way (#1484, contract 1.137), as a 24 kHz mono WAV.
+    ///
+    /// - Remark: HTTP `GET /api/v1/me/thinking-sound`.
+    /// - Remark: Generated from `#/paths//api/v1/me/thinking-sound/get(getOwnThinkingSound)`.
+    public enum GetOwnThinkingSound {
+        public static let id: Swift.String = "getOwnThinkingSound"
+        public struct Input: Sendable, Hashable {
+            /// - Remark: Generated from `#/paths/api/v1/me/thinking-sound/GET/header`.
+            public struct Headers: Sendable, Hashable {
+                public var accept: [OpenAPIRuntime.AcceptHeaderContentType<Operations.GetOwnThinkingSound.AcceptableContentType>]
+                /// Creates a new `Headers`.
+                ///
+                /// - Parameters:
+                ///   - accept:
+                public init(accept: [OpenAPIRuntime.AcceptHeaderContentType<Operations.GetOwnThinkingSound.AcceptableContentType>] = .defaultValues()) {
+                    self.accept = accept
+                }
+            }
+            public var headers: Operations.GetOwnThinkingSound.Input.Headers
+            /// Creates a new `Input`.
+            ///
+            /// - Parameters:
+            ///   - headers:
+            public init(headers: Operations.GetOwnThinkingSound.Input.Headers = .init()) {
+                self.headers = headers
+            }
+        }
+        @frozen public enum Output: Sendable, Hashable {
+            public struct Ok: Sendable, Hashable {
+                /// - Remark: Generated from `#/paths/api/v1/me/thinking-sound/GET/responses/200/content`.
+                @frozen public enum Body: Sendable, Hashable {
+                    /// - Remark: Generated from `#/paths/api/v1/me/thinking-sound/GET/responses/200/content/audio\/wav`.
+                    case audioWav(OpenAPIRuntime.HTTPBody)
+                    /// The associated value of the enum case if `self` is `.audioWav`.
+                    ///
+                    /// - Throws: An error if `self` is not `.audioWav`.
+                    /// - SeeAlso: `.audioWav`.
+                    public var audioWav: OpenAPIRuntime.HTTPBody {
+                        get throws {
+                            switch self {
+                            case let .audioWav(body):
+                                return body
+                            }
+                        }
+                    }
+                }
+                /// Received HTTP response body
+                public var body: Operations.GetOwnThinkingSound.Output.Ok.Body
+                /// Creates a new `Ok`.
+                ///
+                /// - Parameters:
+                ///   - body: Received HTTP response body
+                public init(body: Operations.GetOwnThinkingSound.Output.Ok.Body) {
+                    self.body = body
+                }
+            }
+            /// The sound
+            ///
+            /// - Remark: Generated from `#/paths//api/v1/me/thinking-sound/get(getOwnThinkingSound)/responses/200`.
+            ///
+            /// HTTP response code: `200 ok`.
+            case ok(Operations.GetOwnThinkingSound.Output.Ok)
+            /// The associated value of the enum case if `self` is `.ok`.
+            ///
+            /// - Throws: An error if `self` is not `.ok`.
+            /// - SeeAlso: `.ok`.
+            public var ok: Operations.GetOwnThinkingSound.Output.Ok {
+                get throws {
+                    switch self {
+                    case let .ok(response):
+                        return response
+                    default:
+                        try throwUnexpectedResponseStatus(
+                            expectedStatus: "ok",
+                            response: self
+                        )
+                    }
+                }
+            }
+            public struct NotFound: Sendable, Hashable {
+                /// - Remark: Generated from `#/paths/api/v1/me/thinking-sound/GET/responses/404/content`.
+                @frozen public enum Body: Sendable, Hashable {
+                    /// - Remark: Generated from `#/paths/api/v1/me/thinking-sound/GET/responses/404/content/application\/json`.
+                    case json(Components.Schemas._Error)
+                    /// The associated value of the enum case if `self` is `.json`.
+                    ///
+                    /// - Throws: An error if `self` is not `.json`.
+                    /// - SeeAlso: `.json`.
+                    public var json: Components.Schemas._Error {
+                        get throws {
+                            switch self {
+                            case let .json(body):
+                                return body
+                            }
+                        }
+                    }
+                }
+                /// Received HTTP response body
+                public var body: Operations.GetOwnThinkingSound.Output.NotFound.Body
+                /// Creates a new `NotFound`.
+                ///
+                /// - Parameters:
+                ///   - body: Received HTTP response body
+                public init(body: Operations.GetOwnThinkingSound.Output.NotFound.Body) {
+                    self.body = body
+                }
+            }
+            /// You haven't added one
+            ///
+            /// - Remark: Generated from `#/paths//api/v1/me/thinking-sound/get(getOwnThinkingSound)/responses/404`.
+            ///
+            /// HTTP response code: `404 notFound`.
+            case notFound(Operations.GetOwnThinkingSound.Output.NotFound)
+            /// The associated value of the enum case if `self` is `.notFound`.
+            ///
+            /// - Throws: An error if `self` is not `.notFound`.
+            /// - SeeAlso: `.notFound`.
+            public var notFound: Operations.GetOwnThinkingSound.Output.NotFound {
+                get throws {
+                    switch self {
+                    case let .notFound(response):
+                        return response
+                    default:
+                        try throwUnexpectedResponseStatus(
+                            expectedStatus: "notFound",
+                            response: self
+                        )
+                    }
+                }
+            }
+            /// Undocumented response.
+            ///
+            /// A response with a code that is not documented in the OpenAPI document.
+            case undocumented(statusCode: Swift.Int, OpenAPIRuntime.UndocumentedPayload)
+        }
+        @frozen public enum AcceptableContentType: AcceptableProtocol {
+            case audioWav
+            case json
+            case other(Swift.String)
+            public init?(rawValue: Swift.String) {
+                switch rawValue.lowercased() {
+                case "audio/wav":
+                    self = .audioWav
+                case "application/json":
+                    self = .json
+                default:
+                    self = .other(rawValue)
+                }
+            }
+            public var rawValue: Swift.String {
+                switch self {
+                case let .other(string):
+                    return string
+                case .audioWav:
+                    return "audio/wav"
+                case .json:
+                    return "application/json"
+                }
+            }
+            public static var allCases: [Self] {
+                [
+                    .audioWav,
+                    .json
+                ]
+            }
+        }
+    }
+    /// Keep your own thinking sound
+    ///
+    /// A 16-bit PCM WAV recording, at most 8 MB. Toskar trims the silence around it, keeps at most 1.5 seconds, fades it in and out, and makes it as soft as the bubbles. A silent or unreadable file is refused with INVALID_SOUND.
+    ///
+    /// - Remark: HTTP `PUT /api/v1/me/thinking-sound`.
+    /// - Remark: Generated from `#/paths//api/v1/me/thinking-sound/put(setOwnThinkingSound)`.
+    public enum SetOwnThinkingSound {
+        public static let id: Swift.String = "setOwnThinkingSound"
+        public struct Input: Sendable, Hashable {
+            /// - Remark: Generated from `#/paths/api/v1/me/thinking-sound/PUT/header`.
+            public struct Headers: Sendable, Hashable {
+                public var accept: [OpenAPIRuntime.AcceptHeaderContentType<Operations.SetOwnThinkingSound.AcceptableContentType>]
+                /// Creates a new `Headers`.
+                ///
+                /// - Parameters:
+                ///   - accept:
+                public init(accept: [OpenAPIRuntime.AcceptHeaderContentType<Operations.SetOwnThinkingSound.AcceptableContentType>] = .defaultValues()) {
+                    self.accept = accept
+                }
+            }
+            public var headers: Operations.SetOwnThinkingSound.Input.Headers
+            /// - Remark: Generated from `#/paths/api/v1/me/thinking-sound/PUT/requestBody`.
+            @frozen public enum Body: Sendable, Hashable {
+                /// - Remark: Generated from `#/paths/api/v1/me/thinking-sound/PUT/requestBody/content/audio\/wav`.
+                case audioWav(OpenAPIRuntime.HTTPBody)
+            }
+            public var body: Operations.SetOwnThinkingSound.Input.Body
+            /// Creates a new `Input`.
+            ///
+            /// - Parameters:
+            ///   - headers:
+            ///   - body:
+            public init(
+                headers: Operations.SetOwnThinkingSound.Input.Headers = .init(),
+                body: Operations.SetOwnThinkingSound.Input.Body
+            ) {
+                self.headers = headers
+                self.body = body
+            }
+        }
+        @frozen public enum Output: Sendable, Hashable {
+            public struct NoContent: Sendable, Hashable {
+                /// Creates a new `NoContent`.
+                public init() {}
+            }
+            /// Kept
+            ///
+            /// - Remark: Generated from `#/paths//api/v1/me/thinking-sound/put(setOwnThinkingSound)/responses/204`.
+            ///
+            /// HTTP response code: `204 noContent`.
+            case noContent(Operations.SetOwnThinkingSound.Output.NoContent)
+            /// Kept
+            ///
+            /// - Remark: Generated from `#/paths//api/v1/me/thinking-sound/put(setOwnThinkingSound)/responses/204`.
+            ///
+            /// HTTP response code: `204 noContent`.
+            public static var noContent: Self {
+                .noContent(.init())
+            }
+            /// The associated value of the enum case if `self` is `.noContent`.
+            ///
+            /// - Throws: An error if `self` is not `.noContent`.
+            /// - SeeAlso: `.noContent`.
+            public var noContent: Operations.SetOwnThinkingSound.Output.NoContent {
+                get throws {
+                    switch self {
+                    case let .noContent(response):
+                        return response
+                    default:
+                        try throwUnexpectedResponseStatus(
+                            expectedStatus: "noContent",
+                            response: self
+                        )
+                    }
+                }
+            }
+            public struct BadRequest: Sendable, Hashable {
+                /// - Remark: Generated from `#/paths/api/v1/me/thinking-sound/PUT/responses/400/content`.
+                @frozen public enum Body: Sendable, Hashable {
+                    /// - Remark: Generated from `#/paths/api/v1/me/thinking-sound/PUT/responses/400/content/application\/json`.
+                    case json(Components.Schemas._Error)
+                    /// The associated value of the enum case if `self` is `.json`.
+                    ///
+                    /// - Throws: An error if `self` is not `.json`.
+                    /// - SeeAlso: `.json`.
+                    public var json: Components.Schemas._Error {
+                        get throws {
+                            switch self {
+                            case let .json(body):
+                                return body
+                            }
+                        }
+                    }
+                }
+                /// Received HTTP response body
+                public var body: Operations.SetOwnThinkingSound.Output.BadRequest.Body
+                /// Creates a new `BadRequest`.
+                ///
+                /// - Parameters:
+                ///   - body: Received HTTP response body
+                public init(body: Operations.SetOwnThinkingSound.Output.BadRequest.Body) {
+                    self.body = body
+                }
+            }
+            /// Not a usable WAV
+            ///
+            /// - Remark: Generated from `#/paths//api/v1/me/thinking-sound/put(setOwnThinkingSound)/responses/400`.
+            ///
+            /// HTTP response code: `400 badRequest`.
+            case badRequest(Operations.SetOwnThinkingSound.Output.BadRequest)
+            /// The associated value of the enum case if `self` is `.badRequest`.
+            ///
+            /// - Throws: An error if `self` is not `.badRequest`.
+            /// - SeeAlso: `.badRequest`.
+            public var badRequest: Operations.SetOwnThinkingSound.Output.BadRequest {
+                get throws {
+                    switch self {
+                    case let .badRequest(response):
+                        return response
+                    default:
+                        try throwUnexpectedResponseStatus(
+                            expectedStatus: "badRequest",
+                            response: self
+                        )
+                    }
+                }
+            }
+            /// Undocumented response.
+            ///
+            /// A response with a code that is not documented in the OpenAPI document.
+            case undocumented(statusCode: Swift.Int, OpenAPIRuntime.UndocumentedPayload)
+        }
+        @frozen public enum AcceptableContentType: AcceptableProtocol {
+            case json
+            case other(Swift.String)
+            public init?(rawValue: Swift.String) {
+                switch rawValue.lowercased() {
+                case "application/json":
+                    self = .json
+                default:
+                    self = .other(rawValue)
+                }
+            }
+            public var rawValue: Swift.String {
+                switch self {
+                case let .other(string):
+                    return string
+                case .json:
+                    return "application/json"
+                }
+            }
+            public static var allCases: [Self] {
+                [
+                    .json
+                ]
+            }
+        }
+    }
+    /// Go back to the bubbles
+    ///
+    /// - Remark: HTTP `DELETE /api/v1/me/thinking-sound`.
+    /// - Remark: Generated from `#/paths//api/v1/me/thinking-sound/delete(forgetOwnThinkingSound)`.
+    public enum ForgetOwnThinkingSound {
+        public static let id: Swift.String = "forgetOwnThinkingSound"
+        public struct Input: Sendable, Hashable {
+            /// Creates a new `Input`.
+            public init() {}
+        }
+        @frozen public enum Output: Sendable, Hashable {
+            public struct NoContent: Sendable, Hashable {
+                /// Creates a new `NoContent`.
+                public init() {}
+            }
+            /// Removed, or there was none
+            ///
+            /// - Remark: Generated from `#/paths//api/v1/me/thinking-sound/delete(forgetOwnThinkingSound)/responses/204`.
+            ///
+            /// HTTP response code: `204 noContent`.
+            case noContent(Operations.ForgetOwnThinkingSound.Output.NoContent)
+            /// Removed, or there was none
+            ///
+            /// - Remark: Generated from `#/paths//api/v1/me/thinking-sound/delete(forgetOwnThinkingSound)/responses/204`.
+            ///
+            /// HTTP response code: `204 noContent`.
+            public static var noContent: Self {
+                .noContent(.init())
+            }
+            /// The associated value of the enum case if `self` is `.noContent`.
+            ///
+            /// - Throws: An error if `self` is not `.noContent`.
+            /// - SeeAlso: `.noContent`.
+            public var noContent: Operations.ForgetOwnThinkingSound.Output.NoContent {
+                get throws {
+                    switch self {
+                    case let .noContent(response):
+                        return response
+                    default:
+                        try throwUnexpectedResponseStatus(
+                            expectedStatus: "noContent",
+                            response: self
+                        )
+                    }
+                }
+            }
+            /// Undocumented response.
+            ///
+            /// A response with a code that is not documented in the OpenAPI document.
+            case undocumented(statusCode: Swift.Int, OpenAPIRuntime.UndocumentedPayload)
+        }
+    }
+    /// Your own avatar as the car shows it (apps
+    ///
+    /// CarPlay can't draw SVG, so the computer draws your own avatar's loops for its voice screen: 10 frames while listening, 8 while thinking and 6 while answering, each a 240-pixel PNG in base64, posed as the phone poses it. Paired devices may use it (contract 1.141).
+    ///
+    /// - Remark: HTTP `GET /api/v1/me/avatar/car`.
+    /// - Remark: Generated from `#/paths//api/v1/me/avatar/car/get(myCarAvatar)`.
+    public enum MyCarAvatar {
+        public static let id: Swift.String = "myCarAvatar"
+        public struct Input: Sendable, Hashable {
+            /// - Remark: Generated from `#/paths/api/v1/me/avatar/car/GET/header`.
+            public struct Headers: Sendable, Hashable {
+                public var accept: [OpenAPIRuntime.AcceptHeaderContentType<Operations.MyCarAvatar.AcceptableContentType>]
+                /// Creates a new `Headers`.
+                ///
+                /// - Parameters:
+                ///   - accept:
+                public init(accept: [OpenAPIRuntime.AcceptHeaderContentType<Operations.MyCarAvatar.AcceptableContentType>] = .defaultValues()) {
+                    self.accept = accept
+                }
+            }
+            public var headers: Operations.MyCarAvatar.Input.Headers
+            /// Creates a new `Input`.
+            ///
+            /// - Parameters:
+            ///   - headers:
+            public init(headers: Operations.MyCarAvatar.Input.Headers = .init()) {
+                self.headers = headers
+            }
+        }
+        @frozen public enum Output: Sendable, Hashable {
+            public struct Ok: Sendable, Hashable {
+                /// - Remark: Generated from `#/paths/api/v1/me/avatar/car/GET/responses/200/content`.
+                @frozen public enum Body: Sendable, Hashable {
+                    /// - Remark: Generated from `#/paths/api/v1/me/avatar/car/GET/responses/200/content/application\/json`.
+                    case json(Components.Schemas.CarAvatar)
+                    /// The associated value of the enum case if `self` is `.json`.
+                    ///
+                    /// - Throws: An error if `self` is not `.json`.
+                    /// - SeeAlso: `.json`.
+                    public var json: Components.Schemas.CarAvatar {
+                        get throws {
+                            switch self {
+                            case let .json(body):
+                                return body
+                            }
+                        }
+                    }
+                }
+                /// Received HTTP response body
+                public var body: Operations.MyCarAvatar.Output.Ok.Body
+                /// Creates a new `Ok`.
+                ///
+                /// - Parameters:
+                ///   - body: Received HTTP response body
+                public init(body: Operations.MyCarAvatar.Output.Ok.Body) {
+                    self.body = body
+                }
+            }
+            /// The frames
+            ///
+            /// - Remark: Generated from `#/paths//api/v1/me/avatar/car/get(myCarAvatar)/responses/200`.
+            ///
+            /// HTTP response code: `200 ok`.
+            case ok(Operations.MyCarAvatar.Output.Ok)
+            /// The associated value of the enum case if `self` is `.ok`.
+            ///
+            /// - Throws: An error if `self` is not `.ok`.
+            /// - SeeAlso: `.ok`.
+            public var ok: Operations.MyCarAvatar.Output.Ok {
+                get throws {
+                    switch self {
+                    case let .ok(response):
+                        return response
+                    default:
+                        try throwUnexpectedResponseStatus(
+                            expectedStatus: "ok",
+                            response: self
+                        )
+                    }
+                }
+            }
+            public struct NotFound: Sendable, Hashable {
+                /// - Remark: Generated from `#/paths/api/v1/me/avatar/car/GET/responses/404/content`.
+                @frozen public enum Body: Sendable, Hashable {
+                    /// - Remark: Generated from `#/paths/api/v1/me/avatar/car/GET/responses/404/content/application\/json`.
+                    case json(Components.Schemas._Error)
+                    /// The associated value of the enum case if `self` is `.json`.
+                    ///
+                    /// - Throws: An error if `self` is not `.json`.
+                    /// - SeeAlso: `.json`.
+                    public var json: Components.Schemas._Error {
+                        get throws {
+                            switch self {
+                            case let .json(body):
+                                return body
+                            }
+                        }
+                    }
+                }
+                /// Received HTTP response body
+                public var body: Operations.MyCarAvatar.Output.NotFound.Body
+                /// Creates a new `NotFound`.
+                ///
+                /// - Parameters:
+                ///   - body: Received HTTP response body
+                public init(body: Operations.MyCarAvatar.Output.NotFound.Body) {
+                    self.body = body
+                }
+            }
+            /// NOT_FOUND when you haven't added your own avatar
+            ///
+            /// - Remark: Generated from `#/paths//api/v1/me/avatar/car/get(myCarAvatar)/responses/404`.
+            ///
+            /// HTTP response code: `404 notFound`.
+            case notFound(Operations.MyCarAvatar.Output.NotFound)
+            /// The associated value of the enum case if `self` is `.notFound`.
+            ///
+            /// - Throws: An error if `self` is not `.notFound`.
+            /// - SeeAlso: `.notFound`.
+            public var notFound: Operations.MyCarAvatar.Output.NotFound {
+                get throws {
+                    switch self {
+                    case let .notFound(response):
+                        return response
+                    default:
+                        try throwUnexpectedResponseStatus(
+                            expectedStatus: "notFound",
+                            response: self
+                        )
+                    }
+                }
+            }
+            /// Undocumented response.
+            ///
+            /// A response with a code that is not documented in the OpenAPI document.
+            case undocumented(statusCode: Swift.Int, OpenAPIRuntime.UndocumentedPayload)
+        }
+        @frozen public enum AcceptableContentType: AcceptableProtocol {
+            case json
+            case other(Swift.String)
+            public init?(rawValue: Swift.String) {
+                switch rawValue.lowercased() {
+                case "application/json":
+                    self = .json
+                default:
+                    self = .other(rawValue)
+                }
+            }
+            public var rawValue: Swift.String {
+                switch self {
+                case let .other(string):
+                    return string
+                case .json:
+                    return "application/json"
+                }
+            }
+            public static var allCases: [Self] {
+                [
+                    .json
+                ]
+            }
+        }
+    }
+    /// Your own voice chat avatar
+    ///
+    /// The picture voice chat shows when voice_avatar is "own" (#1477, contract 1.138), as cleaned SVG. Parts with the ids body, eye-left, eye-right and mouth move; mouth-open, when there is one, shows while the mouth is open.
+    ///
+    /// - Remark: HTTP `GET /api/v1/me/avatar`.
+    /// - Remark: Generated from `#/paths//api/v1/me/avatar/get(getOwnAvatar)`.
+    public enum GetOwnAvatar {
+        public static let id: Swift.String = "getOwnAvatar"
+        public struct Input: Sendable, Hashable {
+            /// - Remark: Generated from `#/paths/api/v1/me/avatar/GET/header`.
+            public struct Headers: Sendable, Hashable {
+                public var accept: [OpenAPIRuntime.AcceptHeaderContentType<Operations.GetOwnAvatar.AcceptableContentType>]
+                /// Creates a new `Headers`.
+                ///
+                /// - Parameters:
+                ///   - accept:
+                public init(accept: [OpenAPIRuntime.AcceptHeaderContentType<Operations.GetOwnAvatar.AcceptableContentType>] = .defaultValues()) {
+                    self.accept = accept
+                }
+            }
+            public var headers: Operations.GetOwnAvatar.Input.Headers
+            /// Creates a new `Input`.
+            ///
+            /// - Parameters:
+            ///   - headers:
+            public init(headers: Operations.GetOwnAvatar.Input.Headers = .init()) {
+                self.headers = headers
+            }
+        }
+        @frozen public enum Output: Sendable, Hashable {
+            public struct Ok: Sendable, Hashable {
+                /// - Remark: Generated from `#/paths/api/v1/me/avatar/GET/responses/200/content`.
+                @frozen public enum Body: Sendable, Hashable {
+                    /// - Remark: Generated from `#/paths/api/v1/me/avatar/GET/responses/200/content/image\/svg+xml`.
+                    case imageSvgXml(OpenAPIRuntime.HTTPBody)
+                    /// The associated value of the enum case if `self` is `.imageSvgXml`.
+                    ///
+                    /// - Throws: An error if `self` is not `.imageSvgXml`.
+                    /// - SeeAlso: `.imageSvgXml`.
+                    public var imageSvgXml: OpenAPIRuntime.HTTPBody {
+                        get throws {
+                            switch self {
+                            case let .imageSvgXml(body):
+                                return body
+                            }
+                        }
+                    }
+                }
+                /// Received HTTP response body
+                public var body: Operations.GetOwnAvatar.Output.Ok.Body
+                /// Creates a new `Ok`.
+                ///
+                /// - Parameters:
+                ///   - body: Received HTTP response body
+                public init(body: Operations.GetOwnAvatar.Output.Ok.Body) {
+                    self.body = body
+                }
+            }
+            /// The picture
+            ///
+            /// - Remark: Generated from `#/paths//api/v1/me/avatar/get(getOwnAvatar)/responses/200`.
+            ///
+            /// HTTP response code: `200 ok`.
+            case ok(Operations.GetOwnAvatar.Output.Ok)
+            /// The associated value of the enum case if `self` is `.ok`.
+            ///
+            /// - Throws: An error if `self` is not `.ok`.
+            /// - SeeAlso: `.ok`.
+            public var ok: Operations.GetOwnAvatar.Output.Ok {
+                get throws {
+                    switch self {
+                    case let .ok(response):
+                        return response
+                    default:
+                        try throwUnexpectedResponseStatus(
+                            expectedStatus: "ok",
+                            response: self
+                        )
+                    }
+                }
+            }
+            public struct NotFound: Sendable, Hashable {
+                /// - Remark: Generated from `#/paths/api/v1/me/avatar/GET/responses/404/content`.
+                @frozen public enum Body: Sendable, Hashable {
+                    /// - Remark: Generated from `#/paths/api/v1/me/avatar/GET/responses/404/content/application\/json`.
+                    case json(Components.Schemas._Error)
+                    /// The associated value of the enum case if `self` is `.json`.
+                    ///
+                    /// - Throws: An error if `self` is not `.json`.
+                    /// - SeeAlso: `.json`.
+                    public var json: Components.Schemas._Error {
+                        get throws {
+                            switch self {
+                            case let .json(body):
+                                return body
+                            }
+                        }
+                    }
+                }
+                /// Received HTTP response body
+                public var body: Operations.GetOwnAvatar.Output.NotFound.Body
+                /// Creates a new `NotFound`.
+                ///
+                /// - Parameters:
+                ///   - body: Received HTTP response body
+                public init(body: Operations.GetOwnAvatar.Output.NotFound.Body) {
+                    self.body = body
+                }
+            }
+            /// You haven't added one
+            ///
+            /// - Remark: Generated from `#/paths//api/v1/me/avatar/get(getOwnAvatar)/responses/404`.
+            ///
+            /// HTTP response code: `404 notFound`.
+            case notFound(Operations.GetOwnAvatar.Output.NotFound)
+            /// The associated value of the enum case if `self` is `.notFound`.
+            ///
+            /// - Throws: An error if `self` is not `.notFound`.
+            /// - SeeAlso: `.notFound`.
+            public var notFound: Operations.GetOwnAvatar.Output.NotFound {
+                get throws {
+                    switch self {
+                    case let .notFound(response):
+                        return response
+                    default:
+                        try throwUnexpectedResponseStatus(
+                            expectedStatus: "notFound",
+                            response: self
+                        )
+                    }
+                }
+            }
+            /// Undocumented response.
+            ///
+            /// A response with a code that is not documented in the OpenAPI document.
+            case undocumented(statusCode: Swift.Int, OpenAPIRuntime.UndocumentedPayload)
+        }
+        @frozen public enum AcceptableContentType: AcceptableProtocol {
+            case imageSvgXml
+            case json
+            case other(Swift.String)
+            public init?(rawValue: Swift.String) {
+                switch rawValue.lowercased() {
+                case "image/svg+xml":
+                    self = .imageSvgXml
+                case "application/json":
+                    self = .json
+                default:
+                    self = .other(rawValue)
+                }
+            }
+            public var rawValue: Swift.String {
+                switch self {
+                case let .other(string):
+                    return string
+                case .imageSvgXml:
+                    return "image/svg+xml"
+                case .json:
+                    return "application/json"
+                }
+            }
+            public static var allCases: [Self] {
+                [
+                    .imageSvgXml,
+                    .json
+                ]
+            }
+        }
+    }
+    /// Keep your own voice chat avatar
+    ///
+    /// An SVG of at most 200 KB. Toskar keeps shapes, paths, gradients, clipping and embedded PNG, JPEG or WebP pictures, and leaves out everything else, such as scripts, fonts and links to other sites. It then shows the picture in voice chat. Refused with INVALID_AVATAR when it isn't usable SVG, and with AVATAR_UPLOADS_OFF when an Admin turned uploads off for Members.
+    ///
+    /// - Remark: HTTP `PUT /api/v1/me/avatar`.
+    /// - Remark: Generated from `#/paths//api/v1/me/avatar/put(setOwnAvatar)`.
+    public enum SetOwnAvatar {
+        public static let id: Swift.String = "setOwnAvatar"
+        public struct Input: Sendable, Hashable {
+            /// - Remark: Generated from `#/paths/api/v1/me/avatar/PUT/header`.
+            public struct Headers: Sendable, Hashable {
+                public var accept: [OpenAPIRuntime.AcceptHeaderContentType<Operations.SetOwnAvatar.AcceptableContentType>]
+                /// Creates a new `Headers`.
+                ///
+                /// - Parameters:
+                ///   - accept:
+                public init(accept: [OpenAPIRuntime.AcceptHeaderContentType<Operations.SetOwnAvatar.AcceptableContentType>] = .defaultValues()) {
+                    self.accept = accept
+                }
+            }
+            public var headers: Operations.SetOwnAvatar.Input.Headers
+            /// - Remark: Generated from `#/paths/api/v1/me/avatar/PUT/requestBody`.
+            @frozen public enum Body: Sendable, Hashable {
+                /// - Remark: Generated from `#/paths/api/v1/me/avatar/PUT/requestBody/content/image\/svg+xml`.
+                case imageSvgXml(OpenAPIRuntime.HTTPBody)
+            }
+            public var body: Operations.SetOwnAvatar.Input.Body
+            /// Creates a new `Input`.
+            ///
+            /// - Parameters:
+            ///   - headers:
+            ///   - body:
+            public init(
+                headers: Operations.SetOwnAvatar.Input.Headers = .init(),
+                body: Operations.SetOwnAvatar.Input.Body
+            ) {
+                self.headers = headers
+                self.body = body
+            }
+        }
+        @frozen public enum Output: Sendable, Hashable {
+            public struct Ok: Sendable, Hashable {
+                /// - Remark: Generated from `#/paths/api/v1/me/avatar/PUT/responses/200/content`.
+                @frozen public enum Body: Sendable, Hashable {
+                    /// - Remark: Generated from `#/paths/api/v1/me/avatar/PUT/responses/200/content/application\/json`.
+                    case json(Components.Schemas.OwnAvatarSaved)
+                    /// The associated value of the enum case if `self` is `.json`.
+                    ///
+                    /// - Throws: An error if `self` is not `.json`.
+                    /// - SeeAlso: `.json`.
+                    public var json: Components.Schemas.OwnAvatarSaved {
+                        get throws {
+                            switch self {
+                            case let .json(body):
+                                return body
+                            }
+                        }
+                    }
+                }
+                /// Received HTTP response body
+                public var body: Operations.SetOwnAvatar.Output.Ok.Body
+                /// Creates a new `Ok`.
+                ///
+                /// - Parameters:
+                ///   - body: Received HTTP response body
+                public init(body: Operations.SetOwnAvatar.Output.Ok.Body) {
+                    self.body = body
+                }
+            }
+            /// Kept
+            ///
+            /// - Remark: Generated from `#/paths//api/v1/me/avatar/put(setOwnAvatar)/responses/200`.
+            ///
+            /// HTTP response code: `200 ok`.
+            case ok(Operations.SetOwnAvatar.Output.Ok)
+            /// The associated value of the enum case if `self` is `.ok`.
+            ///
+            /// - Throws: An error if `self` is not `.ok`.
+            /// - SeeAlso: `.ok`.
+            public var ok: Operations.SetOwnAvatar.Output.Ok {
+                get throws {
+                    switch self {
+                    case let .ok(response):
+                        return response
+                    default:
+                        try throwUnexpectedResponseStatus(
+                            expectedStatus: "ok",
+                            response: self
+                        )
+                    }
+                }
+            }
+            public struct BadRequest: Sendable, Hashable {
+                /// - Remark: Generated from `#/paths/api/v1/me/avatar/PUT/responses/400/content`.
+                @frozen public enum Body: Sendable, Hashable {
+                    /// - Remark: Generated from `#/paths/api/v1/me/avatar/PUT/responses/400/content/application\/json`.
+                    case json(Components.Schemas._Error)
+                    /// The associated value of the enum case if `self` is `.json`.
+                    ///
+                    /// - Throws: An error if `self` is not `.json`.
+                    /// - SeeAlso: `.json`.
+                    public var json: Components.Schemas._Error {
+                        get throws {
+                            switch self {
+                            case let .json(body):
+                                return body
+                            }
+                        }
+                    }
+                }
+                /// Received HTTP response body
+                public var body: Operations.SetOwnAvatar.Output.BadRequest.Body
+                /// Creates a new `BadRequest`.
+                ///
+                /// - Parameters:
+                ///   - body: Received HTTP response body
+                public init(body: Operations.SetOwnAvatar.Output.BadRequest.Body) {
+                    self.body = body
+                }
+            }
+            /// Not usable SVG
+            ///
+            /// - Remark: Generated from `#/paths//api/v1/me/avatar/put(setOwnAvatar)/responses/400`.
+            ///
+            /// HTTP response code: `400 badRequest`.
+            case badRequest(Operations.SetOwnAvatar.Output.BadRequest)
+            /// The associated value of the enum case if `self` is `.badRequest`.
+            ///
+            /// - Throws: An error if `self` is not `.badRequest`.
+            /// - SeeAlso: `.badRequest`.
+            public var badRequest: Operations.SetOwnAvatar.Output.BadRequest {
+                get throws {
+                    switch self {
+                    case let .badRequest(response):
+                        return response
+                    default:
+                        try throwUnexpectedResponseStatus(
+                            expectedStatus: "badRequest",
+                            response: self
+                        )
+                    }
+                }
+            }
+            public struct Forbidden: Sendable, Hashable {
+                /// - Remark: Generated from `#/paths/api/v1/me/avatar/PUT/responses/403/content`.
+                @frozen public enum Body: Sendable, Hashable {
+                    /// - Remark: Generated from `#/paths/api/v1/me/avatar/PUT/responses/403/content/application\/json`.
+                    case json(Components.Schemas._Error)
+                    /// The associated value of the enum case if `self` is `.json`.
+                    ///
+                    /// - Throws: An error if `self` is not `.json`.
+                    /// - SeeAlso: `.json`.
+                    public var json: Components.Schemas._Error {
+                        get throws {
+                            switch self {
+                            case let .json(body):
+                                return body
+                            }
+                        }
+                    }
+                }
+                /// Received HTTP response body
+                public var body: Operations.SetOwnAvatar.Output.Forbidden.Body
+                /// Creates a new `Forbidden`.
+                ///
+                /// - Parameters:
+                ///   - body: Received HTTP response body
+                public init(body: Operations.SetOwnAvatar.Output.Forbidden.Body) {
+                    self.body = body
+                }
+            }
+            /// An Admin turned off adding your own avatar
+            ///
+            /// - Remark: Generated from `#/paths//api/v1/me/avatar/put(setOwnAvatar)/responses/403`.
+            ///
+            /// HTTP response code: `403 forbidden`.
+            case forbidden(Operations.SetOwnAvatar.Output.Forbidden)
+            /// The associated value of the enum case if `self` is `.forbidden`.
+            ///
+            /// - Throws: An error if `self` is not `.forbidden`.
+            /// - SeeAlso: `.forbidden`.
+            public var forbidden: Operations.SetOwnAvatar.Output.Forbidden {
+                get throws {
+                    switch self {
+                    case let .forbidden(response):
+                        return response
+                    default:
+                        try throwUnexpectedResponseStatus(
+                            expectedStatus: "forbidden",
+                            response: self
+                        )
+                    }
+                }
+            }
+            /// Undocumented response.
+            ///
+            /// A response with a code that is not documented in the OpenAPI document.
+            case undocumented(statusCode: Swift.Int, OpenAPIRuntime.UndocumentedPayload)
+        }
+        @frozen public enum AcceptableContentType: AcceptableProtocol {
+            case json
+            case other(Swift.String)
+            public init?(rawValue: Swift.String) {
+                switch rawValue.lowercased() {
+                case "application/json":
+                    self = .json
+                default:
+                    self = .other(rawValue)
+                }
+            }
+            public var rawValue: Swift.String {
+                switch self {
+                case let .other(string):
+                    return string
+                case .json:
+                    return "application/json"
+                }
+            }
+            public static var allCases: [Self] {
+                [
+                    .json
+                ]
+            }
+        }
+    }
+    /// Go back to the default character
+    ///
+    /// - Remark: HTTP `DELETE /api/v1/me/avatar`.
+    /// - Remark: Generated from `#/paths//api/v1/me/avatar/delete(forgetOwnAvatar)`.
+    public enum ForgetOwnAvatar {
+        public static let id: Swift.String = "forgetOwnAvatar"
+        public struct Input: Sendable, Hashable {
+            /// Creates a new `Input`.
+            public init() {}
+        }
+        @frozen public enum Output: Sendable, Hashable {
+            public struct NoContent: Sendable, Hashable {
+                /// Creates a new `NoContent`.
+                public init() {}
+            }
+            /// Removed, or there was none
+            ///
+            /// - Remark: Generated from `#/paths//api/v1/me/avatar/delete(forgetOwnAvatar)/responses/204`.
+            ///
+            /// HTTP response code: `204 noContent`.
+            case noContent(Operations.ForgetOwnAvatar.Output.NoContent)
+            /// Removed, or there was none
+            ///
+            /// - Remark: Generated from `#/paths//api/v1/me/avatar/delete(forgetOwnAvatar)/responses/204`.
+            ///
+            /// HTTP response code: `204 noContent`.
+            public static var noContent: Self {
+                .noContent(.init())
+            }
+            /// The associated value of the enum case if `self` is `.noContent`.
+            ///
+            /// - Throws: An error if `self` is not `.noContent`.
+            /// - SeeAlso: `.noContent`.
+            public var noContent: Operations.ForgetOwnAvatar.Output.NoContent {
+                get throws {
+                    switch self {
+                    case let .noContent(response):
+                        return response
+                    default:
+                        try throwUnexpectedResponseStatus(
+                            expectedStatus: "noContent",
+                            response: self
+                        )
+                    }
+                }
+            }
+            /// Undocumented response.
+            ///
+            /// A response with a code that is not documented in the OpenAPI document.
+            case undocumented(statusCode: Swift.Int, OpenAPIRuntime.UndocumentedPayload)
+        }
+    }
     /// Save your own languages (#206)
     ///
     /// The request's person's App language, assistant language, model suggestions, thinking sound, and notices for their finished automations, whatever their role. The Owner's are the install's, which others start from until they choose. Answers with the person's settings.
@@ -32479,6 +33770,8 @@ public enum Operations {
                     ///
                     /// - Remark: Generated from `#/paths/api/v1/me/preferences/PATCH/requestBody/json/voice_avatar`.
                     public var voiceAvatar: Swift.String?
+                    /// - Remark: Generated from `#/paths/api/v1/me/preferences/PATCH/requestBody/json/voice_fillers`.
+                    public var voiceFillers: Components.Schemas.VoiceFillers?
                     /// Your finished automations notify you, with a push to your own phones and, for the Owner, a desktop notice (#1391, contract 1.128); until you choose, the Owner's choice. On by default
                     ///
                     /// - Remark: Generated from `#/paths/api/v1/me/preferences/PATCH/requestBody/json/notify_task_finish`.
@@ -32492,6 +33785,7 @@ public enum Operations {
                     ///   - suggestModels: Answers may offer a better-fitting model to install (#707)
                     ///   - thinkingSound: Voice chat plays a soft chime while a spoken answer takes a while (#1334, contract 1.121); on by default
                     ///   - voiceAvatar: The character you see in voice chat, whose mouth moves with the spoken answer (#1369, contract 1.130); ratatoskr until you choose, and none for the plain circle (contract 1.135). "" from older apps means none Known values: ``, `none`, `ratatoskr`, `pebble`, `lumen`; others may be added.
+                    ///   - voiceFillers:
                     ///   - notifyTaskFinish: Your finished automations notify you, with a push to your own phones and, for the Owner, a desktop notice (#1391, contract 1.128); until you choose, the Owner's choice. On by default
                     public init(
                         uiLocale: Swift.String? = nil,
@@ -32500,6 +33794,7 @@ public enum Operations {
                         suggestModels: Swift.Bool? = nil,
                         thinkingSound: Swift.Bool? = nil,
                         voiceAvatar: Swift.String? = nil,
+                        voiceFillers: Components.Schemas.VoiceFillers? = nil,
                         notifyTaskFinish: Swift.Bool? = nil
                     ) {
                         self.uiLocale = uiLocale
@@ -32508,6 +33803,7 @@ public enum Operations {
                         self.suggestModels = suggestModels
                         self.thinkingSound = thinkingSound
                         self.voiceAvatar = voiceAvatar
+                        self.voiceFillers = voiceFillers
                         self.notifyTaskFinish = notifyTaskFinish
                     }
                     public enum CodingKeys: String, CodingKey {
@@ -32517,6 +33813,7 @@ public enum Operations {
                         case suggestModels = "suggest_models"
                         case thinkingSound = "thinking_sound"
                         case voiceAvatar = "voice_avatar"
+                        case voiceFillers = "voice_fillers"
                         case notifyTaskFinish = "notify_task_finish"
                     }
                     public init(from decoder: any Decoder) throws {
@@ -32545,6 +33842,10 @@ public enum Operations {
                             Swift.String.self,
                             forKey: .voiceAvatar
                         )
+                        self.voiceFillers = try container.decodeIfPresent(
+                            Components.Schemas.VoiceFillers.self,
+                            forKey: .voiceFillers
+                        )
                         self.notifyTaskFinish = try container.decodeIfPresent(
                             Swift.Bool.self,
                             forKey: .notifyTaskFinish
@@ -32556,6 +33857,7 @@ public enum Operations {
                             "suggest_models",
                             "thinking_sound",
                             "voice_avatar",
+                            "voice_fillers",
                             "notify_task_finish"
                         ])
                     }
@@ -58985,6 +60287,366 @@ public enum Operations {
             }
         }
     }
+    /// One tap-to-talk voice turn, over plain HTTPS (#1509)
+    ///
+    /// For a watch, which can't hold live voice mode's WebSocket. The body is the recording, a WAV file (16-bit PCM, mono, any rate, at most 4 MB). The server transcribes it, answers it in a chat of the caller's, and streams server-sent events: heard with what it heard, token with the answer as it's written, then done with the chat's id, to send as conversation_id with the next turn, and the answer's language for reading it aloud with POST /speech/say. A failure after the stream starts is an error event. Paired devices and watches may use it, with the voice capability (contract 1.140).
+    ///
+    /// - Remark: HTTP `POST /api/v1/voice/turn`.
+    /// - Remark: Generated from `#/paths//api/v1/voice/turn/post(voiceTurn)`.
+    public enum VoiceTurn {
+        public static let id: Swift.String = "voiceTurn"
+        public struct Input: Sendable, Hashable {
+            /// - Remark: Generated from `#/paths/api/v1/voice/turn/POST/query`.
+            public struct Query: Sendable, Hashable {
+                /// The chat to go on in, from the last turn's done; empty starts one
+                ///
+                /// - Remark: Generated from `#/paths/api/v1/voice/turn/POST/query/conversation_id`.
+                public var conversationId: Swift.String?
+                /// The language spoken, such as de; empty detects it
+                ///
+                /// - Remark: Generated from `#/paths/api/v1/voice/turn/POST/query/language`.
+                public var language: Swift.String?
+                /// Creates a new `Query`.
+                ///
+                /// - Parameters:
+                ///   - conversationId: The chat to go on in, from the last turn's done; empty starts one
+                ///   - language: The language spoken, such as de; empty detects it
+                public init(
+                    conversationId: Swift.String? = nil,
+                    language: Swift.String? = nil
+                ) {
+                    self.conversationId = conversationId
+                    self.language = language
+                }
+            }
+            public var query: Operations.VoiceTurn.Input.Query
+            /// - Remark: Generated from `#/paths/api/v1/voice/turn/POST/header`.
+            public struct Headers: Sendable, Hashable {
+                public var accept: [OpenAPIRuntime.AcceptHeaderContentType<Operations.VoiceTurn.AcceptableContentType>]
+                /// Creates a new `Headers`.
+                ///
+                /// - Parameters:
+                ///   - accept:
+                public init(accept: [OpenAPIRuntime.AcceptHeaderContentType<Operations.VoiceTurn.AcceptableContentType>] = .defaultValues()) {
+                    self.accept = accept
+                }
+            }
+            public var headers: Operations.VoiceTurn.Input.Headers
+            /// - Remark: Generated from `#/paths/api/v1/voice/turn/POST/requestBody`.
+            @frozen public enum Body: Sendable, Hashable {
+                /// - Remark: Generated from `#/paths/api/v1/voice/turn/POST/requestBody/content/audio\/wav`.
+                case audioWav(OpenAPIRuntime.HTTPBody)
+            }
+            public var body: Operations.VoiceTurn.Input.Body
+            /// Creates a new `Input`.
+            ///
+            /// - Parameters:
+            ///   - query:
+            ///   - headers:
+            ///   - body:
+            public init(
+                query: Operations.VoiceTurn.Input.Query = .init(),
+                headers: Operations.VoiceTurn.Input.Headers = .init(),
+                body: Operations.VoiceTurn.Input.Body
+            ) {
+                self.query = query
+                self.headers = headers
+                self.body = body
+            }
+        }
+        @frozen public enum Output: Sendable, Hashable {
+            public struct Ok: Sendable, Hashable {
+                /// - Remark: Generated from `#/paths/api/v1/voice/turn/POST/responses/200/content`.
+                @frozen public enum Body: Sendable, Hashable {
+                    /// - Remark: Generated from `#/paths/api/v1/voice/turn/POST/responses/200/content/text\/event-stream`.
+                    case textEventStream(OpenAPIRuntime.HTTPBody)
+                    /// The associated value of the enum case if `self` is `.textEventStream`.
+                    ///
+                    /// - Throws: An error if `self` is not `.textEventStream`.
+                    /// - SeeAlso: `.textEventStream`.
+                    public var textEventStream: OpenAPIRuntime.HTTPBody {
+                        get throws {
+                            switch self {
+                            case let .textEventStream(body):
+                                return body
+                            }
+                        }
+                    }
+                }
+                /// Received HTTP response body
+                public var body: Operations.VoiceTurn.Output.Ok.Body
+                /// Creates a new `Ok`.
+                ///
+                /// - Parameters:
+                ///   - body: Received HTTP response body
+                public init(body: Operations.VoiceTurn.Output.Ok.Body) {
+                    self.body = body
+                }
+            }
+            /// The turn as server-sent events
+            ///
+            /// - Remark: Generated from `#/paths//api/v1/voice/turn/post(voiceTurn)/responses/200`.
+            ///
+            /// HTTP response code: `200 ok`.
+            case ok(Operations.VoiceTurn.Output.Ok)
+            /// The associated value of the enum case if `self` is `.ok`.
+            ///
+            /// - Throws: An error if `self` is not `.ok`.
+            /// - SeeAlso: `.ok`.
+            public var ok: Operations.VoiceTurn.Output.Ok {
+                get throws {
+                    switch self {
+                    case let .ok(response):
+                        return response
+                    default:
+                        try throwUnexpectedResponseStatus(
+                            expectedStatus: "ok",
+                            response: self
+                        )
+                    }
+                }
+            }
+            public struct BadRequest: Sendable, Hashable {
+                /// - Remark: Generated from `#/paths/api/v1/voice/turn/POST/responses/400/content`.
+                @frozen public enum Body: Sendable, Hashable {
+                    /// - Remark: Generated from `#/paths/api/v1/voice/turn/POST/responses/400/content/application\/json`.
+                    case json(Components.Schemas._Error)
+                    /// The associated value of the enum case if `self` is `.json`.
+                    ///
+                    /// - Throws: An error if `self` is not `.json`.
+                    /// - SeeAlso: `.json`.
+                    public var json: Components.Schemas._Error {
+                        get throws {
+                            switch self {
+                            case let .json(body):
+                                return body
+                            }
+                        }
+                    }
+                }
+                /// Received HTTP response body
+                public var body: Operations.VoiceTurn.Output.BadRequest.Body
+                /// Creates a new `BadRequest`.
+                ///
+                /// - Parameters:
+                ///   - body: Received HTTP response body
+                public init(body: Operations.VoiceTurn.Output.BadRequest.Body) {
+                    self.body = body
+                }
+            }
+            /// BAD_REQUEST when the body isn't a 16-bit PCM WAV file
+            ///
+            /// - Remark: Generated from `#/paths//api/v1/voice/turn/post(voiceTurn)/responses/400`.
+            ///
+            /// HTTP response code: `400 badRequest`.
+            case badRequest(Operations.VoiceTurn.Output.BadRequest)
+            /// The associated value of the enum case if `self` is `.badRequest`.
+            ///
+            /// - Throws: An error if `self` is not `.badRequest`.
+            /// - SeeAlso: `.badRequest`.
+            public var badRequest: Operations.VoiceTurn.Output.BadRequest {
+                get throws {
+                    switch self {
+                    case let .badRequest(response):
+                        return response
+                    default:
+                        try throwUnexpectedResponseStatus(
+                            expectedStatus: "badRequest",
+                            response: self
+                        )
+                    }
+                }
+            }
+            public struct NotFound: Sendable, Hashable {
+                /// - Remark: Generated from `#/paths/api/v1/voice/turn/POST/responses/404/content`.
+                @frozen public enum Body: Sendable, Hashable {
+                    /// - Remark: Generated from `#/paths/api/v1/voice/turn/POST/responses/404/content/application\/json`.
+                    case json(Components.Schemas._Error)
+                    /// The associated value of the enum case if `self` is `.json`.
+                    ///
+                    /// - Throws: An error if `self` is not `.json`.
+                    /// - SeeAlso: `.json`.
+                    public var json: Components.Schemas._Error {
+                        get throws {
+                            switch self {
+                            case let .json(body):
+                                return body
+                            }
+                        }
+                    }
+                }
+                /// Received HTTP response body
+                public var body: Operations.VoiceTurn.Output.NotFound.Body
+                /// Creates a new `NotFound`.
+                ///
+                /// - Parameters:
+                ///   - body: Received HTTP response body
+                public init(body: Operations.VoiceTurn.Output.NotFound.Body) {
+                    self.body = body
+                }
+            }
+            /// NOT_FOUND when conversation_id isn't one of the caller's chats
+            ///
+            /// - Remark: Generated from `#/paths//api/v1/voice/turn/post(voiceTurn)/responses/404`.
+            ///
+            /// HTTP response code: `404 notFound`.
+            case notFound(Operations.VoiceTurn.Output.NotFound)
+            /// The associated value of the enum case if `self` is `.notFound`.
+            ///
+            /// - Throws: An error if `self` is not `.notFound`.
+            /// - SeeAlso: `.notFound`.
+            public var notFound: Operations.VoiceTurn.Output.NotFound {
+                get throws {
+                    switch self {
+                    case let .notFound(response):
+                        return response
+                    default:
+                        try throwUnexpectedResponseStatus(
+                            expectedStatus: "notFound",
+                            response: self
+                        )
+                    }
+                }
+            }
+            public struct ContentTooLarge: Sendable, Hashable {
+                /// - Remark: Generated from `#/paths/api/v1/voice/turn/POST/responses/413/content`.
+                @frozen public enum Body: Sendable, Hashable {
+                    /// - Remark: Generated from `#/paths/api/v1/voice/turn/POST/responses/413/content/application\/json`.
+                    case json(Components.Schemas._Error)
+                    /// The associated value of the enum case if `self` is `.json`.
+                    ///
+                    /// - Throws: An error if `self` is not `.json`.
+                    /// - SeeAlso: `.json`.
+                    public var json: Components.Schemas._Error {
+                        get throws {
+                            switch self {
+                            case let .json(body):
+                                return body
+                            }
+                        }
+                    }
+                }
+                /// Received HTTP response body
+                public var body: Operations.VoiceTurn.Output.ContentTooLarge.Body
+                /// Creates a new `ContentTooLarge`.
+                ///
+                /// - Parameters:
+                ///   - body: Received HTTP response body
+                public init(body: Operations.VoiceTurn.Output.ContentTooLarge.Body) {
+                    self.body = body
+                }
+            }
+            /// TOO_LARGE
+            ///
+            /// - Remark: Generated from `#/paths//api/v1/voice/turn/post(voiceTurn)/responses/413`.
+            ///
+            /// HTTP response code: `413 contentTooLarge`.
+            case contentTooLarge(Operations.VoiceTurn.Output.ContentTooLarge)
+            /// The associated value of the enum case if `self` is `.contentTooLarge`.
+            ///
+            /// - Throws: An error if `self` is not `.contentTooLarge`.
+            /// - SeeAlso: `.contentTooLarge`.
+            public var contentTooLarge: Operations.VoiceTurn.Output.ContentTooLarge {
+                get throws {
+                    switch self {
+                    case let .contentTooLarge(response):
+                        return response
+                    default:
+                        try throwUnexpectedResponseStatus(
+                            expectedStatus: "contentTooLarge",
+                            response: self
+                        )
+                    }
+                }
+            }
+            public struct ServiceUnavailable: Sendable, Hashable {
+                /// - Remark: Generated from `#/paths/api/v1/voice/turn/POST/responses/503/content`.
+                @frozen public enum Body: Sendable, Hashable {
+                    /// - Remark: Generated from `#/paths/api/v1/voice/turn/POST/responses/503/content/application\/json`.
+                    case json(Components.Schemas._Error)
+                    /// The associated value of the enum case if `self` is `.json`.
+                    ///
+                    /// - Throws: An error if `self` is not `.json`.
+                    /// - SeeAlso: `.json`.
+                    public var json: Components.Schemas._Error {
+                        get throws {
+                            switch self {
+                            case let .json(body):
+                                return body
+                            }
+                        }
+                    }
+                }
+                /// Received HTTP response body
+                public var body: Operations.VoiceTurn.Output.ServiceUnavailable.Body
+                /// Creates a new `ServiceUnavailable`.
+                ///
+                /// - Parameters:
+                ///   - body: Received HTTP response body
+                public init(body: Operations.VoiceTurn.Output.ServiceUnavailable.Body) {
+                    self.body = body
+                }
+            }
+            /// SPEECH_UNAVAILABLE
+            ///
+            /// - Remark: Generated from `#/paths//api/v1/voice/turn/post(voiceTurn)/responses/503`.
+            ///
+            /// HTTP response code: `503 serviceUnavailable`.
+            case serviceUnavailable(Operations.VoiceTurn.Output.ServiceUnavailable)
+            /// The associated value of the enum case if `self` is `.serviceUnavailable`.
+            ///
+            /// - Throws: An error if `self` is not `.serviceUnavailable`.
+            /// - SeeAlso: `.serviceUnavailable`.
+            public var serviceUnavailable: Operations.VoiceTurn.Output.ServiceUnavailable {
+                get throws {
+                    switch self {
+                    case let .serviceUnavailable(response):
+                        return response
+                    default:
+                        try throwUnexpectedResponseStatus(
+                            expectedStatus: "serviceUnavailable",
+                            response: self
+                        )
+                    }
+                }
+            }
+            /// Undocumented response.
+            ///
+            /// A response with a code that is not documented in the OpenAPI document.
+            case undocumented(statusCode: Swift.Int, OpenAPIRuntime.UndocumentedPayload)
+        }
+        @frozen public enum AcceptableContentType: AcceptableProtocol {
+            case textEventStream
+            case json
+            case other(Swift.String)
+            public init?(rawValue: Swift.String) {
+                switch rawValue.lowercased() {
+                case "text/event-stream":
+                    self = .textEventStream
+                case "application/json":
+                    self = .json
+                default:
+                    self = .other(rawValue)
+                }
+            }
+            public var rawValue: Swift.String {
+                switch self {
+                case let .other(string):
+                    return string
+                case .textEventStream:
+                    return "text/event-stream"
+                case .json:
+                    return "application/json"
+                }
+            }
+            public static var allCases: [Self] {
+                [
+                    .textEventStream,
+                    .json
+                ]
+            }
+        }
+    }
     /// Read a little text aloud in the computer's voice (#795)
     ///
     /// Answers a WAV file (16-bit PCM, mono, 24 kHz) of the text, read in live voice mode's voice: Kokoro where it speaks the language (English, Spanish, French, Italian, Portuguese), Piper elsewhere. Nothing is kept. Meant for a client that speaks an answer as it arrives, a sentence or a few at a time (at most 1000 characters). voice is a Kokoro voice such as af_heart or a Piper voice; empty is the language's own. language is the text's, such as en or pt-BR; empty detects it. Visitors and paired devices may use it, with the voice capability (contract 1.101).
@@ -59020,6 +60682,10 @@ public enum Operations {
                     ///
                     /// - Remark: Generated from `#/paths/api/v1/speech/say/POST/requestBody/json/speed`.
                     public var speed: Swift.Double?
+                    /// wav (the default) is 16-bit PCM at 24 kHz; small is G.711 µ-law at 16 kHz, a third the size, for a watch (#1509, contract 1.140) Known values: `wav`, `small`; others may be added.
+                    ///
+                    /// - Remark: Generated from `#/paths/api/v1/speech/say/POST/requestBody/json/format`.
+                    public var format: Swift.String?
                     /// Creates a new `JsonPayload`.
                     ///
                     /// - Parameters:
@@ -59027,22 +60693,26 @@ public enum Operations {
                     ///   - voice:
                     ///   - language:
                     ///   - speed: How fast to read, such as to preview a voice persona; omitted or 0 is the caller's persona's speed, or normal (#1319, contract 1.129)
+                    ///   - format: wav (the default) is 16-bit PCM at 24 kHz; small is G.711 µ-law at 16 kHz, a third the size, for a watch (#1509, contract 1.140) Known values: `wav`, `small`; others may be added.
                     public init(
                         text: Swift.String,
                         voice: Swift.String? = nil,
                         language: Swift.String? = nil,
-                        speed: Swift.Double? = nil
+                        speed: Swift.Double? = nil,
+                        format: Swift.String? = nil
                     ) {
                         self.text = text
                         self.voice = voice
                         self.language = language
                         self.speed = speed
+                        self.format = format
                     }
                     public enum CodingKeys: String, CodingKey {
                         case text
                         case voice
                         case language
                         case speed
+                        case format
                     }
                 }
                 /// - Remark: Generated from `#/paths/api/v1/speech/say/POST/requestBody/content/application\/json`.
