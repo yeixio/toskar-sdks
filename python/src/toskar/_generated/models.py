@@ -8,6 +8,51 @@ from typing import Annotated, Any
 from pydantic import AwareDatetime, BaseModel, ConfigDict, Field, RootModel
 
 
+class CarAvatar(BaseModel):
+    """
+    Your own avatar's loops for CarPlay, 240-pixel PNGs in base64 (apps
+    """
+
+    model_config = ConfigDict(
+        extra='allow',
+        populate_by_name=True,
+    )
+    listening: list[str]
+    thinking: list[str]
+    answering: list[str]
+
+
+class OwnAvatarSaved(BaseModel):
+    model_config = ConfigDict(
+        extra='allow',
+        populate_by_name=True,
+    )
+    removed: int
+    """
+    How many parts Toskar left out of the picture
+    """
+
+
+class VoiceFillers(BaseModel):
+    """
+    Your own phrases that voice chat says while an answer waits on a tool, such as a web search (#1493, contract 1.136). Kinds are web, files, data, calendar, home, messages, code, media, other, and still (said when a tool is still running a while later); at most 50 a kind, 80 characters each.
+    """
+
+    model_config = ConfigDict(
+        extra='allow',
+        populate_by_name=True,
+    )
+    replace: bool | None = None
+    """
+    Say only your phrases for the kinds you filled in, instead of adding them to Toskar's own
+    """
+    language: str | None = None
+    """
+    The answer language your phrases are said in, such as en; empty for any
+    """
+    phrases: dict[str, list[str]] | None = None
+
+
 class FeatureNeed(BaseModel):
     """
     One thing a feature needs, and what would set it up
@@ -88,6 +133,10 @@ class VoicePersona(BaseModel):
     """
     voice: str | None = None
     speed: Annotated[float | None, Field(ge=0.5, le=2.0)] = None
+    avatar: str | None = None
+    """
+    The character voice mode shows while it reads, for people who chose none of their own: a built-in character or none; empty for the default (contract 1.139)
+    """
     reads: bool | None = None
     """
     Whether its voice can read here now; only in answers
@@ -3379,6 +3428,38 @@ class ChatStopped(BaseModel):
     stopped: bool
 
 
+class VoiceTurnHeard(BaseModel):
+    """
+    A voice turn's heard event: what speech to text heard, empty for nothing, and the language it was sure of, or empty (#1509).
+    """
+
+    model_config = ConfigDict(
+        extra='allow',
+        populate_by_name=True,
+    )
+    text: str
+    language: str
+
+
+class VoiceTurnDone(BaseModel):
+    """
+    A voice turn's done event (#1509).
+    """
+
+    model_config = ConfigDict(
+        extra='allow',
+        populate_by_name=True,
+    )
+    conversation_id: str
+    """
+    The chat the answer is in; empty when nothing was heard on a first turn
+    """
+    language: str
+    """
+    The answer's language, for reading it aloud; empty when unknown
+    """
+
+
 class ChatToken(BaseModel):
     """
     A token event: the next piece of the answer.
@@ -4318,6 +4399,42 @@ class ConnectorStatusTool(BaseModel):
     """
 
 
+class ConnectorStatusHelper(BaseModel):
+    """
+    A program the connection runs on this computer, and its health: reolink-cli for a Reolink camera (#1559).
+    """
+
+    model_config = ConfigDict(
+        extra='allow',
+        populate_by_name=True,
+    )
+    name: str
+    """
+    reolink-cli
+    """
+    state: str
+    """
+    Ok, installing, missing (not installed, or without its gateway), outdated (Toskar's own copy is an older version), or unavailable (Toskar can't install one here).
+    """
+    managed: bool
+    """
+    Toskar's own copy, which it updates
+    """
+    version: str | None = None
+    path: str | None = None
+    gateway: str | None = None
+    """
+    Running, stopped (Toskar starts it when a visit needs it), or remote (another computer's, left to whoever runs it).
+    """
+    problem: str | None = None
+    can_install: bool
+    latest: str
+    """
+    The version Install puts in.
+    """
+    license: str
+
+
 class ConnectorStatus(BaseModel):
     """
     What may be shown about a service: never a secret value.
@@ -4343,6 +4460,10 @@ class ConnectorStatus(BaseModel):
     `values` shows non-secret fields as stored, and secret ones masked.
     """
     tools: list[ConnectorStatusTool]
+    helper: ConnectorStatusHelper | None = None
+    """
+    A program the connection runs on this computer, and its health: reolink-cli for a Reolink camera (#1559).
+    """
 
 
 class DiagnosticsReport(BaseModel):

@@ -20,6 +20,7 @@ The codes Toskar Core and the SDK answer errors with, as `ToskarException.Code`,
 | `ErrorCodes.AUTOMATION_RUNNING` | This automation is already running. Its result will appear here when it finishes. |
 | `ErrorCodes.AUTOMATION_RUN_IN_PROGRESS` | This run is still going. Remove it once it finishes. |
 | `ErrorCodes.AUTOMATION_TIMEOUT` | The run took longer than {{minutes}} minutes and was stopped. Try a faster model or a shorter prompt. |
+| `ErrorCodes.AVATAR_UPLOADS_OFF` | {{detail}} |
 | `ErrorCodes.BAD_REQUEST` | {{detail}} |
 | `ErrorCodes.BAD_RESPONSE` | The Toskar service sent an answer the app couldn't read (HTTP {{status}}). Try again; if it keeps happening, report it. |
 | `ErrorCodes.BENCHMARK_LIST_FAILED` | Couldn't list benchmarks. |
@@ -87,6 +88,7 @@ The codes Toskar Core and the SDK answer errors with, as `ToskarException.Code`,
 | `ErrorCodes.HUGGINGFACE_TOKEN_INVALID` | That isn't a Hugging Face token. Copy a read token from huggingface.co/settings/tokens; it starts with hf_. |
 | `ErrorCodes.INSTALL_FAILED` | {{detail}} |
 | `ErrorCodes.INTERNAL_ERROR` | {{detail}} |
+| `ErrorCodes.INVALID_AVATAR` | {{detail}} |
 | `ErrorCodes.INVALID_BODY` | {{detail}} |
 | `ErrorCodes.INVALID_BRANCH` | Send one of parent_id, retry_of, or edit_of, with the chat's conversation_id. |
 | `ErrorCodes.INVALID_CONVERSATION_IDS` | Name 1 to {{max}} chats to delete. |
@@ -96,6 +98,7 @@ The codes Toskar Core and the SDK answer errors with, as `ToskarException.Code`,
 | `ErrorCodes.INVALID_RATING` | A rating is 1 to 5 stars, with reasons from the list. |
 | `ErrorCodes.INVALID_RETENTION` | {{detail}} |
 | `ErrorCodes.INVALID_SETTING` | “{{value}}” isn't a valid value for {{setting}}. |
+| `ErrorCodes.INVALID_SOUND` | {{detail}} |
 | `ErrorCodes.INVALID_VOICE` | That voice isn't one {{language}} can be read in here. |
 | `ErrorCodes.INVITE_INVALID` | This link has expired or was already used. Ask for a new one. |
 | `ErrorCodes.JOIN_BAD_REQUEST` | {{detail}} |
@@ -272,6 +275,7 @@ The codes Toskar Core and the SDK answer errors with, as `ToskarException.Code`,
 | `ErrorCodes.RUNTIME_SETUP_FAILED` | {{runtime}} couldn't be set up, so the model can't start ({{reason}}). Check this computer's internet connection, then choose Start again. |
 | `ErrorCodes.RUN_NOT_FOUND` | That run isn't recorded, or its record was removed. |
 | `ErrorCodes.SANDBOXED` | This copy of Toskar runs in the macOS App Sandbox, which can't run a Python environment it downloads. |
+| `ErrorCodes.SAVE_FAILED` | {{detail}} |
 | `ErrorCodes.SERVICE_UNREACHABLE` | Couldn't reach the local Toskar service ({{detail}}). If this is the desktop app, quit and reopen it so the service restarts. |
 | `ErrorCodes.SETTINGS_READ_FAILED` | Couldn't read settings. |
 | `ErrorCodes.SETTINGS_UPDATE_FAILED` | Couldn't update settings. |
@@ -307,6 +311,7 @@ The codes Toskar Core and the SDK answer errors with, as `ToskarException.Code`,
 | `ErrorCodes.TOOL_SOURCE_ENTRY_NOT_FOUND` | That gallery entry or app setting wasn't found. |
 | `ErrorCodes.TOOL_TEST_FAILED` | {{detail}} |
 | `ErrorCodes.TOOL_UPDATE_FAILED` | {{detail}} |
+| `ErrorCodes.TOO_LARGE` | {{detail}} |
 | `ErrorCodes.TRAINING_CANCELLED` | Training was cancelled. |
 | `ErrorCodes.TRANSFER_INVALID` | There's no active person to give their data to. |
 | `ErrorCodes.TRIAL_FAILED` | Couldn't try that message. Check the topic controls and that a model is ready. |

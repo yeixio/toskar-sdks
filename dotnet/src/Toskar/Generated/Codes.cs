@@ -6,8 +6,8 @@ namespace Toskar;
 /// <summary>The client contract this SDK was built for.</summary>
 public static class Contract
 {
-    /// <summary>The contract version, such as 1.135.</summary>
-    public const string Version = "1.135";
+    /// <summary>The contract version, such as 1.143.</summary>
+    public const string Version = "1.143";
 }
 
 /// <summary>
@@ -85,6 +85,11 @@ public static class ErrorCodes
     /// The run took longer than {{minutes}} minutes and was stopped. Try a faster model or a shorter prompt.
     /// </summary>
     public const string AUTOMATION_TIMEOUT = "AUTOMATION_TIMEOUT";
+
+    /// <summary>
+    /// {{detail}}
+    /// </summary>
+    public const string AVATAR_UPLOADS_OFF = "AVATAR_UPLOADS_OFF";
 
     /// <summary>
     /// {{detail}}
@@ -424,6 +429,11 @@ public static class ErrorCodes
     /// <summary>
     /// {{detail}}
     /// </summary>
+    public const string INVALID_AVATAR = "INVALID_AVATAR";
+
+    /// <summary>
+    /// {{detail}}
+    /// </summary>
     public const string INVALID_BODY = "INVALID_BODY";
 
     /// <summary>
@@ -465,6 +475,11 @@ public static class ErrorCodes
     /// “{{value}}” isn't a valid value for {{setting}}.
     /// </summary>
     public const string INVALID_SETTING = "INVALID_SETTING";
+
+    /// <summary>
+    /// {{detail}}
+    /// </summary>
+    public const string INVALID_SOUND = "INVALID_SOUND";
 
     /// <summary>
     /// That voice isn't one {{language}} can be read in here.
@@ -1347,6 +1362,11 @@ public static class ErrorCodes
     public const string SANDBOXED = "SANDBOXED";
 
     /// <summary>
+    /// {{detail}}
+    /// </summary>
+    public const string SAVE_FAILED = "SAVE_FAILED";
+
+    /// <summary>
     /// Couldn't reach the local Toskar service ({{detail}}). If this is the desktop app, quit and reopen it so the service restarts.
     /// </summary>
     public const string SERVICE_UNREACHABLE = "SERVICE_UNREACHABLE";
@@ -1520,6 +1540,11 @@ public static class ErrorCodes
     /// {{detail}}
     /// </summary>
     public const string TOOL_UPDATE_FAILED = "TOOL_UPDATE_FAILED";
+
+    /// <summary>
+    /// {{detail}}
+    /// </summary>
+    public const string TOO_LARGE = "TOO_LARGE";
 
     /// <summary>
     /// Training was cancelled.

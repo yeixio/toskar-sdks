@@ -348,6 +348,14 @@ public class Api internal constructor(private val toskar: Toskar) {
         toskar.call("POST", "/api/v1/connectors/{id}/check", listOf(id))
 
     /**
+     * Install, update, or repair the program a service runs on this computer, such as a Reolink camera's reolink-cli (#1559)
+     *
+     * Downloads the pinned release from its maker, checks it against the checksum Toskar was built with, installs it in Toskar's runtimes folder, and starts what it needs. Answers with the service's status, whose `helper` says how it is now.
+     */
+    public fun installConnectorHelper(id: String): ConnectorStatus =
+        toskar.call("POST", "/api/v1/connectors/{id}/helper", listOf(id))
+
+    /**
      * List conversations
      *
      * @param projectId Only the chats in this project (contract 1.87,
@@ -743,6 +751,34 @@ public class Api internal constructor(private val toskar: Toskar) {
         toskar.call("GET", "/api/v1/me", listOf())
 
     /**
+     * Your own voice chat avatar
+     *
+     * The picture voice chat shows when voice_avatar is "own" (#1477, contract 1.138), as cleaned SVG. Parts with the ids body, eye-left, eye-right and mouth move; mouth-open, when there is one, shows while the mouth is open.
+     */
+    public fun getOwnAvatar(): ByteArray =
+        toskar.call("GET", "/api/v1/me/avatar", listOf())
+
+    /**
+     * Keep your own voice chat avatar
+     *
+     * An SVG of at most 200 KB. Toskar keeps shapes, paths, gradients, clipping and embedded PNG, JPEG or WebP pictures, and leaves out everything else, such as scripts, fonts and links to other sites. It then shows the picture in voice chat. Refused with INVALID_AVATAR when it isn't usable SVG, and with AVATAR_UPLOADS_OFF when an Admin turned uploads off for Members.
+     */
+    public fun setOwnAvatar(body: String): OwnAvatarSaved =
+        toskar.call("PUT", "/api/v1/me/avatar", listOf(), body = toskar.raw(body, "image/svg+xml"))
+
+    /** Go back to the default character */
+    public fun forgetOwnAvatar(): Unit =
+        toskar.call("DELETE", "/api/v1/me/avatar", listOf())
+
+    /**
+     * Your own avatar as the car shows it (apps
+     *
+     * CarPlay can't draw SVG, so the computer draws your own avatar's loops for its voice screen: 10 frames while listening, 8 while thinking and 6 while answering, each a 240-pixel PNG in base64, posed as the phone poses it. Paired devices may use it (contract 1.141).
+     */
+    public fun myCarAvatar(): CarAvatar =
+        toskar.call("GET", "/api/v1/me/avatar/car", listOf())
+
+    /**
      * Disconnect this device, with its companions (#766)
      *
      * A device's own key disconnects it, as the apps do when the person removes this computer. Its key and its companions' keys, such as its watch's, are revoked, and their notifications stop.
@@ -805,6 +841,26 @@ public class Api internal constructor(private val toskar: Toskar) {
     /** Stop pushes to this device */
     public fun unregisterPush(): Unit =
         toskar.call("DELETE", "/api/v1/me/push", listOf())
+
+    /**
+     * Your own thinking sound
+     *
+     * The sound voice chat, the phone, the car and the door play in place of the bubbles while an answer is on its way (#1484, contract 1.137), as a 24 kHz mono WAV.
+     */
+    public fun getOwnThinkingSound(): ByteArray =
+        toskar.call("GET", "/api/v1/me/thinking-sound", listOf())
+
+    /**
+     * Keep your own thinking sound
+     *
+     * A 16-bit PCM WAV recording, at most 8 MB. Toskar trims the silence around it, keeps at most 1.5 seconds, fades it in and out, and makes it as soft as the bubbles. A silent or unreadable file is refused with INVALID_SOUND.
+     */
+    public fun setOwnThinkingSound(body: ByteArray): Unit =
+        toskar.call("PUT", "/api/v1/me/thinking-sound", listOf(), body = toskar.raw(body, "audio/wav"))
+
+    /** Go back to the bubbles */
+    public fun forgetOwnThinkingSound(): Unit =
+        toskar.call("DELETE", "/api/v1/me/thinking-sound", listOf())
 
     /** Memories and the categories they can have */
     public fun listMemories(): MemoryList =
@@ -933,7 +989,7 @@ public class Api internal constructor(private val toskar: Toskar) {
     /**
      * Keep a model running
      *
-     * Keep a chat model installed on this computer loaded, or let the idle sweep unload it again. Turning it on loads it. It loads when Toskar starts and again if it stops, and is not unloaded when idle or to make room for a picture or clip (#966, contract 1.94).
+     * Keep a chat model installed on this computer loaded, or let the idle sweep unload it again. Turning it on loads it. It loads when Toskar starts and again if it stops, and is not unloaded when idle (#966, contract 1.94). On a graphics card with memory of its own it steps aside while a picture or clip is made, and loads again two minutes after the last one ends (#1566).
      */
     public fun setModelAlwaysRunning(id: String, body: SetModelAlwaysRunningRequest): ModelAlwaysRunning =
         toskar.call("PUT", "/api/v1/models/{id}/always-running", listOf(id), body = toskar.json(body))

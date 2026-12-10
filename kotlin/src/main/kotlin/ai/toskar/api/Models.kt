@@ -11,6 +11,30 @@ import kotlinx.serialization.UseSerializers
 import kotlinx.serialization.json.JsonElement
 import kotlinx.serialization.json.JsonObject
 
+/** Your own avatar's loops for CarPlay, 240-pixel PNGs in base64 (apps */
+@Serializable
+public data class CarAvatar @JvmOverloads constructor(
+    @SerialName("listening") public val listening: List<String>,
+    @SerialName("thinking") public val thinking: List<String>,
+    @SerialName("answering") public val answering: List<String>,
+)
+
+@Serializable
+public data class OwnAvatarSaved @JvmOverloads constructor(
+    /** How many parts Toskar left out of the picture */
+    @SerialName("removed") public val removed: Long,
+)
+
+/** Your own phrases that voice chat says while an answer waits on a tool, such as a web search (#1493, contract 1.136). Kinds are web, files, data, calendar, home, messages, code, media, other, and still (said when a tool is still running a while later); at most 50 a kind, 80 characters each. */
+@Serializable
+public data class VoiceFillers @JvmOverloads constructor(
+    /** Say only your phrases for the kinds you filled in, instead of adding them to Toskar's own */
+    @SerialName("replace") public val replace: Boolean? = null,
+    /** The answer language your phrases are said in, such as en; empty for any */
+    @SerialName("language") public val language: String? = null,
+    @SerialName("phrases") public val phrases: Map<String, List<String>>? = null,
+)
+
 /** A feature and whether it works here now (#1355) */
 @Serializable
 public data class Feature @JvmOverloads constructor(
@@ -61,6 +85,8 @@ public data class VoicePersona @JvmOverloads constructor(
     @SerialName("language") public val language: String? = null,
     @SerialName("voice") public val voice: String? = null,
     @SerialName("speed") public val speed: Double? = null,
+    /** The character voice mode shows while it reads, for people who chose none of their own: a built-in character or none; empty for the default (contract 1.139) */
+    @SerialName("avatar") public val avatar: String? = null,
     /** Whether its voice can read here now; only in answers */
     @SerialName("reads") public val reads: Boolean? = null,
     /** The voice that reads in its place when reads is false */
@@ -1666,6 +1692,22 @@ public data class ChatAnswer @JvmOverloads constructor(
     @SerialName("metrics") public val metrics: GenerationMetrics? = null,
 )
 
+/** A voice turn's heard event: what speech to text heard, empty for nothing, and the language it was sure of, or empty (#1509). */
+@Serializable
+public data class VoiceTurnHeard @JvmOverloads constructor(
+    @SerialName("text") public val text: String,
+    @SerialName("language") public val language: String,
+)
+
+/** A voice turn's done event (#1509). */
+@Serializable
+public data class VoiceTurnDone @JvmOverloads constructor(
+    /** The chat the answer is in; empty when nothing was heard on a first turn */
+    @SerialName("conversation_id") public val conversationId: String,
+    /** The answer's language, for reading it aloud; empty when unknown */
+    @SerialName("language") public val language: String,
+)
+
 /** A token event: the next piece of the answer. */
 @Serializable
 public data class ChatToken @JvmOverloads constructor(
@@ -2160,6 +2202,8 @@ public data class ConnectorStatus @JvmOverloads constructor(
     @SerialName("error") public val error: String? = null,
     /** `values` shows non-secret fields as stored, and secret ones masked. */
     @SerialName("values") public val values: Map<String, String>? = null,
+    /** A program the connection runs on this computer, and its health: reolink-cli for a Reolink camera (#1559). */
+    @SerialName("helper") public val helper: ConnectorStatusHelper? = null,
 )
 
 /** What a "Report this" sends with a problem (#588): enough to find it, nothing that says who or where the person is. */
@@ -3140,6 +3184,7 @@ public data class SetMyPreferencesRequest @JvmOverloads constructor(
     @SerialName("thinking_sound") public val thinkingSound: Boolean? = null,
     /** The character you see in voice chat, whose mouth moves with the spoken answer (#1369, contract 1.130); ratatoskr until you choose, and none for the plain circle (contract 1.135). "" from older apps means none Known values: ``, `none`, `ratatoskr`, `pebble`, `lumen`; others may be added. */
     @SerialName("voice_avatar") public val voiceAvatar: String? = null,
+    @SerialName("voice_fillers") public val voiceFillers: VoiceFillers? = null,
     /** Your finished automations notify you, with a push to your own phones and, for the Owner, a desktop notice (#1391, contract 1.128); until you choose, the Owner's choice. On by default */
     @SerialName("notify_task_finish") public val notifyTaskFinish: Boolean? = null,
 )
@@ -3381,6 +3426,8 @@ public data class SpeechSayRequest @JvmOverloads constructor(
     @SerialName("language") public val language: String? = null,
     /** How fast to read, such as to preview a voice persona; omitted or 0 is the caller's persona's speed, or normal (#1319, contract 1.129) */
     @SerialName("speed") public val speed: Double? = null,
+    /** wav (the default) is 16-bit PCM at 24 kHz; small is G.711 µ-law at 16 kHz, a third the size, for a watch (#1509, contract 1.140) Known values: `wav`, `small`; others may be added. */
+    @SerialName("format") public val format: String? = null,
 )
 
 @Serializable
@@ -4342,6 +4389,26 @@ public data class ConnectorStatusTools @JvmOverloads constructor(
     @SerialName("cues") public val cues: List<String>? = null,
     /** `always` offers the tool with every request, not only ones about its service: a tool source the person set to always be available. */
     @SerialName("always") public val always: Boolean? = null,
+)
+
+/** A program the connection runs on this computer, and its health: reolink-cli for a Reolink camera (#1559). */
+@Serializable
+public data class ConnectorStatusHelper @JvmOverloads constructor(
+    /** reolink-cli */
+    @SerialName("name") public val name: String,
+    /** Ok, installing, missing (not installed, or without its gateway), outdated (Toskar's own copy is an older version), or unavailable (Toskar can't install one here). */
+    @SerialName("state") public val state: String,
+    /** Toskar's own copy, which it updates */
+    @SerialName("managed") public val managed: Boolean,
+    @SerialName("can_install") public val canInstall: Boolean,
+    /** The version Install puts in. */
+    @SerialName("latest") public val latest: String,
+    @SerialName("license") public val license: String,
+    @SerialName("version") public val version: String? = null,
+    @SerialName("path") public val path: String? = null,
+    /** Running, stopped (Toskar starts it when a visit needs it), or remote (another computer's, left to whoever runs it). */
+    @SerialName("gateway") public val gateway: String? = null,
+    @SerialName("problem") public val problem: String? = null,
 )
 
 /** A computer in a network. */

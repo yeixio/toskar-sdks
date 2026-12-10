@@ -509,6 +509,16 @@ public sealed partial class ToskarApi
         client.SendAsync("POST", "/api/v1/connectors/{id}/check", new[] { id }, NoPairs, NoPairs, null, cancellationToken);
 
     /// <summary>
+    /// Install, update, or repair the program a service runs on this computer, such as a Reolink camera's reolink-cli (#1559)
+    ///
+    /// Downloads the pinned release from its maker, checks it against the checksum Toskar was built with, installs it in Toskar's runtimes folder, and starts what it needs. Answers with the service's status, whose `helper` says how it is now.
+    /// </summary>
+    /// <param name="id">The id.</param>
+    /// <param name="cancellationToken">Cancels the request.</param>
+    public System.Threading.Tasks.Task<M.ConnectorStatus> InstallConnectorHelperAsync(string id, CancellationToken cancellationToken = default) =>
+        client.CallAsync<M.ConnectorStatus>("POST", "/api/v1/connectors/{id}/helper", new[] { id }, NoPairs, NoPairs, null, cancellationToken);
+
+    /// <summary>
     /// List conversations
     /// </summary>
     /// <param name="projectId">Only the chats in this project (contract 1.87,</param>
@@ -1124,6 +1134,41 @@ public sealed partial class ToskarApi
         client.CallAsync<M.Me>("GET", "/api/v1/me", NoParams, NoPairs, NoPairs, null, cancellationToken);
 
     /// <summary>
+    /// Your own voice chat avatar
+    ///
+    /// The picture voice chat shows when voice_avatar is "own" (#1477, contract 1.138), as cleaned SVG. Parts with the ids body, eye-left, eye-right and mouth move; mouth-open, when there is one, shows while the mouth is open.
+    /// </summary>
+    /// <param name="cancellationToken">Cancels the request.</param>
+    public System.Threading.Tasks.Task<byte[]> GetOwnAvatarAsync(CancellationToken cancellationToken = default) =>
+        client.BytesAsync("GET", "/api/v1/me/avatar", NoParams, NoPairs, NoPairs, null, cancellationToken);
+
+    /// <summary>
+    /// Keep your own voice chat avatar
+    ///
+    /// An SVG of at most 200 KB. Toskar keeps shapes, paths, gradients, clipping and embedded PNG, JPEG or WebP pictures, and leaves out everything else, such as scripts, fonts and links to other sites. It then shows the picture in voice chat. Refused with INVALID_AVATAR when it isn't usable SVG, and with AVATAR_UPLOADS_OFF when an Admin turned uploads off for Members.
+    /// </summary>
+    /// <param name="body">The request.</param>
+    /// <param name="cancellationToken">Cancels the request.</param>
+    public System.Threading.Tasks.Task<M.OwnAvatarSaved> SetOwnAvatarAsync(string body, CancellationToken cancellationToken = default) =>
+        client.CallAsync<M.OwnAvatarSaved>("PUT", "/api/v1/me/avatar", NoParams, NoPairs, NoPairs, Raw(body, "image/svg+xml"), cancellationToken);
+
+    /// <summary>
+    /// Go back to the default character
+    /// </summary>
+    /// <param name="cancellationToken">Cancels the request.</param>
+    public Task ForgetOwnAvatarAsync(CancellationToken cancellationToken = default) =>
+        client.SendAsync("DELETE", "/api/v1/me/avatar", NoParams, NoPairs, NoPairs, null, cancellationToken);
+
+    /// <summary>
+    /// Your own avatar as the car shows it (apps
+    ///
+    /// CarPlay can't draw SVG, so the computer draws your own avatar's loops for its voice screen: 10 frames while listening, 8 while thinking and 6 while answering, each a 240-pixel PNG in base64, posed as the phone poses it. Paired devices may use it (contract 1.141).
+    /// </summary>
+    /// <param name="cancellationToken">Cancels the request.</param>
+    public System.Threading.Tasks.Task<M.CarAvatar> MyCarAvatarAsync(CancellationToken cancellationToken = default) =>
+        client.CallAsync<M.CarAvatar>("GET", "/api/v1/me/avatar/car", NoParams, NoPairs, NoPairs, null, cancellationToken);
+
+    /// <summary>
     /// Disconnect this device, with its companions (#766)
     ///
     /// A device's own key disconnects it, as the apps do when the person removes this computer. Its key and its companions' keys, such as its watch's, are revoked, and their notifications stop.
@@ -1204,6 +1249,32 @@ public sealed partial class ToskarApi
     /// <param name="cancellationToken">Cancels the request.</param>
     public Task UnregisterPushAsync(CancellationToken cancellationToken = default) =>
         client.SendAsync("DELETE", "/api/v1/me/push", NoParams, NoPairs, NoPairs, null, cancellationToken);
+
+    /// <summary>
+    /// Your own thinking sound
+    ///
+    /// The sound voice chat, the phone, the car and the door play in place of the bubbles while an answer is on its way (#1484, contract 1.137), as a 24 kHz mono WAV.
+    /// </summary>
+    /// <param name="cancellationToken">Cancels the request.</param>
+    public System.Threading.Tasks.Task<byte[]> GetOwnThinkingSoundAsync(CancellationToken cancellationToken = default) =>
+        client.BytesAsync("GET", "/api/v1/me/thinking-sound", NoParams, NoPairs, NoPairs, null, cancellationToken);
+
+    /// <summary>
+    /// Keep your own thinking sound
+    ///
+    /// A 16-bit PCM WAV recording, at most 8 MB. Toskar trims the silence around it, keeps at most 1.5 seconds, fades it in and out, and makes it as soft as the bubbles. A silent or unreadable file is refused with INVALID_SOUND.
+    /// </summary>
+    /// <param name="body">The request.</param>
+    /// <param name="cancellationToken">Cancels the request.</param>
+    public Task SetOwnThinkingSoundAsync(byte[] body, CancellationToken cancellationToken = default) =>
+        client.SendAsync("PUT", "/api/v1/me/thinking-sound", NoParams, NoPairs, NoPairs, Raw(body, "audio/wav"), cancellationToken);
+
+    /// <summary>
+    /// Go back to the bubbles
+    /// </summary>
+    /// <param name="cancellationToken">Cancels the request.</param>
+    public Task ForgetOwnThinkingSoundAsync(CancellationToken cancellationToken = default) =>
+        client.SendAsync("DELETE", "/api/v1/me/thinking-sound", NoParams, NoPairs, NoPairs, null, cancellationToken);
 
     /// <summary>
     /// Memories and the categories they can have
@@ -1377,7 +1448,7 @@ public sealed partial class ToskarApi
     /// <summary>
     /// Keep a model running
     ///
-    /// Keep a chat model installed on this computer loaded, or let the idle sweep unload it again. Turning it on loads it. It loads when Toskar starts and again if it stops, and is not unloaded when idle or to make room for a picture or clip (#966, contract 1.94).
+    /// Keep a chat model installed on this computer loaded, or let the idle sweep unload it again. Turning it on loads it. It loads when Toskar starts and again if it stops, and is not unloaded when idle (#966, contract 1.94). On a graphics card with memory of its own it steps aside while a picture or clip is made, and loads again two minutes after the last one ends (#1566).
     /// </summary>
     /// <param name="id">The id.</param>
     /// <param name="body">The request.</param>
