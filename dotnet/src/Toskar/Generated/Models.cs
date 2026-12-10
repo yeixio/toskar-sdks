@@ -9,6 +9,51 @@ using System.Text.Json.Serialization;
 namespace Toskar.Models;
 
 /// <summary>
+/// Your own avatar's loops for CarPlay, 240-pixel PNGs in base64 (apps
+/// </summary>
+public sealed record CarAvatar
+{
+    [JsonPropertyName("listening")]
+    public required List<string> Listening { get; init; }
+
+    [JsonPropertyName("thinking")]
+    public required List<string> Thinking { get; init; }
+
+    [JsonPropertyName("answering")]
+    public required List<string> Answering { get; init; }
+}
+
+public sealed record OwnAvatarSaved
+{
+    /// <summary>
+    /// How many parts Toskar left out of the picture
+    /// </summary>
+    [JsonPropertyName("removed")]
+    public required long Removed { get; init; }
+}
+
+/// <summary>
+/// Your own phrases that voice chat says while an answer waits on a tool, such as a web search (#1493, contract 1.136). Kinds are web, files, data, calendar, home, messages, code, media, other, and still (said when a tool is still running a while later); at most 50 a kind, 80 characters each.
+/// </summary>
+public sealed record VoiceFillers
+{
+    /// <summary>
+    /// Say only your phrases for the kinds you filled in, instead of adding them to Toskar's own
+    /// </summary>
+    [JsonPropertyName("replace")]
+    public bool? Replace { get; init; }
+
+    /// <summary>
+    /// The answer language your phrases are said in, such as en; empty for any
+    /// </summary>
+    [JsonPropertyName("language")]
+    public string? Language { get; init; }
+
+    [JsonPropertyName("phrases")]
+    public Dictionary<string, List<string>>? Phrases { get; init; }
+}
+
+/// <summary>
 /// A feature and whether it works here now (#1355)
 /// </summary>
 public sealed record Feature
@@ -126,6 +171,12 @@ public sealed record VoicePersona
 
     [JsonPropertyName("speed")]
     public double? Speed { get; init; }
+
+    /// <summary>
+    /// The character voice mode shows while it reads, for people who chose none of their own: a built-in character or none; empty for the default (contract 1.139)
+    /// </summary>
+    [JsonPropertyName("avatar")]
+    public string? Avatar { get; init; }
 
     /// <summary>
     /// Whether its voice can read here now; only in answers
@@ -4002,6 +4053,36 @@ public sealed record ChatAnswer
 }
 
 /// <summary>
+/// A voice turn's heard event: what speech to text heard, empty for nothing, and the language it was sure of, or empty (#1509).
+/// </summary>
+public sealed record VoiceTurnHeard
+{
+    [JsonPropertyName("text")]
+    public required string Text { get; init; }
+
+    [JsonPropertyName("language")]
+    public required string Language { get; init; }
+}
+
+/// <summary>
+/// A voice turn's done event (#1509).
+/// </summary>
+public sealed record VoiceTurnDone
+{
+    /// <summary>
+    /// The chat the answer is in; empty when nothing was heard on a first turn
+    /// </summary>
+    [JsonPropertyName("conversation_id")]
+    public required string ConversationId { get; init; }
+
+    /// <summary>
+    /// The answer's language, for reading it aloud; empty when unknown
+    /// </summary>
+    [JsonPropertyName("language")]
+    public required string Language { get; init; }
+}
+
+/// <summary>
 /// A token event: the next piece of the answer.
 /// </summary>
 public sealed record ChatToken
@@ -5163,6 +5244,12 @@ public sealed record ConnectorStatus
 
     [JsonPropertyName("tools")]
     public required List<ConnectorStatusTools> Tools { get; init; }
+
+    /// <summary>
+    /// A program the connection runs on this computer, and its health: reolink-cli for a Reolink camera (#1559).
+    /// </summary>
+    [JsonPropertyName("helper")]
+    public ConnectorStatusHelper? Helper { get; init; }
 }
 
 /// <summary>
@@ -7267,6 +7354,9 @@ public sealed record SetMyPreferencesRequest
     [JsonPropertyName("voice_avatar")]
     public string? VoiceAvatar { get; init; }
 
+    [JsonPropertyName("voice_fillers")]
+    public VoiceFillers? VoiceFillers { get; init; }
+
     /// <summary>
     /// Your finished automations notify you, with a push to your own phones and, for the Owner, a desktop notice (#1391, contract 1.128); until you choose, the Owner's choice. On by default
     /// </summary>
@@ -7683,6 +7773,12 @@ public sealed record SpeechSayRequest
     /// </summary>
     [JsonPropertyName("speed")]
     public double? Speed { get; init; }
+
+    /// <summary>
+    /// wav (the default) is 16-bit PCM at 24 kHz; small is G.711 µ-law at 16 kHz, a third the size, for a watch (#1509, contract 1.140) Known values: `wav`, `small`; others may be added.
+    /// </summary>
+    [JsonPropertyName("format")]
+    public string? Format { get; init; }
 }
 
 public sealed record TranscribeRecordingRequest
@@ -9792,6 +9888,57 @@ public sealed record ConnectorStatusTools
     /// </summary>
     [JsonPropertyName("always")]
     public bool? Always { get; init; }
+}
+
+/// <summary>
+/// A program the connection runs on this computer, and its health: reolink-cli for a Reolink camera (#1559).
+/// </summary>
+public sealed record ConnectorStatusHelper
+{
+    /// <summary>
+    /// reolink-cli
+    /// </summary>
+    [JsonPropertyName("name")]
+    public required string Name { get; init; }
+
+    /// <summary>
+    /// Ok, installing, missing (not installed, or without its gateway), outdated (Toskar's own copy is an older version), or unavailable (Toskar can't install one here).
+    /// </summary>
+    [JsonPropertyName("state")]
+    public required string State { get; init; }
+
+    /// <summary>
+    /// Toskar's own copy, which it updates
+    /// </summary>
+    [JsonPropertyName("managed")]
+    public required bool Managed { get; init; }
+
+    [JsonPropertyName("version")]
+    public string? Version { get; init; }
+
+    [JsonPropertyName("path")]
+    public string? Path { get; init; }
+
+    /// <summary>
+    /// Running, stopped (Toskar starts it when a visit needs it), or remote (another computer's, left to whoever runs it).
+    /// </summary>
+    [JsonPropertyName("gateway")]
+    public string? Gateway { get; init; }
+
+    [JsonPropertyName("problem")]
+    public string? Problem { get; init; }
+
+    [JsonPropertyName("can_install")]
+    public required bool CanInstall { get; init; }
+
+    /// <summary>
+    /// The version Install puts in.
+    /// </summary>
+    [JsonPropertyName("latest")]
+    public required string Latest { get; init; }
+
+    [JsonPropertyName("license")]
+    public required string License { get; init; }
 }
 
 /// <summary>

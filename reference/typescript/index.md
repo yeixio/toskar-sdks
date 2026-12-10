@@ -470,7 +470,7 @@ Milliseconds to wait for an answer to start. Default 60000; 0 waits as long as i
 ### CONTRACT\_VERSION
 
 ```ts
-const CONTRACT_VERSION: "1.135" = '1.135';
+const CONTRACT_VERSION: "1.143" = '1.143';
 ```
 
 The client contract this SDK was built for.
@@ -599,6 +599,14 @@ readonly AUTOMATION_TIMEOUT: "AUTOMATION_TIMEOUT" = 'AUTOMATION_TIMEOUT';
 ```
 
 The run took longer than {{minutes}} minutes and was stopped. Try a faster model or a shorter prompt.
+
+##### AVATAR\_UPLOADS\_OFF
+
+```ts
+readonly AVATAR_UPLOADS_OFF: "AVATAR_UPLOADS_OFF" = 'AVATAR_UPLOADS_OFF';
+```
+
+{{detail}}
 
 ##### BAD\_REQUEST
 
@@ -1136,6 +1144,14 @@ readonly INTERNAL_ERROR: "INTERNAL_ERROR" = 'INTERNAL_ERROR';
 
 {{detail}}
 
+##### INVALID\_AVATAR
+
+```ts
+readonly INVALID_AVATAR: "INVALID_AVATAR" = 'INVALID_AVATAR';
+```
+
+{{detail}}
+
 ##### INVALID\_BODY
 
 ```ts
@@ -1207,6 +1223,14 @@ readonly INVALID_SETTING: "INVALID_SETTING" = 'INVALID_SETTING';
 ```
 
 “{{value}}” isn't a valid value for {{setting}}.
+
+##### INVALID\_SOUND
+
+```ts
+readonly INVALID_SOUND: "INVALID_SOUND" = 'INVALID_SOUND';
+```
+
+{{detail}}
 
 ##### INVALID\_VOICE
 
@@ -2616,6 +2640,14 @@ readonly SANDBOXED: "SANDBOXED" = 'SANDBOXED';
 
 This copy of Toskar runs in the macOS App Sandbox, which can't run a Python environment it downloads.
 
+##### SAVE\_FAILED
+
+```ts
+readonly SAVE_FAILED: "SAVE_FAILED" = 'SAVE_FAILED';
+```
+
+{{detail}}
+
 ##### SERVICE\_UNREACHABLE
 
 ```ts
@@ -2860,6 +2892,14 @@ Toskar stopped before this finished.
 
 ```ts
 readonly TASKS_LIST_FAILED: "TASKS_LIST_FAILED" = 'TASKS_LIST_FAILED';
+```
+
+{{detail}}
+
+##### TOO\_LARGE
+
+```ts
+readonly TOO_LARGE: "TOO_LARGE" = 'TOO_LARGE';
 ```
 
 {{detail}}

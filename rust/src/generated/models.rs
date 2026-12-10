@@ -11,6 +11,36 @@ use serde::{Deserialize, Serialize};
 use serde_json::{Map, Value};
 use time::OffsetDateTime;
 
+/// Your own avatar's loops for CarPlay, 240-pixel PNGs in base64 (apps
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize, Default)]
+pub struct CarAvatar {
+    #[serde(default)]
+    pub listening: Vec<String>,
+    #[serde(default)]
+    pub thinking: Vec<String>,
+    #[serde(default)]
+    pub answering: Vec<String>,
+}
+
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize, Default)]
+pub struct OwnAvatarSaved {
+    /// How many parts Toskar left out of the picture
+    pub removed: i64,
+}
+
+/// Your own phrases that voice chat says while an answer waits on a tool, such as a web search (#1493, contract 1.136). Kinds are web, files, data, calendar, home, messages, code, media, other, and still (said when a tool is still running a while later); at most 50 a kind, 80 characters each.
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize, Default)]
+pub struct VoiceFillers {
+    /// Say only your phrases for the kinds you filled in, instead of adding them to Toskar's own
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub replace: Option<bool>,
+    /// The answer language your phrases are said in, such as en; empty for any
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub language: Option<String>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub phrases: Option<BTreeMap<String, Vec<String>>>,
+}
+
 /// A feature and whether it works here now (#1355)
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize, Default)]
 pub struct Feature {
@@ -76,6 +106,9 @@ pub struct VoicePersona {
     pub voice: Option<String>,
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub speed: Option<f64>,
+    /// The character voice mode shows while it reads, for people who chose none of their own: a built-in character or none; empty for the default (contract 1.139)
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub avatar: Option<String>,
     /// Whether its voice can read here now; only in answers
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub reads: Option<bool>,
@@ -2613,6 +2646,22 @@ pub struct ChatAnswer {
     pub metrics: Option<GenerationMetrics>,
 }
 
+/// A voice turn's heard event: what speech to text heard, empty for nothing, and the language it was sure of, or empty (#1509).
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize, Default)]
+pub struct VoiceTurnHeard {
+    pub text: String,
+    pub language: String,
+}
+
+/// A voice turn's done event (#1509).
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize, Default)]
+pub struct VoiceTurnDone {
+    /// The chat the answer is in; empty when nothing was heard on a first turn
+    pub conversation_id: String,
+    /// The answer's language, for reading it aloud; empty when unknown
+    pub language: String,
+}
+
 /// A token event: the next piece of the answer.
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize, Default)]
 pub struct ChatToken {
@@ -3321,6 +3370,9 @@ pub struct ConnectorStatus {
     pub values: Option<BTreeMap<String, String>>,
     #[serde(default)]
     pub tools: Vec<ConnectorStatusTools>,
+    /// A program the connection runs on this computer, and its health: reolink-cli for a Reolink camera (#1559).
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub helper: Option<ConnectorStatusHelper>,
 }
 
 /// What a "Report this" sends with a problem (#588): enough to find it, nothing that says who or where the person is.
@@ -4750,6 +4802,8 @@ pub struct SetMyPreferencesRequest {
     /// The character you see in voice chat, whose mouth moves with the spoken answer (#1369, contract 1.130); ratatoskr until you choose, and none for the plain circle (contract 1.135). "" from older apps means none Known values: ``, `none`, `ratatoskr`, `pebble`, `lumen`; others may be added.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub voice_avatar: Option<String>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub voice_fillers: Option<VoiceFillers>,
     /// Your finished automations notify you, with a push to your own phones and, for the Owner, a desktop notice (#1391, contract 1.128); until you choose, the Owner's choice. On by default
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub notify_task_finish: Option<bool>,
@@ -5048,6 +5102,9 @@ pub struct SpeechSayRequest {
     /// How fast to read, such as to preview a voice persona; omitted or 0 is the caller's persona's speed, or normal (#1319, contract 1.129)
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub speed: Option<f64>,
+    /// wav (the default) is 16-bit PCM at 24 kHz; small is G.711 µ-law at 16 kHz, a third the size, for a watch (#1509, contract 1.140) Known values: `wav`, `small`; others may be added.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub format: Option<String>,
 }
 
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize, Default)]
@@ -6265,6 +6322,30 @@ pub struct ConnectorStatusTools {
     /// `always` offers the tool with every request, not only ones about its service: a tool source the person set to always be available.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub always: Option<bool>,
+}
+
+/// A program the connection runs on this computer, and its health: reolink-cli for a Reolink camera (#1559).
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize, Default)]
+pub struct ConnectorStatusHelper {
+    /// reolink-cli
+    pub name: String,
+    /// Ok, installing, missing (not installed, or without its gateway), outdated (Toskar's own copy is an older version), or unavailable (Toskar can't install one here).
+    pub state: String,
+    /// Toskar's own copy, which it updates
+    pub managed: bool,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub version: Option<String>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub path: Option<String>,
+    /// Running, stopped (Toskar starts it when a visit needs it), or remote (another computer's, left to whoever runs it).
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub gateway: Option<String>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub problem: Option<String>,
+    pub can_install: bool,
+    /// The version Install puts in.
+    pub latest: String,
+    pub license: String,
 }
 
 /// A computer in a network.

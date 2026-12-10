@@ -409,6 +409,14 @@ impl Api<'_> {
         self.client.send("POST", "/api/v1/connectors/{id}/check", &[id], &[], &[], None).await
     }
 
+    /// Install, update, or repair the program a service runs on this computer, such as a Reolink camera's reolink-cli (#1559)
+    ///
+    /// Downloads the pinned release from its maker, checks it against the checksum Toskar was built with, installs it in Toskar's runtimes folder, and starts what it needs. Answers with the service's status, whose `helper` says how it is now.
+    #[allow(clippy::too_many_arguments)]
+    pub async fn install_connector_helper(&self, id: &str) -> Result<models::ConnectorStatus> {
+        self.client.call("POST", "/api/v1/connectors/{id}/helper", &[id], &[], &[], None).await
+    }
+
     /// List conversations
     ///
     /// - `project_id`: Only the chats in this project (contract 1.87,
@@ -892,6 +900,36 @@ impl Api<'_> {
         self.client.call("GET", "/api/v1/me", &[], &[], &[], None).await
     }
 
+    /// Your own voice chat avatar
+    ///
+    /// The picture voice chat shows when voice_avatar is "own" (#1477, contract 1.138), as cleaned SVG. Parts with the ids body, eye-left, eye-right and mouth move; mouth-open, when there is one, shows while the mouth is open.
+    #[allow(clippy::too_many_arguments)]
+    pub async fn get_own_avatar(&self, ) -> Result<Vec<u8>> {
+        self.client.bytes("GET", "/api/v1/me/avatar", &[], &[], &[], None).await
+    }
+
+    /// Keep your own voice chat avatar
+    ///
+    /// An SVG of at most 200 KB. Toskar keeps shapes, paths, gradients, clipping and embedded PNG, JPEG or WebP pictures, and leaves out everything else, such as scripts, fonts and links to other sites. It then shows the picture in voice chat. Refused with INVALID_AVATAR when it isn't usable SVG, and with AVATAR_UPLOADS_OFF when an Admin turned uploads off for Members.
+    #[allow(clippy::too_many_arguments)]
+    pub async fn set_own_avatar(&self, body: String) -> Result<models::OwnAvatarSaved> {
+        self.client.call("PUT", "/api/v1/me/avatar", &[], &[], &[], Some(raw(body, "image/svg+xml"))).await
+    }
+
+    /// Go back to the default character
+    #[allow(clippy::too_many_arguments)]
+    pub async fn forget_own_avatar(&self, ) -> Result<()> {
+        self.client.send("DELETE", "/api/v1/me/avatar", &[], &[], &[], None).await
+    }
+
+    /// Your own avatar as the car shows it (apps
+    ///
+    /// CarPlay can't draw SVG, so the computer draws your own avatar's loops for its voice screen: 10 frames while listening, 8 while thinking and 6 while answering, each a 240-pixel PNG in base64, posed as the phone poses it. Paired devices may use it (contract 1.141).
+    #[allow(clippy::too_many_arguments)]
+    pub async fn my_car_avatar(&self, ) -> Result<models::CarAvatar> {
+        self.client.call("GET", "/api/v1/me/avatar/car", &[], &[], &[], None).await
+    }
+
     /// Disconnect this device, with its companions (#766)
     ///
     /// A device's own key disconnects it, as the apps do when the person removes this computer. Its key and its companions' keys, such as its watch's, are revoked, and their notifications stop.
@@ -958,6 +996,28 @@ impl Api<'_> {
     #[allow(clippy::too_many_arguments)]
     pub async fn unregister_push(&self, ) -> Result<()> {
         self.client.send("DELETE", "/api/v1/me/push", &[], &[], &[], None).await
+    }
+
+    /// Your own thinking sound
+    ///
+    /// The sound voice chat, the phone, the car and the door play in place of the bubbles while an answer is on its way (#1484, contract 1.137), as a 24 kHz mono WAV.
+    #[allow(clippy::too_many_arguments)]
+    pub async fn get_own_thinking_sound(&self, ) -> Result<Vec<u8>> {
+        self.client.bytes("GET", "/api/v1/me/thinking-sound", &[], &[], &[], None).await
+    }
+
+    /// Keep your own thinking sound
+    ///
+    /// A 16-bit PCM WAV recording, at most 8 MB. Toskar trims the silence around it, keeps at most 1.5 seconds, fades it in and out, and makes it as soft as the bubbles. A silent or unreadable file is refused with INVALID_SOUND.
+    #[allow(clippy::too_many_arguments)]
+    pub async fn set_own_thinking_sound(&self, body: Vec<u8>) -> Result<()> {
+        self.client.send("PUT", "/api/v1/me/thinking-sound", &[], &[], &[], Some(raw(body, "audio/wav"))).await
+    }
+
+    /// Go back to the bubbles
+    #[allow(clippy::too_many_arguments)]
+    pub async fn forget_own_thinking_sound(&self, ) -> Result<()> {
+        self.client.send("DELETE", "/api/v1/me/thinking-sound", &[], &[], &[], None).await
     }
 
     /// Memories and the categories they can have
@@ -1098,7 +1158,7 @@ impl Api<'_> {
 
     /// Keep a model running
     ///
-    /// Keep a chat model installed on this computer loaded, or let the idle sweep unload it again. Turning it on loads it. It loads when Toskar starts and again if it stops, and is not unloaded when idle or to make room for a picture or clip (#966, contract 1.94).
+    /// Keep a chat model installed on this computer loaded, or let the idle sweep unload it again. Turning it on loads it. It loads when Toskar starts and again if it stops, and is not unloaded when idle (#966, contract 1.94). On a graphics card with memory of its own it steps aside while a picture or clip is made, and loads again two minutes after the last one ends (#1566).
     #[allow(clippy::too_many_arguments)]
     pub async fn set_model_always_running(&self, id: &str, body: &models::SetModelAlwaysRunningRequest) -> Result<models::ModelAlwaysRunning> {
         self.client.call("PUT", "/api/v1/models/{id}/always-running", &[id], &[], &[], Some(json(body)?)).await

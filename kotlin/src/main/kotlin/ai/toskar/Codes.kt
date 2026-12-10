@@ -4,7 +4,7 @@
 package ai.toskar
 
 /** The client contract this SDK was built for. */
-public const val CONTRACT_VERSION: String = "1.135"
+public const val CONTRACT_VERSION: String = "1.143"
 
 /**
  * The codes Toskar Core answers errors with, for [ToskarException.code]. A
@@ -52,6 +52,9 @@ public object ErrorCodes {
 
     /** The run took longer than {{minutes}} minutes and was stopped. Try a faster model or a shorter prompt. */
     public const val AUTOMATION_TIMEOUT: String = "AUTOMATION_TIMEOUT"
+
+    /** {{detail}} */
+    public const val AVATAR_UPLOADS_OFF: String = "AVATAR_UPLOADS_OFF"
 
     /** {{detail}} */
     public const val BAD_REQUEST: String = "BAD_REQUEST"
@@ -255,6 +258,9 @@ public object ErrorCodes {
     public const val INTERNAL_ERROR: String = "INTERNAL_ERROR"
 
     /** {{detail}} */
+    public const val INVALID_AVATAR: String = "INVALID_AVATAR"
+
+    /** {{detail}} */
     public const val INVALID_BODY: String = "INVALID_BODY"
 
     /** Send one of parent_id, retry_of, or edit_of, with the chat's conversation_id. */
@@ -280,6 +286,9 @@ public object ErrorCodes {
 
     /** “{{value}}” isn't a valid value for {{setting}}. */
     public const val INVALID_SETTING: String = "INVALID_SETTING"
+
+    /** {{detail}} */
+    public const val INVALID_SOUND: String = "INVALID_SOUND"
 
     /** That voice isn't one {{language}} can be read in here. */
     public const val INVALID_VOICE: String = "INVALID_VOICE"
@@ -809,6 +818,9 @@ public object ErrorCodes {
     /** This copy of Toskar runs in the macOS App Sandbox, which can't run a Python environment it downloads. */
     public const val SANDBOXED: String = "SANDBOXED"
 
+    /** {{detail}} */
+    public const val SAVE_FAILED: String = "SAVE_FAILED"
+
     /** Couldn't reach the local Toskar service ({{detail}}). If this is the desktop app, quit and reopen it so the service restarts. */
     public const val SERVICE_UNREACHABLE: String = "SERVICE_UNREACHABLE"
 
@@ -913,6 +925,9 @@ public object ErrorCodes {
 
     /** {{detail}} */
     public const val TOOL_UPDATE_FAILED: String = "TOOL_UPDATE_FAILED"
+
+    /** {{detail}} */
+    public const val TOO_LARGE: String = "TOO_LARGE"
 
     /** Training was cancelled. */
     public const val TRAINING_CANCELLED: String = "TRAINING_CANCELLED"

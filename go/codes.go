@@ -3,7 +3,7 @@
 package toskar
 
 // ContractVersion is the client contract this SDK was built for.
-const ContractVersion = "1.135"
+const ContractVersion = "1.143"
 
 // The codes Toskar Core answers errors with, as APIError.Code. A newer
 // Core may answer with one this list doesn't have yet.
@@ -36,6 +36,8 @@ const (
 	ErrorCodeAutomationRunInProgress = "AUTOMATION_RUN_IN_PROGRESS"
 	// ErrorCodeAutomationTimeout: The run took longer than {{minutes}} minutes and was stopped. Try a faster model or a shorter prompt.
 	ErrorCodeAutomationTimeout = "AUTOMATION_TIMEOUT"
+	// ErrorCodeAvatarUploadsOff: {{detail}}
+	ErrorCodeAvatarUploadsOff = "AVATAR_UPLOADS_OFF"
 	// ErrorCodeBadRequest: {{detail}}
 	ErrorCodeBadRequest = "BAD_REQUEST"
 	// ErrorCodeBadResponse: The Toskar service sent an answer the app couldn't read (HTTP {{status}}). Try again; if it keeps happening, report it.
@@ -170,6 +172,8 @@ const (
 	ErrorCodeInstallFailed = "INSTALL_FAILED"
 	// ErrorCodeInternalError: {{detail}}
 	ErrorCodeInternalError = "INTERNAL_ERROR"
+	// ErrorCodeInvalidAvatar: {{detail}}
+	ErrorCodeInvalidAvatar = "INVALID_AVATAR"
 	// ErrorCodeInvalidBody: {{detail}}
 	ErrorCodeInvalidBody = "INVALID_BODY"
 	// ErrorCodeInvalidBranch: Send one of parent_id, retry_of, or edit_of, with the chat's conversation_id.
@@ -188,6 +192,8 @@ const (
 	ErrorCodeInvalidRetention = "INVALID_RETENTION"
 	// ErrorCodeInvalidSetting: “{{value}}” isn't a valid value for {{setting}}.
 	ErrorCodeInvalidSetting = "INVALID_SETTING"
+	// ErrorCodeInvalidSound: {{detail}}
+	ErrorCodeInvalidSound = "INVALID_SOUND"
 	// ErrorCodeInvalidVoice: That voice isn't one {{language}} can be read in here.
 	ErrorCodeInvalidVoice = "INVALID_VOICE"
 	// ErrorCodeInviteInvalid: This link has expired or was already used. Ask for a new one.
@@ -540,6 +546,8 @@ const (
 	ErrorCodeRunNotFound = "RUN_NOT_FOUND"
 	// ErrorCodeSandboxed: This copy of Toskar runs in the macOS App Sandbox, which can't run a Python environment it downloads.
 	ErrorCodeSandboxed = "SANDBOXED"
+	// ErrorCodeSaveFailed: {{detail}}
+	ErrorCodeSaveFailed = "SAVE_FAILED"
 	// ErrorCodeServiceUnreachable: Couldn't reach the local Toskar service ({{detail}}). If this is the desktop app, quit and reopen it so the service restarts.
 	ErrorCodeServiceUnreachable = "SERVICE_UNREACHABLE"
 	// ErrorCodeSettingsReadFailed: Couldn't read settings.
@@ -610,6 +618,8 @@ const (
 	ErrorCodeToolTestFailed = "TOOL_TEST_FAILED"
 	// ErrorCodeToolUpdateFailed: {{detail}}
 	ErrorCodeToolUpdateFailed = "TOOL_UPDATE_FAILED"
+	// ErrorCodeTooLarge: {{detail}}
+	ErrorCodeTooLarge = "TOO_LARGE"
 	// ErrorCodeTrainingCancelled: Training was cancelled.
 	ErrorCodeTrainingCancelled = "TRAINING_CANCELLED"
 	// ErrorCodeTransferInvalid: There's no active person to give their data to.
