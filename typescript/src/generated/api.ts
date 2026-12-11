@@ -790,6 +790,76 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/me/thinking-sound": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Your own thinking sound
+         * @description The sound voice chat, the phone, the car and the door play in place of the bubbles while an answer is on its way (#1484, contract 1.137), as a 24 kHz mono WAV.
+         */
+        get: operations["getOwnThinkingSound"];
+        /**
+         * Keep your own thinking sound
+         * @description A 16-bit PCM WAV recording, at most 8 MB. Toskar trims the silence around it, keeps at most 1.5 seconds, fades it in and out, and makes it as soft as the bubbles. A silent or unreadable file is refused with INVALID_SOUND.
+         */
+        put: operations["setOwnThinkingSound"];
+        post?: never;
+        /** Go back to the bubbles */
+        delete: operations["forgetOwnThinkingSound"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/me/avatar/car": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Your own avatar as the car shows it (apps
+         * @description CarPlay can't draw SVG, so the computer draws your own avatar's loops for its voice screen: 10 frames while listening, 8 while thinking and 6 while answering, each a 240-pixel PNG in base64, posed as the phone poses it. Paired devices may use it (contract 1.141).
+         */
+        get: operations["myCarAvatar"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/me/avatar": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Your own voice chat avatar
+         * @description The picture voice chat shows when voice_avatar is "own" (#1477, contract 1.138), as cleaned SVG. Parts with the ids body, eye-left, eye-right and mouth move; mouth-open, when there is one, shows while the mouth is open.
+         */
+        get: operations["getOwnAvatar"];
+        /**
+         * Keep your own voice chat avatar
+         * @description An SVG of at most 200 KB. Toskar keeps shapes, paths, gradients, clipping and embedded PNG, JPEG or WebP pictures, and leaves out everything else, such as scripts, fonts and links to other sites. It then shows the picture in voice chat. Refused with INVALID_AVATAR when it isn't usable SVG, and with AVATAR_UPLOADS_OFF when an Admin turned uploads off for Members.
+         */
+        put: operations["setOwnAvatar"];
+        post?: never;
+        /** Go back to the default character */
+        delete: operations["forgetOwnAvatar"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/me/preferences": {
         parameters: {
             query?: never;
@@ -1503,6 +1573,26 @@ export interface paths {
         put?: never;
         /** Check the stored credential again */
         post: operations["checkConnector"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/connectors/{id}/helper": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Install, update, or repair the program a service runs on this computer, such as a Reolink camera's reolink-cli (#1559)
+         * @description Downloads the pinned release from its maker, checks it against the checksum Toskar was built with, installs it in Toskar's runtimes folder, and starts what it needs. Answers with the service's status, whose `helper` says how it is now.
+         */
+        post: operations["installConnectorHelper"];
         delete?: never;
         options?: never;
         head?: never;
@@ -3184,7 +3274,7 @@ export interface paths {
         get?: never;
         /**
          * Keep a model running
-         * @description Keep a chat model installed on this computer loaded, or let the idle sweep unload it again. Turning it on loads it. It loads when Toskar starts and again if it stops, and is not unloaded when idle or to make room for a picture or clip (#966, contract 1.94).
+         * @description Keep a chat model installed on this computer loaded, or let the idle sweep unload it again. Turning it on loads it. It loads when Toskar starts and again if it stops, and is not unloaded when idle (#966, contract 1.94). On a graphics card with memory of its own it steps aside while a picture or clip is made, and loads again two minutes after the last one ends (#1566).
          */
         put: operations["setModelAlwaysRunning"];
         post?: never;
@@ -3590,6 +3680,26 @@ export interface paths {
         get: operations["voiceRealtime"];
         put?: never;
         post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/voice/turn": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * One tap-to-talk voice turn, over plain HTTPS (#1509)
+         * @description For a watch, which can't hold live voice mode's WebSocket. The body is the recording, a WAV file (16-bit PCM, mono, any rate, at most 4 MB). The server transcribes it, answers it in a chat of the caller's, and streams server-sent events: heard with what it heard, token with the answer as it's written, then done with the chat's id, to send as conversation_id with the next turn, and the answer's language for reading it aloud with POST /speech/say. A failure after the stream starts is an error event. Paired devices and watches may use it, with the voice capability (contract 1.140).
+         */
+        post: operations["voiceTurn"];
         delete?: never;
         options?: never;
         head?: never;
@@ -5266,6 +5376,26 @@ export interface paths {
 export type webhooks = Record<string, never>;
 export interface components {
     schemas: {
+        /** @description Your own avatar's loops for CarPlay, 240-pixel PNGs in base64 (apps */
+        CarAvatar: {
+            listening: string[];
+            thinking: string[];
+            answering: string[];
+        };
+        OwnAvatarSaved: {
+            /** @description How many parts Toskar left out of the picture */
+            removed: number;
+        };
+        /** @description Your own phrases that voice chat says while an answer waits on a tool, such as a web search (#1493, contract 1.136). Kinds are web, files, data, calendar, home, messages, code, media, other, and still (said when a tool is still running a while later); at most 50 a kind, 80 characters each. */
+        VoiceFillers: {
+            /** @description Say only your phrases for the kinds you filled in, instead of adding them to Toskar's own */
+            replace?: boolean;
+            /** @description The answer language your phrases are said in, such as en; empty for any */
+            language?: string;
+            phrases?: {
+                [key: string]: string[];
+            };
+        };
         /** @description A feature and whether it works here now (#1355) */
         Feature: {
             /** @description Known values: `voice`, `door`, `pictures`, `clips`, `see`, `meaning`, `automationTools`, `train`; others may be added. */
@@ -5317,6 +5447,8 @@ export interface components {
             language?: string;
             voice?: string;
             speed?: number;
+            /** @description The character voice mode shows while it reads, for people who chose none of their own: a built-in character or none; empty for the default (contract 1.139) */
+            avatar?: string;
             /** @description Whether its voice can read here now; only in answers */
             reads?: boolean;
             /** @description The voice that reads in its place when reads is false */
@@ -7308,6 +7440,18 @@ export interface components {
             content: string;
             metrics?: components["schemas"]["GenerationMetrics"];
         };
+        /** @description A voice turn's heard event: what speech to text heard, empty for nothing, and the language it was sure of, or empty (#1509). */
+        VoiceTurnHeard: {
+            text: string;
+            language: string;
+        };
+        /** @description A voice turn's done event (#1509). */
+        VoiceTurnDone: {
+            /** @description The chat the answer is in; empty when nothing was heard on a first turn */
+            conversation_id: string;
+            /** @description The answer's language, for reading it aloud; empty when unknown */
+            language: string;
+        };
         /** @description A token event: the next piece of the answer. */
         ChatToken: {
             content: string;
@@ -7952,6 +8096,24 @@ export interface components {
                 /** @description `always` offers the tool with every request, not only ones about its service: a tool source the person set to always be available. */
                 always?: boolean;
             }[];
+            /** @description A program the connection runs on this computer, and its health: reolink-cli for a Reolink camera (#1559). */
+            helper?: {
+                /** @description reolink-cli */
+                name: string;
+                /** @description Ok, installing, missing (not installed, or without its gateway), outdated (Toskar's own copy is an older version), or unavailable (Toskar can't install one here). */
+                state: string;
+                /** @description Toskar's own copy, which it updates */
+                managed: boolean;
+                version?: string;
+                path?: string;
+                /** @description Running, stopped (Toskar starts it when a visit needs it), or remote (another computer's, left to whoever runs it). */
+                gateway?: string;
+                problem?: string;
+                can_install: boolean;
+                /** @description The version Install puts in. */
+                latest: string;
+                license: string;
+            };
         };
         /** @description What a "Report this" sends with a problem (#588): enough to find it, nothing that says who or where the person is. */
         DiagnosticsReport: {
@@ -10518,6 +10680,202 @@ export interface operations {
             };
         };
     };
+    getOwnThinkingSound: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The sound */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "audio/wav": string;
+                };
+            };
+            /** @description You haven't added one */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+        };
+    };
+    setOwnThinkingSound: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "audio/wav": string;
+            };
+        };
+        responses: {
+            /** @description Kept */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Not a usable WAV */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+        };
+    };
+    forgetOwnThinkingSound: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Removed, or there was none */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    myCarAvatar: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The frames */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CarAvatar"];
+                };
+            };
+            /** @description NOT_FOUND when you haven't added your own avatar */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+        };
+    };
+    getOwnAvatar: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The picture */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "image/svg+xml": string;
+                };
+            };
+            /** @description You haven't added one */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+        };
+    };
+    setOwnAvatar: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "image/svg+xml": string;
+            };
+        };
+        responses: {
+            /** @description Kept */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["OwnAvatarSaved"];
+                };
+            };
+            /** @description Not usable SVG */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description An Admin turned off adding your own avatar */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+        };
+    };
+    forgetOwnAvatar: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Removed, or there was none */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
     setMyPreferences: {
         parameters: {
             query?: never;
@@ -10538,6 +10896,7 @@ export interface operations {
                     thinking_sound?: boolean;
                     /** @description The character you see in voice chat, whose mouth moves with the spoken answer (#1369, contract 1.130); ratatoskr until you choose, and none for the plain circle (contract 1.135). "" from older apps means none Known values: ``, `none`, `ratatoskr`, `pebble`, `lumen`; others may be added. */
                     voice_avatar?: string;
+                    voice_fillers?: components["schemas"]["VoiceFillers"];
                     /** @description Your finished automations notify you, with a push to your own phones and, for the Owner, a desktop notice (#1391, contract 1.128); until you choose, the Owner's choice. On by default */
                     notify_task_finish?: boolean;
                 };
@@ -11758,6 +12117,42 @@ export interface operations {
         responses: {
             /** @description Status */
             200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    installConnectorHelper: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Status */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ConnectorStatus"];
+                };
+            };
+            /** @description It couldn't be installed, or the service runs nothing on this computer */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Unknown service */
+            404: {
                 headers: {
                     [name: string]: unknown;
                 };
@@ -15783,6 +16178,71 @@ export interface operations {
             };
         };
     };
+    voiceTurn: {
+        parameters: {
+            query?: {
+                /** @description The chat to go on in, from the last turn's done; empty starts one */
+                conversation_id?: string;
+                /** @description The language spoken, such as de; empty detects it */
+                language?: string;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "audio/wav": string;
+            };
+        };
+        responses: {
+            /** @description The turn as server-sent events */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "text/event-stream": string;
+                };
+            };
+            /** @description BAD_REQUEST when the body isn't a 16-bit PCM WAV file */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description NOT_FOUND when conversation_id isn't one of the caller's chats */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description TOO_LARGE */
+            413: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description SPEECH_UNAVAILABLE */
+            503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+        };
+    };
     speechSay: {
         parameters: {
             query?: never;
@@ -15798,6 +16258,8 @@ export interface operations {
                     language?: string;
                     /** @description How fast to read, such as to preview a voice persona; omitted or 0 is the caller's persona's speed, or normal (#1319, contract 1.129) */
                     speed?: number;
+                    /** @description wav (the default) is 16-bit PCM at 24 kHz; small is G.711 µ-law at 16 kHz, a third the size, for a watch (#1509, contract 1.140) Known values: `wav`, `small`; others may be added. */
+                    format?: string;
                 };
             };
         };

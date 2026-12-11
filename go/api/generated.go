@@ -916,6 +916,13 @@ type CapabilityInventory struct {
 	} `json:"tools"`
 }
 
+// CarAvatar Your own avatar's loops for CarPlay, 240-pixel PNGs in base64 (apps
+type CarAvatar struct {
+	Answering []string `json:"answering"`
+	Listening []string `json:"listening"`
+	Thinking  []string `json:"thinking"`
+}
+
 // CategoryWinner A recommendation badge for Discover.
 type CategoryWinner struct {
 	// Category best_overall|fastest|best_quality|lowest_memory|coding|general|reasoning|vision
@@ -1129,6 +1136,30 @@ type ConnectorStatus struct {
 		// Secret `secret` values are stored in the secrets directory and never shown again.
 		Secret bool `json:"secret"`
 	} `json:"fields"`
+
+	// Helper A program the connection runs on this computer, and its health: reolink-cli for a Reolink camera (#1559).
+	Helper *struct {
+		CanInstall bool `json:"can_install"`
+
+		// Gateway Running, stopped (Toskar starts it when a visit needs it), or remote (another computer's, left to whoever runs it).
+		Gateway *string `json:"gateway,omitempty"`
+
+		// Latest The version Install puts in.
+		Latest  string `json:"latest"`
+		License string `json:"license"`
+
+		// Managed Toskar's own copy, which it updates
+		Managed bool `json:"managed"`
+
+		// Name reolink-cli
+		Name    string  `json:"name"`
+		Path    *string `json:"path,omitempty"`
+		Problem *string `json:"problem,omitempty"`
+
+		// State Ok, installing, missing (not installed, or without its gateway), outdated (Toskar's own copy is an older version), or unavailable (Toskar can't install one here).
+		State   string  `json:"state"`
+		Version *string `json:"version,omitempty"`
+	} `json:"helper,omitempty"`
 	Id     string  `json:"id"`
 	Name   string  `json:"name"`
 	Scopes string  `json:"scopes"`
@@ -2935,6 +2966,12 @@ type OpenAIUsage struct {
 	TotalTokens int `json:"total_tokens"`
 }
 
+// OwnAvatarSaved defines model for OwnAvatarSaved.
+type OwnAvatarSaved struct {
+	// Removed How many parts Toskar left out of the picture
+	Removed int `json:"removed"`
+}
+
 // PairedDevice A newly connected device's key, shown once, with the certificate to pin from now on (#213) and, when this computer has one, its route (#456).
 type PairedDevice struct {
 	// ApiKey The device's own key; keep it, it isn't shown again
@@ -4369,9 +4406,21 @@ type VisitorLink struct {
 	Path      string    `json:"path"`
 }
 
+// VoiceFillers Your own phrases that voice chat says while an answer waits on a tool, such as a web search (#1493, contract 1.136). Kinds are web, files, data, calendar, home, messages, code, media, other, and still (said when a tool is still running a while later); at most 50 a kind, 80 characters each.
+type VoiceFillers struct {
+	// Language The answer language your phrases are said in, such as en; empty for any
+	Language *string              `json:"language,omitempty"`
+	Phrases  *map[string][]string `json:"phrases,omitempty"`
+
+	// Replace Say only your phrases for the kinds you filled in, instead of adding them to Toskar's own
+	Replace *bool `json:"replace,omitempty"`
+}
+
 // VoicePersona defines model for VoicePersona.
 type VoicePersona struct {
-	Id *string `json:"id,omitempty"`
+	// Avatar The character voice mode shows while it reads, for people who chose none of their own: a built-in character or none; empty for the default (contract 1.139)
+	Avatar *string `json:"avatar,omitempty"`
+	Id     *string `json:"id,omitempty"`
 
 	// Language A language code
 	Language *string `json:"language,omitempty"`
@@ -4443,6 +4492,21 @@ type VoiceSettings struct {
 		Name      *string `json:"name,omitempty"`
 		SizeBytes *int64  `json:"size_bytes,omitempty"`
 	} `json:"needs,omitempty"`
+}
+
+// VoiceTurnDone A voice turn's done event (#1509).
+type VoiceTurnDone struct {
+	// ConversationId The chat the answer is in; empty when nothing was heard on a first turn
+	ConversationId string `json:"conversation_id"`
+
+	// Language The answer's language, for reading it aloud; empty when unknown
+	Language string `json:"language"`
+}
+
+// VoiceTurnHeard A voice turn's heard event: what speech to text heard, empty for nothing, and the language it was sure of, or empty (#1509).
+type VoiceTurnHeard struct {
+	Language string `json:"language"`
+	Text     string `json:"text"`
 }
 
 // CreateAPIKeyJSONBody defines parameters for CreateAPIKey.
@@ -4921,6 +4985,9 @@ type SetMyPreferencesJSONBody struct {
 
 	// VoiceAvatar The character you see in voice chat, whose mouth moves with the spoken answer (#1369, contract 1.130); ratatoskr until you choose, and none for the plain circle (contract 1.135). "" from older apps means none Known values: ``, `none`, `ratatoskr`, `pebble`, `lumen`; others may be added.
 	VoiceAvatar *string `json:"voice_avatar,omitempty"`
+
+	// VoiceFillers Your own phrases that voice chat says while an answer waits on a tool, such as a web search (#1493, contract 1.136). Kinds are web, files, data, calendar, home, messages, code, media, other, and still (said when a tool is still running a while later); at most 50 a kind, 80 characters each.
+	VoiceFillers *VoiceFillers `json:"voice_fillers,omitempty"`
 }
 
 // RegisterPushJSONBody defines parameters for RegisterPush.
@@ -5305,6 +5372,8 @@ type ReadAloudJSONBody struct {
 
 // SpeechSayJSONBody defines parameters for SpeechSay.
 type SpeechSayJSONBody struct {
+	// Format wav (the default) is 16-bit PCM at 24 kHz; small is G.711 µ-law at 16 kHz, a third the size, for a watch (#1509, contract 1.140) Known values: `wav`, `small`; others may be added.
+	Format   *string `json:"format,omitempty"`
 	Language *string `json:"language,omitempty"`
 
 	// Speed How fast to read, such as to preview a voice persona; omitted or 0 is the caller's persona's speed, or normal (#1319, contract 1.129)
@@ -5502,6 +5571,15 @@ type UseVideoBuildJSONBody struct {
 // PickVoicePersonaJSONBody defines parameters for PickVoicePersona.
 type PickVoicePersonaJSONBody struct {
 	Id *string `json:"id,omitempty"`
+}
+
+// VoiceTurnParams defines parameters for VoiceTurn.
+type VoiceTurnParams struct {
+	// ConversationId The chat to go on in, from the last turn's done; empty starts one
+	ConversationId *string `form:"conversation_id,omitempty" json:"conversation_id,omitempty"`
+
+	// Language The language spoken, such as de; empty detects it
+	Language *string `form:"language,omitempty" json:"language,omitempty"`
 }
 
 // McpServerJSONBody defines parameters for McpServer.
@@ -7155,6 +7233,13 @@ type ClientInterface interface {
 	// Corresponds with POST /api/v1/connectors/{id}/check (the `CheckConnector` operationId).
 	CheckConnector(ctx context.Context, id string, reqEditors ...RequestEditorFn) (*http.Response, error)
 
+	// InstallConnectorHelper Install, update, or repair the program a service runs on this computer, such as a Reolink camera's reolink-cli (#1559)
+	//
+	// Downloads the pinned release from its maker, checks it against the checksum Toskar was built with, installs it in Toskar's runtimes folder, and starts what it needs. Answers with the service's status, whose `helper` says how it is now.
+	//
+	// Corresponds with POST /api/v1/connectors/{id}/helper (the `InstallConnectorHelper` operationId).
+	InstallConnectorHelper(ctx context.Context, id string, reqEditors ...RequestEditorFn) (*http.Response, error)
+
 	// ListConversations List conversations
 	//
 	// Corresponds with GET /api/v1/conversations (the `ListConversations` operationId).
@@ -7775,6 +7860,34 @@ type ClientInterface interface {
 	// Corresponds with GET /api/v1/me (the `GetMe` operationId).
 	GetMe(ctx context.Context, reqEditors ...RequestEditorFn) (*http.Response, error)
 
+	// ForgetOwnAvatar Go back to the default character
+	//
+	// Corresponds with DELETE /api/v1/me/avatar (the `ForgetOwnAvatar` operationId).
+	ForgetOwnAvatar(ctx context.Context, reqEditors ...RequestEditorFn) (*http.Response, error)
+
+	// GetOwnAvatar Your own voice chat avatar
+	//
+	// The picture voice chat shows when voice_avatar is "own" (#1477, contract 1.138), as cleaned SVG. Parts with the ids body, eye-left, eye-right and mouth move; mouth-open, when there is one, shows while the mouth is open.
+	//
+	// Corresponds with GET /api/v1/me/avatar (the `GetOwnAvatar` operationId).
+	GetOwnAvatar(ctx context.Context, reqEditors ...RequestEditorFn) (*http.Response, error)
+
+	// SetOwnAvatarWithBody Keep your own voice chat avatar
+	//
+	// An SVG of at most 200 KB. Toskar keeps shapes, paths, gradients, clipping and embedded PNG, JPEG or WebP pictures, and leaves out everything else, such as scripts, fonts and links to other sites. It then shows the picture in voice chat. Refused with INVALID_AVATAR when it isn't usable SVG, and with AVATAR_UPLOADS_OFF when an Admin turned uploads off for Members.
+	//
+	// Takes any type of body and a specified content type.
+	//
+	// Corresponds with PUT /api/v1/me/avatar (the `SetOwnAvatar` operationId).
+	SetOwnAvatarWithBody(ctx context.Context, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*http.Response, error)
+
+	// MyCarAvatar Your own avatar as the car shows it (apps
+	//
+	// CarPlay can't draw SVG, so the computer draws your own avatar's loops for its voice screen: 10 frames while listening, 8 while thinking and 6 while answering, each a 240-pixel PNG in base64, posed as the phone poses it. Paired devices may use it (contract 1.141).
+	//
+	// Corresponds with GET /api/v1/me/avatar/car (the `MyCarAvatar` operationId).
+	MyCarAvatar(ctx context.Context, reqEditors ...RequestEditorFn) (*http.Response, error)
+
 	// DisconnectThisDevice Disconnect this device, with its companions (#766)
 	//
 	// A device's own key disconnects it, as the apps do when the person removes this computer. Its key and its companions' keys, such as its watch's, are revoked, and their notifications stop.
@@ -7877,6 +7990,27 @@ type ClientInterface interface {
 	//
 	// Corresponds with PUT /api/v1/me/push (the `RegisterPush` operationId).
 	RegisterPush(ctx context.Context, body RegisterPushJSONRequestBody, reqEditors ...RequestEditorFn) (*http.Response, error)
+
+	// ForgetOwnThinkingSound Go back to the bubbles
+	//
+	// Corresponds with DELETE /api/v1/me/thinking-sound (the `ForgetOwnThinkingSound` operationId).
+	ForgetOwnThinkingSound(ctx context.Context, reqEditors ...RequestEditorFn) (*http.Response, error)
+
+	// GetOwnThinkingSound Your own thinking sound
+	//
+	// The sound voice chat, the phone, the car and the door play in place of the bubbles while an answer is on its way (#1484, contract 1.137), as a 24 kHz mono WAV.
+	//
+	// Corresponds with GET /api/v1/me/thinking-sound (the `GetOwnThinkingSound` operationId).
+	GetOwnThinkingSound(ctx context.Context, reqEditors ...RequestEditorFn) (*http.Response, error)
+
+	// SetOwnThinkingSoundWithBody Keep your own thinking sound
+	//
+	// A 16-bit PCM WAV recording, at most 8 MB. Toskar trims the silence around it, keeps at most 1.5 seconds, fades it in and out, and makes it as soft as the bubbles. A silent or unreadable file is refused with INVALID_SOUND.
+	//
+	// Takes any type of body and a specified content type.
+	//
+	// Corresponds with PUT /api/v1/me/thinking-sound (the `SetOwnThinkingSound` operationId).
+	SetOwnThinkingSoundWithBody(ctx context.Context, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*http.Response, error)
 
 	// ListMemories Memories and the categories they can have
 	//
@@ -8071,7 +8205,7 @@ type ClientInterface interface {
 
 	// SetModelAlwaysRunningWithBody Keep a model running
 	//
-	// Keep a chat model installed on this computer loaded, or let the idle sweep unload it again. Turning it on loads it. It loads when Toskar starts and again if it stops, and is not unloaded when idle or to make room for a picture or clip (#966, contract 1.94).
+	// Keep a chat model installed on this computer loaded, or let the idle sweep unload it again. Turning it on loads it. It loads when Toskar starts and again if it stops, and is not unloaded when idle (#966, contract 1.94). On a graphics card with memory of its own it steps aside while a picture or clip is made, and loads again two minutes after the last one ends (#1566).
 	//
 	// Takes any type of body and a specified content type.
 	//
@@ -8080,7 +8214,7 @@ type ClientInterface interface {
 
 	// SetModelAlwaysRunning Keep a model running
 	//
-	// Keep a chat model installed on this computer loaded, or let the idle sweep unload it again. Turning it on loads it. It loads when Toskar starts and again if it stops, and is not unloaded when idle or to make room for a picture or clip (#966, contract 1.94).
+	// Keep a chat model installed on this computer loaded, or let the idle sweep unload it again. Turning it on loads it. It loads when Toskar starts and again if it stops, and is not unloaded when idle (#966, contract 1.94). On a graphics card with memory of its own it steps aside while a picture or clip is made, and loads again two minutes after the last one ends (#1566).
 	//
 	// Takes a body of the `application/json` content type.
 	//
@@ -9755,6 +9889,15 @@ type ClientInterface interface {
 	// Corresponds with GET /api/v1/voice/realtime (the `VoiceRealtime` operationId).
 	VoiceRealtime(ctx context.Context, reqEditors ...RequestEditorFn) (*http.Response, error)
 
+	// VoiceTurnWithBody One tap-to-talk voice turn, over plain HTTPS (#1509)
+	//
+	// For a watch, which can't hold live voice mode's WebSocket. The body is the recording, a WAV file (16-bit PCM, mono, any rate, at most 4 MB). The server transcribes it, answers it in a chat of the caller's, and streams server-sent events: heard with what it heard, token with the answer as it's written, then done with the chat's id, to send as conversation_id with the next turn, and the answer's language for reading it aloud with POST /speech/say. A failure after the stream starts is an error event. Paired devices and watches may use it, with the voice capability (contract 1.140).
+	//
+	// Takes any type of body and a specified content type.
+	//
+	// Corresponds with POST /api/v1/voice/turn (the `VoiceTurn` operationId).
+	VoiceTurnWithBody(ctx context.Context, params *VoiceTurnParams, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*http.Response, error)
+
 	// OllamaVersion Ollama API version
 	//
 	// Ollama's API, for apps that offer only Ollama (#1356, contract 1.120). Keys and permissions are as on /v1/chat/completions, and errors are Ollama's {"error": message}. The Ollama API version these endpoints follow.
@@ -11095,6 +11238,23 @@ func (c *Client) ConnectService(ctx context.Context, id string, body ConnectServ
 // Corresponds with POST /api/v1/connectors/{id}/check (the `CheckConnector` operationId).
 func (c *Client) CheckConnector(ctx context.Context, id string, reqEditors ...RequestEditorFn) (*http.Response, error) {
 	req, err := NewCheckConnectorRequest(c.Server, id)
+	if err != nil {
+		return nil, err
+	}
+	req = req.WithContext(ctx)
+	if err := c.applyEditors(ctx, req, reqEditors); err != nil {
+		return nil, err
+	}
+	return c.Client.Do(req)
+}
+
+// InstallConnectorHelper Install, update, or repair the program a service runs on this computer, such as a Reolink camera's reolink-cli (#1559)
+//
+// Downloads the pinned release from its maker, checks it against the checksum Toskar was built with, installs it in Toskar's runtimes folder, and starts what it needs. Answers with the service's status, whose `helper` says how it is now.
+//
+// Corresponds with POST /api/v1/connectors/{id}/helper (the `InstallConnectorHelper` operationId).
+func (c *Client) InstallConnectorHelper(ctx context.Context, id string, reqEditors ...RequestEditorFn) (*http.Response, error) {
+	req, err := NewInstallConnectorHelperRequest(c.Server, id)
 	if err != nil {
 		return nil, err
 	}
@@ -12685,6 +12845,74 @@ func (c *Client) GetMe(ctx context.Context, reqEditors ...RequestEditorFn) (*htt
 	return c.Client.Do(req)
 }
 
+// ForgetOwnAvatar Go back to the default character
+//
+// Corresponds with DELETE /api/v1/me/avatar (the `ForgetOwnAvatar` operationId).
+func (c *Client) ForgetOwnAvatar(ctx context.Context, reqEditors ...RequestEditorFn) (*http.Response, error) {
+	req, err := NewForgetOwnAvatarRequest(c.Server)
+	if err != nil {
+		return nil, err
+	}
+	req = req.WithContext(ctx)
+	if err := c.applyEditors(ctx, req, reqEditors); err != nil {
+		return nil, err
+	}
+	return c.Client.Do(req)
+}
+
+// GetOwnAvatar Your own voice chat avatar
+//
+// The picture voice chat shows when voice_avatar is "own" (#1477, contract 1.138), as cleaned SVG. Parts with the ids body, eye-left, eye-right and mouth move; mouth-open, when there is one, shows while the mouth is open.
+//
+// Corresponds with GET /api/v1/me/avatar (the `GetOwnAvatar` operationId).
+func (c *Client) GetOwnAvatar(ctx context.Context, reqEditors ...RequestEditorFn) (*http.Response, error) {
+	req, err := NewGetOwnAvatarRequest(c.Server)
+	if err != nil {
+		return nil, err
+	}
+	req = req.WithContext(ctx)
+	if err := c.applyEditors(ctx, req, reqEditors); err != nil {
+		return nil, err
+	}
+	return c.Client.Do(req)
+}
+
+// SetOwnAvatarWithBody Keep your own voice chat avatar
+//
+// An SVG of at most 200 KB. Toskar keeps shapes, paths, gradients, clipping and embedded PNG, JPEG or WebP pictures, and leaves out everything else, such as scripts, fonts and links to other sites. It then shows the picture in voice chat. Refused with INVALID_AVATAR when it isn't usable SVG, and with AVATAR_UPLOADS_OFF when an Admin turned uploads off for Members.
+//
+// Takes any type of body and a specified content type.
+//
+// Corresponds with PUT /api/v1/me/avatar (the `SetOwnAvatar` operationId).
+func (c *Client) SetOwnAvatarWithBody(ctx context.Context, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*http.Response, error) {
+	req, err := NewSetOwnAvatarRequestWithBody(c.Server, contentType, body)
+	if err != nil {
+		return nil, err
+	}
+	req = req.WithContext(ctx)
+	if err := c.applyEditors(ctx, req, reqEditors); err != nil {
+		return nil, err
+	}
+	return c.Client.Do(req)
+}
+
+// MyCarAvatar Your own avatar as the car shows it (apps
+//
+// CarPlay can't draw SVG, so the computer draws your own avatar's loops for its voice screen: 10 frames while listening, 8 while thinking and 6 while answering, each a 240-pixel PNG in base64, posed as the phone poses it. Paired devices may use it (contract 1.141).
+//
+// Corresponds with GET /api/v1/me/avatar/car (the `MyCarAvatar` operationId).
+func (c *Client) MyCarAvatar(ctx context.Context, reqEditors ...RequestEditorFn) (*http.Response, error) {
+	req, err := NewMyCarAvatarRequest(c.Server)
+	if err != nil {
+		return nil, err
+	}
+	req = req.WithContext(ctx)
+	if err := c.applyEditors(ctx, req, reqEditors); err != nil {
+		return nil, err
+	}
+	return c.Client.Do(req)
+}
+
 // DisconnectThisDevice Disconnect this device, with its companions (#766)
 //
 // A device's own key disconnects it, as the apps do when the person removes this computer. Its key and its companions' keys, such as its watch's, are revoked, and their notifications stop.
@@ -12908,6 +13136,57 @@ func (c *Client) RegisterPushWithBody(ctx context.Context, contentType string, b
 // Corresponds with PUT /api/v1/me/push (the `RegisterPush` operationId).
 func (c *Client) RegisterPush(ctx context.Context, body RegisterPushJSONRequestBody, reqEditors ...RequestEditorFn) (*http.Response, error) {
 	req, err := NewRegisterPushRequest(c.Server, body)
+	if err != nil {
+		return nil, err
+	}
+	req = req.WithContext(ctx)
+	if err := c.applyEditors(ctx, req, reqEditors); err != nil {
+		return nil, err
+	}
+	return c.Client.Do(req)
+}
+
+// ForgetOwnThinkingSound Go back to the bubbles
+//
+// Corresponds with DELETE /api/v1/me/thinking-sound (the `ForgetOwnThinkingSound` operationId).
+func (c *Client) ForgetOwnThinkingSound(ctx context.Context, reqEditors ...RequestEditorFn) (*http.Response, error) {
+	req, err := NewForgetOwnThinkingSoundRequest(c.Server)
+	if err != nil {
+		return nil, err
+	}
+	req = req.WithContext(ctx)
+	if err := c.applyEditors(ctx, req, reqEditors); err != nil {
+		return nil, err
+	}
+	return c.Client.Do(req)
+}
+
+// GetOwnThinkingSound Your own thinking sound
+//
+// The sound voice chat, the phone, the car and the door play in place of the bubbles while an answer is on its way (#1484, contract 1.137), as a 24 kHz mono WAV.
+//
+// Corresponds with GET /api/v1/me/thinking-sound (the `GetOwnThinkingSound` operationId).
+func (c *Client) GetOwnThinkingSound(ctx context.Context, reqEditors ...RequestEditorFn) (*http.Response, error) {
+	req, err := NewGetOwnThinkingSoundRequest(c.Server)
+	if err != nil {
+		return nil, err
+	}
+	req = req.WithContext(ctx)
+	if err := c.applyEditors(ctx, req, reqEditors); err != nil {
+		return nil, err
+	}
+	return c.Client.Do(req)
+}
+
+// SetOwnThinkingSoundWithBody Keep your own thinking sound
+//
+// A 16-bit PCM WAV recording, at most 8 MB. Toskar trims the silence around it, keeps at most 1.5 seconds, fades it in and out, and makes it as soft as the bubbles. A silent or unreadable file is refused with INVALID_SOUND.
+//
+// Takes any type of body and a specified content type.
+//
+// Corresponds with PUT /api/v1/me/thinking-sound (the `SetOwnThinkingSound` operationId).
+func (c *Client) SetOwnThinkingSoundWithBody(ctx context.Context, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*http.Response, error) {
+	req, err := NewSetOwnThinkingSoundRequestWithBody(c.Server, contentType, body)
 	if err != nil {
 		return nil, err
 	}
@@ -13381,7 +13660,7 @@ func (c *Client) UpdateAddedModel(ctx context.Context, id string, body UpdateAdd
 
 // SetModelAlwaysRunningWithBody Keep a model running
 //
-// Keep a chat model installed on this computer loaded, or let the idle sweep unload it again. Turning it on loads it. It loads when Toskar starts and again if it stops, and is not unloaded when idle or to make room for a picture or clip (#966, contract 1.94).
+// Keep a chat model installed on this computer loaded, or let the idle sweep unload it again. Turning it on loads it. It loads when Toskar starts and again if it stops, and is not unloaded when idle (#966, contract 1.94). On a graphics card with memory of its own it steps aside while a picture or clip is made, and loads again two minutes after the last one ends (#1566).
 //
 // Takes any type of body and a specified content type.
 //
@@ -13400,7 +13679,7 @@ func (c *Client) SetModelAlwaysRunningWithBody(ctx context.Context, id string, c
 
 // SetModelAlwaysRunning Keep a model running
 //
-// Keep a chat model installed on this computer loaded, or let the idle sweep unload it again. Turning it on loads it. It loads when Toskar starts and again if it stops, and is not unloaded when idle or to make room for a picture or clip (#966, contract 1.94).
+// Keep a chat model installed on this computer loaded, or let the idle sweep unload it again. Turning it on loads it. It loads when Toskar starts and again if it stops, and is not unloaded when idle (#966, contract 1.94). On a graphics card with memory of its own it steps aside while a picture or clip is made, and loads again two minutes after the last one ends (#1566).
 //
 // Takes a body of the `application/json` content type.
 //
@@ -17545,6 +17824,25 @@ func (c *Client) VoiceRealtime(ctx context.Context, reqEditors ...RequestEditorF
 	return c.Client.Do(req)
 }
 
+// VoiceTurnWithBody One tap-to-talk voice turn, over plain HTTPS (#1509)
+//
+// For a watch, which can't hold live voice mode's WebSocket. The body is the recording, a WAV file (16-bit PCM, mono, any rate, at most 4 MB). The server transcribes it, answers it in a chat of the caller's, and streams server-sent events: heard with what it heard, token with the answer as it's written, then done with the chat's id, to send as conversation_id with the next turn, and the answer's language for reading it aloud with POST /speech/say. A failure after the stream starts is an error event. Paired devices and watches may use it, with the voice capability (contract 1.140).
+//
+// Takes any type of body and a specified content type.
+//
+// Corresponds with POST /api/v1/voice/turn (the `VoiceTurn` operationId).
+func (c *Client) VoiceTurnWithBody(ctx context.Context, params *VoiceTurnParams, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*http.Response, error) {
+	req, err := NewVoiceTurnRequestWithBody(c.Server, params, contentType, body)
+	if err != nil {
+		return nil, err
+	}
+	req = req.WithContext(ctx)
+	if err := c.applyEditors(ctx, req, reqEditors); err != nil {
+		return nil, err
+	}
+	return c.Client.Do(req)
+}
+
 // OllamaVersion Ollama API version
 //
 // Ollama's API, for apps that offer only Ollama (#1356, contract 1.120). Keys and permissions are as on /v1/chat/completions, and errors are Ollama's {"error": message}. The Ollama API version these endpoints follow.
@@ -19977,6 +20275,40 @@ func NewCheckConnectorRequest(server string, id string) (*http.Request, error) {
 	}
 
 	operationPath := fmt.Sprintf("/api/v1/connectors/%s/check", pathParam0)
+	if operationPath[0] == '/' {
+		operationPath = "." + operationPath
+	}
+
+	queryURL, err := serverURL.Parse(operationPath)
+	if err != nil {
+		return nil, err
+	}
+
+	req, err := http.NewRequest(http.MethodPost, queryURL.String(), nil)
+	if err != nil {
+		return nil, err
+	}
+
+	return req, nil
+}
+
+// NewInstallConnectorHelperRequest constructs an http.Request for the InstallConnectorHelper method
+func NewInstallConnectorHelperRequest(server string, id string) (*http.Request, error) {
+	var err error
+
+	var pathParam0 string
+
+	pathParam0, err = runtime.StyleParamWithOptions("simple", false, "id", id, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationPath, Type: "string", Format: ""})
+	if err != nil {
+		return nil, err
+	}
+
+	serverURL, err := url.Parse(server)
+	if err != nil {
+		return nil, err
+	}
+
+	operationPath := fmt.Sprintf("/api/v1/connectors/%s/helper", pathParam0)
 	if operationPath[0] == '/' {
 		operationPath = "." + operationPath
 	}
@@ -22742,6 +23074,116 @@ func NewGetMeRequest(server string) (*http.Request, error) {
 	return req, nil
 }
 
+// NewForgetOwnAvatarRequest constructs an http.Request for the ForgetOwnAvatar method
+func NewForgetOwnAvatarRequest(server string) (*http.Request, error) {
+	var err error
+
+	serverURL, err := url.Parse(server)
+	if err != nil {
+		return nil, err
+	}
+
+	operationPath := fmt.Sprintf("/api/v1/me/avatar")
+	if operationPath[0] == '/' {
+		operationPath = "." + operationPath
+	}
+
+	queryURL, err := serverURL.Parse(operationPath)
+	if err != nil {
+		return nil, err
+	}
+
+	req, err := http.NewRequest(http.MethodDelete, queryURL.String(), nil)
+	if err != nil {
+		return nil, err
+	}
+
+	return req, nil
+}
+
+// NewGetOwnAvatarRequest constructs an http.Request for the GetOwnAvatar method
+func NewGetOwnAvatarRequest(server string) (*http.Request, error) {
+	var err error
+
+	serverURL, err := url.Parse(server)
+	if err != nil {
+		return nil, err
+	}
+
+	operationPath := fmt.Sprintf("/api/v1/me/avatar")
+	if operationPath[0] == '/' {
+		operationPath = "." + operationPath
+	}
+
+	queryURL, err := serverURL.Parse(operationPath)
+	if err != nil {
+		return nil, err
+	}
+
+	req, err := http.NewRequest(http.MethodGet, queryURL.String(), nil)
+	if err != nil {
+		return nil, err
+	}
+
+	return req, nil
+}
+
+// NewSetOwnAvatarRequestWithBody constructs an http.Request for the SetOwnAvatar method, with any body, and a specified content type
+func NewSetOwnAvatarRequestWithBody(server string, contentType string, body io.Reader) (*http.Request, error) {
+	var err error
+
+	serverURL, err := url.Parse(server)
+	if err != nil {
+		return nil, err
+	}
+
+	operationPath := fmt.Sprintf("/api/v1/me/avatar")
+	if operationPath[0] == '/' {
+		operationPath = "." + operationPath
+	}
+
+	queryURL, err := serverURL.Parse(operationPath)
+	if err != nil {
+		return nil, err
+	}
+
+	req, err := http.NewRequest(http.MethodPut, queryURL.String(), body)
+	if err != nil {
+		return nil, err
+	}
+
+	req.Header.Add("Content-Type", contentType)
+
+	return req, nil
+}
+
+// NewMyCarAvatarRequest constructs an http.Request for the MyCarAvatar method
+func NewMyCarAvatarRequest(server string) (*http.Request, error) {
+	var err error
+
+	serverURL, err := url.Parse(server)
+	if err != nil {
+		return nil, err
+	}
+
+	operationPath := fmt.Sprintf("/api/v1/me/avatar/car")
+	if operationPath[0] == '/' {
+		operationPath = "." + operationPath
+	}
+
+	queryURL, err := serverURL.Parse(operationPath)
+	if err != nil {
+		return nil, err
+	}
+
+	req, err := http.NewRequest(http.MethodGet, queryURL.String(), nil)
+	if err != nil {
+		return nil, err
+	}
+
+	return req, nil
+}
+
 // NewDisconnectThisDeviceRequest constructs an http.Request for the DisconnectThisDevice method
 func NewDisconnectThisDeviceRequest(server string) (*http.Request, error) {
 	var err error
@@ -23025,6 +23467,89 @@ func NewRegisterPushRequestWithBody(server string, contentType string, body io.R
 	}
 
 	operationPath := fmt.Sprintf("/api/v1/me/push")
+	if operationPath[0] == '/' {
+		operationPath = "." + operationPath
+	}
+
+	queryURL, err := serverURL.Parse(operationPath)
+	if err != nil {
+		return nil, err
+	}
+
+	req, err := http.NewRequest(http.MethodPut, queryURL.String(), body)
+	if err != nil {
+		return nil, err
+	}
+
+	req.Header.Add("Content-Type", contentType)
+
+	return req, nil
+}
+
+// NewForgetOwnThinkingSoundRequest constructs an http.Request for the ForgetOwnThinkingSound method
+func NewForgetOwnThinkingSoundRequest(server string) (*http.Request, error) {
+	var err error
+
+	serverURL, err := url.Parse(server)
+	if err != nil {
+		return nil, err
+	}
+
+	operationPath := fmt.Sprintf("/api/v1/me/thinking-sound")
+	if operationPath[0] == '/' {
+		operationPath = "." + operationPath
+	}
+
+	queryURL, err := serverURL.Parse(operationPath)
+	if err != nil {
+		return nil, err
+	}
+
+	req, err := http.NewRequest(http.MethodDelete, queryURL.String(), nil)
+	if err != nil {
+		return nil, err
+	}
+
+	return req, nil
+}
+
+// NewGetOwnThinkingSoundRequest constructs an http.Request for the GetOwnThinkingSound method
+func NewGetOwnThinkingSoundRequest(server string) (*http.Request, error) {
+	var err error
+
+	serverURL, err := url.Parse(server)
+	if err != nil {
+		return nil, err
+	}
+
+	operationPath := fmt.Sprintf("/api/v1/me/thinking-sound")
+	if operationPath[0] == '/' {
+		operationPath = "." + operationPath
+	}
+
+	queryURL, err := serverURL.Parse(operationPath)
+	if err != nil {
+		return nil, err
+	}
+
+	req, err := http.NewRequest(http.MethodGet, queryURL.String(), nil)
+	if err != nil {
+		return nil, err
+	}
+
+	return req, nil
+}
+
+// NewSetOwnThinkingSoundRequestWithBody constructs an http.Request for the SetOwnThinkingSound method, with any body, and a specified content type
+func NewSetOwnThinkingSoundRequestWithBody(server string, contentType string, body io.Reader) (*http.Request, error) {
+	var err error
+
+	serverURL, err := url.Parse(server)
+	if err != nil {
+		return nil, err
+	}
+
+	operationPath := fmt.Sprintf("/api/v1/me/thinking-sound")
 	if operationPath[0] == '/' {
 		operationPath = "." + operationPath
 	}
@@ -31008,6 +31533,74 @@ func NewVoiceRealtimeRequest(server string) (*http.Request, error) {
 	return req, nil
 }
 
+// NewVoiceTurnRequestWithBody constructs an http.Request for the VoiceTurn method, with any body, and a specified content type
+func NewVoiceTurnRequestWithBody(server string, params *VoiceTurnParams, contentType string, body io.Reader) (*http.Request, error) {
+	var err error
+
+	serverURL, err := url.Parse(server)
+	if err != nil {
+		return nil, err
+	}
+
+	operationPath := fmt.Sprintf("/api/v1/voice/turn")
+	if operationPath[0] == '/' {
+		operationPath = "." + operationPath
+	}
+
+	queryURL, err := serverURL.Parse(operationPath)
+	if err != nil {
+		return nil, err
+	}
+
+	if params != nil {
+		// queryValues collects non-styled parameters (passthrough, JSON)
+		// that are safe to round-trip through url.Values.Encode().
+		queryValues := queryURL.Query()
+		// rawQueryFragments collects pre-encoded query fragments from
+		// styled parameters, preserving literal commas as delimiters
+		// per the OpenAPI spec (e.g. "color=blue,black,brown").
+		var rawQueryFragments []string
+
+		if params.ConversationId != nil {
+
+			if queryFrag, err := runtime.StyleParamWithOptions("form", true, "conversation_id", *params.ConversationId, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationQuery, Type: "string", Format: ""}); err != nil {
+				return nil, err
+			} else {
+				for _, qp := range strings.Split(queryFrag, "&") {
+					rawQueryFragments = append(rawQueryFragments, qp)
+				}
+			}
+
+		}
+
+		if params.Language != nil {
+
+			if queryFrag, err := runtime.StyleParamWithOptions("form", true, "language", *params.Language, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationQuery, Type: "string", Format: ""}); err != nil {
+				return nil, err
+			} else {
+				for _, qp := range strings.Split(queryFrag, "&") {
+					rawQueryFragments = append(rawQueryFragments, qp)
+				}
+			}
+
+		}
+
+		if encoded := queryValues.Encode(); encoded != "" {
+			rawQueryFragments = append(rawQueryFragments, encoded)
+		}
+		queryURL.RawQuery = strings.Join(rawQueryFragments, "&")
+	}
+
+	req, err := http.NewRequest(http.MethodPost, queryURL.String(), body)
+	if err != nil {
+		return nil, err
+	}
+
+	req.Header.Add("Content-Type", contentType)
+
+	return req, nil
+}
+
 // NewOllamaVersionRequest constructs an http.Request for the OllamaVersion method
 func NewOllamaVersionRequest(server string) (*http.Request, error) {
 	var err error
@@ -32096,6 +32689,15 @@ type ClientWithResponsesInterface interface {
 	// Corresponds with POST /api/v1/connectors/{id}/check (the `CheckConnector` operationId).
 	CheckConnectorWithResponse(ctx context.Context, id string, reqEditors ...RequestEditorFn) (*CheckConnectorResponse, error)
 
+	// InstallConnectorHelperWithResponse Install, update, or repair the program a service runs on this computer, such as a Reolink camera's reolink-cli (#1559)
+	//
+	// Downloads the pinned release from its maker, checks it against the checksum Toskar was built with, installs it in Toskar's runtimes folder, and starts what it needs. Answers with the service's status, whose `helper` says how it is now.
+	//
+	// Returns a wrapper object for the known response body format(s).
+	//
+	// Corresponds with POST /api/v1/connectors/{id}/helper (the `InstallConnectorHelper` operationId).
+	InstallConnectorHelperWithResponse(ctx context.Context, id string, reqEditors ...RequestEditorFn) (*InstallConnectorHelperResponse, error)
+
 	// ListConversationsWithResponse List conversations
 	//
 	// Returns a wrapper object for the known response body format(s).
@@ -32820,6 +33422,40 @@ type ClientWithResponsesInterface interface {
 	// Corresponds with GET /api/v1/me (the `GetMe` operationId).
 	GetMeWithResponse(ctx context.Context, reqEditors ...RequestEditorFn) (*GetMeResponse, error)
 
+	// ForgetOwnAvatarWithResponse Go back to the default character
+	//
+	// Returns a wrapper object for the known response body format(s).
+	//
+	// Corresponds with DELETE /api/v1/me/avatar (the `ForgetOwnAvatar` operationId).
+	ForgetOwnAvatarWithResponse(ctx context.Context, reqEditors ...RequestEditorFn) (*ForgetOwnAvatarResponse, error)
+
+	// GetOwnAvatarWithResponse Your own voice chat avatar
+	//
+	// The picture voice chat shows when voice_avatar is "own" (#1477, contract 1.138), as cleaned SVG. Parts with the ids body, eye-left, eye-right and mouth move; mouth-open, when there is one, shows while the mouth is open.
+	//
+	// Returns a wrapper object for the known response body format(s).
+	//
+	// Corresponds with GET /api/v1/me/avatar (the `GetOwnAvatar` operationId).
+	GetOwnAvatarWithResponse(ctx context.Context, reqEditors ...RequestEditorFn) (*GetOwnAvatarResponse, error)
+
+	// SetOwnAvatarWithBodyWithResponse Keep your own voice chat avatar
+	//
+	// An SVG of at most 200 KB. Toskar keeps shapes, paths, gradients, clipping and embedded PNG, JPEG or WebP pictures, and leaves out everything else, such as scripts, fonts and links to other sites. It then shows the picture in voice chat. Refused with INVALID_AVATAR when it isn't usable SVG, and with AVATAR_UPLOADS_OFF when an Admin turned uploads off for Members.
+	//
+	// Takes any type of body and a specified content type, and returns a wrapper object for the known response body format(s).
+	//
+	// Corresponds with PUT /api/v1/me/avatar (the `SetOwnAvatar` operationId).
+	SetOwnAvatarWithBodyWithResponse(ctx context.Context, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*SetOwnAvatarResponse, error)
+
+	// MyCarAvatarWithResponse Your own avatar as the car shows it (apps
+	//
+	// CarPlay can't draw SVG, so the computer draws your own avatar's loops for its voice screen: 10 frames while listening, 8 while thinking and 6 while answering, each a 240-pixel PNG in base64, posed as the phone poses it. Paired devices may use it (contract 1.141).
+	//
+	// Returns a wrapper object for the known response body format(s).
+	//
+	// Corresponds with GET /api/v1/me/avatar/car (the `MyCarAvatar` operationId).
+	MyCarAvatarWithResponse(ctx context.Context, reqEditors ...RequestEditorFn) (*MyCarAvatarResponse, error)
+
 	// DisconnectThisDeviceWithResponse Disconnect this device, with its companions (#766)
 	//
 	// A device's own key disconnects it, as the apps do when the person removes this computer. Its key and its companions' keys, such as its watch's, are revoked, and their notifications stop.
@@ -32932,6 +33568,31 @@ type ClientWithResponsesInterface interface {
 	//
 	// Corresponds with PUT /api/v1/me/push (the `RegisterPush` operationId).
 	RegisterPushWithResponse(ctx context.Context, body RegisterPushJSONRequestBody, reqEditors ...RequestEditorFn) (*RegisterPushResponse, error)
+
+	// ForgetOwnThinkingSoundWithResponse Go back to the bubbles
+	//
+	// Returns a wrapper object for the known response body format(s).
+	//
+	// Corresponds with DELETE /api/v1/me/thinking-sound (the `ForgetOwnThinkingSound` operationId).
+	ForgetOwnThinkingSoundWithResponse(ctx context.Context, reqEditors ...RequestEditorFn) (*ForgetOwnThinkingSoundResponse, error)
+
+	// GetOwnThinkingSoundWithResponse Your own thinking sound
+	//
+	// The sound voice chat, the phone, the car and the door play in place of the bubbles while an answer is on its way (#1484, contract 1.137), as a 24 kHz mono WAV.
+	//
+	// Returns a wrapper object for the known response body format(s).
+	//
+	// Corresponds with GET /api/v1/me/thinking-sound (the `GetOwnThinkingSound` operationId).
+	GetOwnThinkingSoundWithResponse(ctx context.Context, reqEditors ...RequestEditorFn) (*GetOwnThinkingSoundResponse, error)
+
+	// SetOwnThinkingSoundWithBodyWithResponse Keep your own thinking sound
+	//
+	// A 16-bit PCM WAV recording, at most 8 MB. Toskar trims the silence around it, keeps at most 1.5 seconds, fades it in and out, and makes it as soft as the bubbles. A silent or unreadable file is refused with INVALID_SOUND.
+	//
+	// Takes any type of body and a specified content type, and returns a wrapper object for the known response body format(s).
+	//
+	// Corresponds with PUT /api/v1/me/thinking-sound (the `SetOwnThinkingSound` operationId).
+	SetOwnThinkingSoundWithBodyWithResponse(ctx context.Context, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*SetOwnThinkingSoundResponse, error)
 
 	// ListMemoriesWithResponse Memories and the categories they can have
 	//
@@ -33148,7 +33809,7 @@ type ClientWithResponsesInterface interface {
 
 	// SetModelAlwaysRunningWithBodyWithResponse Keep a model running
 	//
-	// Keep a chat model installed on this computer loaded, or let the idle sweep unload it again. Turning it on loads it. It loads when Toskar starts and again if it stops, and is not unloaded when idle or to make room for a picture or clip (#966, contract 1.94).
+	// Keep a chat model installed on this computer loaded, or let the idle sweep unload it again. Turning it on loads it. It loads when Toskar starts and again if it stops, and is not unloaded when idle (#966, contract 1.94). On a graphics card with memory of its own it steps aside while a picture or clip is made, and loads again two minutes after the last one ends (#1566).
 	//
 	// Takes any type of body and a specified content type, and returns a wrapper object for the known response body format(s).
 	//
@@ -33157,7 +33818,7 @@ type ClientWithResponsesInterface interface {
 
 	// SetModelAlwaysRunningWithResponse Keep a model running
 	//
-	// Keep a chat model installed on this computer loaded, or let the idle sweep unload it again. Turning it on loads it. It loads when Toskar starts and again if it stops, and is not unloaded when idle or to make room for a picture or clip (#966, contract 1.94).
+	// Keep a chat model installed on this computer loaded, or let the idle sweep unload it again. Turning it on loads it. It loads when Toskar starts and again if it stops, and is not unloaded when idle (#966, contract 1.94). On a graphics card with memory of its own it steps aside while a picture or clip is made, and loads again two minutes after the last one ends (#1566).
 	//
 	// Takes a body of the `application/json` content type, and returns a wrapper object for the known response body format(s).
 	//
@@ -35075,6 +35736,15 @@ type ClientWithResponsesInterface interface {
 	//
 	// Corresponds with GET /api/v1/voice/realtime (the `VoiceRealtime` operationId).
 	VoiceRealtimeWithResponse(ctx context.Context, reqEditors ...RequestEditorFn) (*VoiceRealtimeResponse, error)
+
+	// VoiceTurnWithBodyWithResponse One tap-to-talk voice turn, over plain HTTPS (#1509)
+	//
+	// For a watch, which can't hold live voice mode's WebSocket. The body is the recording, a WAV file (16-bit PCM, mono, any rate, at most 4 MB). The server transcribes it, answers it in a chat of the caller's, and streams server-sent events: heard with what it heard, token with the answer as it's written, then done with the chat's id, to send as conversation_id with the next turn, and the answer's language for reading it aloud with POST /speech/say. A failure after the stream starts is an error event. Paired devices and watches may use it, with the voice capability (contract 1.140).
+	//
+	// Takes any type of body and a specified content type, and returns a wrapper object for the known response body format(s).
+	//
+	// Corresponds with POST /api/v1/voice/turn (the `VoiceTurn` operationId).
+	VoiceTurnWithBodyWithResponse(ctx context.Context, params *VoiceTurnParams, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*VoiceTurnResponse, error)
 
 	// OllamaVersionWithResponse Ollama API version
 	//
@@ -37784,6 +38454,47 @@ func (r CheckConnectorResponse) StatusCode() int {
 
 // ContentType is a convenience method to retrieve the Content-Type value from the HTTP response headers
 func (r CheckConnectorResponse) ContentType() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Header.Get("Content-Type")
+	}
+	return ""
+}
+
+type InstallConnectorHelperResponse struct {
+	Body         []byte
+	HTTPResponse *http.Response
+	// JSON200 the response for an HTTP 200 `application/json` response
+	JSON200 *ConnectorStatus
+}
+
+// GetJSON200 returns the response for an HTTP 200 `application/json` response
+func (r InstallConnectorHelperResponse) GetJSON200() *ConnectorStatus {
+	return r.JSON200
+}
+
+// GetBody returns the raw response body bytes
+func (r InstallConnectorHelperResponse) GetBody() []byte {
+	return r.Body
+}
+
+// Status returns HTTPResponse.Status
+func (r InstallConnectorHelperResponse) Status() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Status
+	}
+	return http.StatusText(0)
+}
+
+// StatusCode returns HTTPResponse.StatusCode
+func (r InstallConnectorHelperResponse) StatusCode() int {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.StatusCode
+	}
+	return 0
+}
+
+// ContentType is a convenience method to retrieve the Content-Type value from the HTTP response headers
+func (r InstallConnectorHelperResponse) ContentType() string {
 	if r.HTTPResponse != nil {
 		return r.HTTPResponse.Header.Get("Content-Type")
 	}
@@ -40789,6 +41500,184 @@ func (r GetMeResponse) ContentType() string {
 	return ""
 }
 
+type ForgetOwnAvatarResponse struct {
+	Body         []byte
+	HTTPResponse *http.Response
+}
+
+// GetBody returns the raw response body bytes
+func (r ForgetOwnAvatarResponse) GetBody() []byte {
+	return r.Body
+}
+
+// Status returns HTTPResponse.Status
+func (r ForgetOwnAvatarResponse) Status() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Status
+	}
+	return http.StatusText(0)
+}
+
+// StatusCode returns HTTPResponse.StatusCode
+func (r ForgetOwnAvatarResponse) StatusCode() int {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.StatusCode
+	}
+	return 0
+}
+
+// ContentType is a convenience method to retrieve the Content-Type value from the HTTP response headers
+func (r ForgetOwnAvatarResponse) ContentType() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Header.Get("Content-Type")
+	}
+	return ""
+}
+
+type GetOwnAvatarResponse struct {
+	Body         []byte
+	HTTPResponse *http.Response
+	// JSON404 the response for an HTTP 404 `application/json` response
+	JSON404 *Error
+}
+
+// GetJSON404 returns the response for an HTTP 404 `application/json` response
+func (r GetOwnAvatarResponse) GetJSON404() *Error {
+	return r.JSON404
+}
+
+// GetBody returns the raw response body bytes
+func (r GetOwnAvatarResponse) GetBody() []byte {
+	return r.Body
+}
+
+// Status returns HTTPResponse.Status
+func (r GetOwnAvatarResponse) Status() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Status
+	}
+	return http.StatusText(0)
+}
+
+// StatusCode returns HTTPResponse.StatusCode
+func (r GetOwnAvatarResponse) StatusCode() int {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.StatusCode
+	}
+	return 0
+}
+
+// ContentType is a convenience method to retrieve the Content-Type value from the HTTP response headers
+func (r GetOwnAvatarResponse) ContentType() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Header.Get("Content-Type")
+	}
+	return ""
+}
+
+type SetOwnAvatarResponse struct {
+	Body         []byte
+	HTTPResponse *http.Response
+	// JSON200 the response for an HTTP 200 `application/json` response
+	JSON200 *OwnAvatarSaved
+	// JSON400 the response for an HTTP 400 `application/json` response
+	JSON400 *Error
+	// JSON403 the response for an HTTP 403 `application/json` response
+	JSON403 *Error
+}
+
+// GetJSON200 returns the response for an HTTP 200 `application/json` response
+func (r SetOwnAvatarResponse) GetJSON200() *OwnAvatarSaved {
+	return r.JSON200
+}
+
+// GetJSON400 returns the response for an HTTP 400 `application/json` response
+func (r SetOwnAvatarResponse) GetJSON400() *Error {
+	return r.JSON400
+}
+
+// GetJSON403 returns the response for an HTTP 403 `application/json` response
+func (r SetOwnAvatarResponse) GetJSON403() *Error {
+	return r.JSON403
+}
+
+// GetBody returns the raw response body bytes
+func (r SetOwnAvatarResponse) GetBody() []byte {
+	return r.Body
+}
+
+// Status returns HTTPResponse.Status
+func (r SetOwnAvatarResponse) Status() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Status
+	}
+	return http.StatusText(0)
+}
+
+// StatusCode returns HTTPResponse.StatusCode
+func (r SetOwnAvatarResponse) StatusCode() int {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.StatusCode
+	}
+	return 0
+}
+
+// ContentType is a convenience method to retrieve the Content-Type value from the HTTP response headers
+func (r SetOwnAvatarResponse) ContentType() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Header.Get("Content-Type")
+	}
+	return ""
+}
+
+type MyCarAvatarResponse struct {
+	Body         []byte
+	HTTPResponse *http.Response
+	// JSON200 the response for an HTTP 200 `application/json` response
+	JSON200 *CarAvatar
+	// JSON404 the response for an HTTP 404 `application/json` response
+	JSON404 *Error
+}
+
+// GetJSON200 returns the response for an HTTP 200 `application/json` response
+func (r MyCarAvatarResponse) GetJSON200() *CarAvatar {
+	return r.JSON200
+}
+
+// GetJSON404 returns the response for an HTTP 404 `application/json` response
+func (r MyCarAvatarResponse) GetJSON404() *Error {
+	return r.JSON404
+}
+
+// GetBody returns the raw response body bytes
+func (r MyCarAvatarResponse) GetBody() []byte {
+	return r.Body
+}
+
+// Status returns HTTPResponse.Status
+func (r MyCarAvatarResponse) Status() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Status
+	}
+	return http.StatusText(0)
+}
+
+// StatusCode returns HTTPResponse.StatusCode
+func (r MyCarAvatarResponse) StatusCode() int {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.StatusCode
+	}
+	return 0
+}
+
+// ContentType is a convenience method to retrieve the Content-Type value from the HTTP response headers
+func (r MyCarAvatarResponse) ContentType() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Header.Get("Content-Type")
+	}
+	return ""
+}
+
 type DisconnectThisDeviceResponse struct {
 	Body         []byte
 	HTTPResponse *http.Response
@@ -41131,6 +42020,122 @@ func (r RegisterPushResponse) StatusCode() int {
 
 // ContentType is a convenience method to retrieve the Content-Type value from the HTTP response headers
 func (r RegisterPushResponse) ContentType() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Header.Get("Content-Type")
+	}
+	return ""
+}
+
+type ForgetOwnThinkingSoundResponse struct {
+	Body         []byte
+	HTTPResponse *http.Response
+}
+
+// GetBody returns the raw response body bytes
+func (r ForgetOwnThinkingSoundResponse) GetBody() []byte {
+	return r.Body
+}
+
+// Status returns HTTPResponse.Status
+func (r ForgetOwnThinkingSoundResponse) Status() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Status
+	}
+	return http.StatusText(0)
+}
+
+// StatusCode returns HTTPResponse.StatusCode
+func (r ForgetOwnThinkingSoundResponse) StatusCode() int {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.StatusCode
+	}
+	return 0
+}
+
+// ContentType is a convenience method to retrieve the Content-Type value from the HTTP response headers
+func (r ForgetOwnThinkingSoundResponse) ContentType() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Header.Get("Content-Type")
+	}
+	return ""
+}
+
+type GetOwnThinkingSoundResponse struct {
+	Body         []byte
+	HTTPResponse *http.Response
+	// JSON404 the response for an HTTP 404 `application/json` response
+	JSON404 *Error
+}
+
+// GetJSON404 returns the response for an HTTP 404 `application/json` response
+func (r GetOwnThinkingSoundResponse) GetJSON404() *Error {
+	return r.JSON404
+}
+
+// GetBody returns the raw response body bytes
+func (r GetOwnThinkingSoundResponse) GetBody() []byte {
+	return r.Body
+}
+
+// Status returns HTTPResponse.Status
+func (r GetOwnThinkingSoundResponse) Status() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Status
+	}
+	return http.StatusText(0)
+}
+
+// StatusCode returns HTTPResponse.StatusCode
+func (r GetOwnThinkingSoundResponse) StatusCode() int {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.StatusCode
+	}
+	return 0
+}
+
+// ContentType is a convenience method to retrieve the Content-Type value from the HTTP response headers
+func (r GetOwnThinkingSoundResponse) ContentType() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Header.Get("Content-Type")
+	}
+	return ""
+}
+
+type SetOwnThinkingSoundResponse struct {
+	Body         []byte
+	HTTPResponse *http.Response
+	// JSON400 the response for an HTTP 400 `application/json` response
+	JSON400 *Error
+}
+
+// GetJSON400 returns the response for an HTTP 400 `application/json` response
+func (r SetOwnThinkingSoundResponse) GetJSON400() *Error {
+	return r.JSON400
+}
+
+// GetBody returns the raw response body bytes
+func (r SetOwnThinkingSoundResponse) GetBody() []byte {
+	return r.Body
+}
+
+// Status returns HTTPResponse.Status
+func (r SetOwnThinkingSoundResponse) Status() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Status
+	}
+	return http.StatusText(0)
+}
+
+// StatusCode returns HTTPResponse.StatusCode
+func (r SetOwnThinkingSoundResponse) StatusCode() int {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.StatusCode
+	}
+	return 0
+}
+
+// ContentType is a convenience method to retrieve the Content-Type value from the HTTP response headers
+func (r SetOwnThinkingSoundResponse) ContentType() string {
 	if r.HTTPResponse != nil {
 		return r.HTTPResponse.Header.Get("Content-Type")
 	}
@@ -49872,6 +50877,68 @@ func (r VoiceRealtimeResponse) ContentType() string {
 	return ""
 }
 
+type VoiceTurnResponse struct {
+	Body         []byte
+	HTTPResponse *http.Response
+	// JSON400 the response for an HTTP 400 `application/json` response
+	JSON400 *Error
+	// JSON404 the response for an HTTP 404 `application/json` response
+	JSON404 *Error
+	// JSON413 the response for an HTTP 413 `application/json` response
+	JSON413 *Error
+	// JSON503 the response for an HTTP 503 `application/json` response
+	JSON503 *Error
+}
+
+// GetJSON400 returns the response for an HTTP 400 `application/json` response
+func (r VoiceTurnResponse) GetJSON400() *Error {
+	return r.JSON400
+}
+
+// GetJSON404 returns the response for an HTTP 404 `application/json` response
+func (r VoiceTurnResponse) GetJSON404() *Error {
+	return r.JSON404
+}
+
+// GetJSON413 returns the response for an HTTP 413 `application/json` response
+func (r VoiceTurnResponse) GetJSON413() *Error {
+	return r.JSON413
+}
+
+// GetJSON503 returns the response for an HTTP 503 `application/json` response
+func (r VoiceTurnResponse) GetJSON503() *Error {
+	return r.JSON503
+}
+
+// GetBody returns the raw response body bytes
+func (r VoiceTurnResponse) GetBody() []byte {
+	return r.Body
+}
+
+// Status returns HTTPResponse.Status
+func (r VoiceTurnResponse) Status() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Status
+	}
+	return http.StatusText(0)
+}
+
+// StatusCode returns HTTPResponse.StatusCode
+func (r VoiceTurnResponse) StatusCode() int {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.StatusCode
+	}
+	return 0
+}
+
+// ContentType is a convenience method to retrieve the Content-Type value from the HTTP response headers
+func (r VoiceTurnResponse) ContentType() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Header.Get("Content-Type")
+	}
+	return ""
+}
+
 type OllamaVersionResponse struct {
 	Body         []byte
 	HTTPResponse *http.Response
@@ -51462,6 +52529,21 @@ func (c *ClientWithResponses) CheckConnectorWithResponse(ctx context.Context, id
 	return ParseCheckConnectorResponse(rsp)
 }
 
+// InstallConnectorHelperWithResponse Install, update, or repair the program a service runs on this computer, such as a Reolink camera's reolink-cli (#1559)
+//
+// Downloads the pinned release from its maker, checks it against the checksum Toskar was built with, installs it in Toskar's runtimes folder, and starts what it needs. Answers with the service's status, whose `helper` says how it is now.
+//
+// Returns a wrapper object for the known response body format(s).
+//
+// Corresponds with POST /api/v1/connectors/{id}/helper (the `InstallConnectorHelper` operationId).
+func (c *ClientWithResponses) InstallConnectorHelperWithResponse(ctx context.Context, id string, reqEditors ...RequestEditorFn) (*InstallConnectorHelperResponse, error) {
+	rsp, err := c.InstallConnectorHelper(ctx, id, reqEditors...)
+	if err != nil {
+		return nil, err
+	}
+	return ParseInstallConnectorHelperResponse(rsp)
+}
+
 // ListConversationsWithResponse List conversations
 //
 // Returns a wrapper object for the known response body format(s).
@@ -52762,6 +53844,64 @@ func (c *ClientWithResponses) GetMeWithResponse(ctx context.Context, reqEditors 
 	return ParseGetMeResponse(rsp)
 }
 
+// ForgetOwnAvatarWithResponse Go back to the default character
+//
+// Returns a wrapper object for the known response body format(s).
+//
+// Corresponds with DELETE /api/v1/me/avatar (the `ForgetOwnAvatar` operationId).
+func (c *ClientWithResponses) ForgetOwnAvatarWithResponse(ctx context.Context, reqEditors ...RequestEditorFn) (*ForgetOwnAvatarResponse, error) {
+	rsp, err := c.ForgetOwnAvatar(ctx, reqEditors...)
+	if err != nil {
+		return nil, err
+	}
+	return ParseForgetOwnAvatarResponse(rsp)
+}
+
+// GetOwnAvatarWithResponse Your own voice chat avatar
+//
+// The picture voice chat shows when voice_avatar is "own" (#1477, contract 1.138), as cleaned SVG. Parts with the ids body, eye-left, eye-right and mouth move; mouth-open, when there is one, shows while the mouth is open.
+//
+// Returns a wrapper object for the known response body format(s).
+//
+// Corresponds with GET /api/v1/me/avatar (the `GetOwnAvatar` operationId).
+func (c *ClientWithResponses) GetOwnAvatarWithResponse(ctx context.Context, reqEditors ...RequestEditorFn) (*GetOwnAvatarResponse, error) {
+	rsp, err := c.GetOwnAvatar(ctx, reqEditors...)
+	if err != nil {
+		return nil, err
+	}
+	return ParseGetOwnAvatarResponse(rsp)
+}
+
+// SetOwnAvatarWithBodyWithResponse Keep your own voice chat avatar
+//
+// An SVG of at most 200 KB. Toskar keeps shapes, paths, gradients, clipping and embedded PNG, JPEG or WebP pictures, and leaves out everything else, such as scripts, fonts and links to other sites. It then shows the picture in voice chat. Refused with INVALID_AVATAR when it isn't usable SVG, and with AVATAR_UPLOADS_OFF when an Admin turned uploads off for Members.
+//
+// Takes any type of body and a specified content type, and returns a wrapper object for the known response body format(s).
+//
+// Corresponds with PUT /api/v1/me/avatar (the `SetOwnAvatar` operationId).
+func (c *ClientWithResponses) SetOwnAvatarWithBodyWithResponse(ctx context.Context, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*SetOwnAvatarResponse, error) {
+	rsp, err := c.SetOwnAvatarWithBody(ctx, contentType, body, reqEditors...)
+	if err != nil {
+		return nil, err
+	}
+	return ParseSetOwnAvatarResponse(rsp)
+}
+
+// MyCarAvatarWithResponse Your own avatar as the car shows it (apps
+//
+// CarPlay can't draw SVG, so the computer draws your own avatar's loops for its voice screen: 10 frames while listening, 8 while thinking and 6 while answering, each a 240-pixel PNG in base64, posed as the phone poses it. Paired devices may use it (contract 1.141).
+//
+// Returns a wrapper object for the known response body format(s).
+//
+// Corresponds with GET /api/v1/me/avatar/car (the `MyCarAvatar` operationId).
+func (c *ClientWithResponses) MyCarAvatarWithResponse(ctx context.Context, reqEditors ...RequestEditorFn) (*MyCarAvatarResponse, error) {
+	rsp, err := c.MyCarAvatar(ctx, reqEditors...)
+	if err != nil {
+		return nil, err
+	}
+	return ParseMyCarAvatarResponse(rsp)
+}
+
 // DisconnectThisDeviceWithResponse Disconnect this device, with its companions (#766)
 //
 // A device's own key disconnects it, as the apps do when the person removes this computer. Its key and its companions' keys, such as its watch's, are revoked, and their notifications stop.
@@ -52951,6 +54091,49 @@ func (c *ClientWithResponses) RegisterPushWithResponse(ctx context.Context, body
 		return nil, err
 	}
 	return ParseRegisterPushResponse(rsp)
+}
+
+// ForgetOwnThinkingSoundWithResponse Go back to the bubbles
+//
+// Returns a wrapper object for the known response body format(s).
+//
+// Corresponds with DELETE /api/v1/me/thinking-sound (the `ForgetOwnThinkingSound` operationId).
+func (c *ClientWithResponses) ForgetOwnThinkingSoundWithResponse(ctx context.Context, reqEditors ...RequestEditorFn) (*ForgetOwnThinkingSoundResponse, error) {
+	rsp, err := c.ForgetOwnThinkingSound(ctx, reqEditors...)
+	if err != nil {
+		return nil, err
+	}
+	return ParseForgetOwnThinkingSoundResponse(rsp)
+}
+
+// GetOwnThinkingSoundWithResponse Your own thinking sound
+//
+// The sound voice chat, the phone, the car and the door play in place of the bubbles while an answer is on its way (#1484, contract 1.137), as a 24 kHz mono WAV.
+//
+// Returns a wrapper object for the known response body format(s).
+//
+// Corresponds with GET /api/v1/me/thinking-sound (the `GetOwnThinkingSound` operationId).
+func (c *ClientWithResponses) GetOwnThinkingSoundWithResponse(ctx context.Context, reqEditors ...RequestEditorFn) (*GetOwnThinkingSoundResponse, error) {
+	rsp, err := c.GetOwnThinkingSound(ctx, reqEditors...)
+	if err != nil {
+		return nil, err
+	}
+	return ParseGetOwnThinkingSoundResponse(rsp)
+}
+
+// SetOwnThinkingSoundWithBodyWithResponse Keep your own thinking sound
+//
+// A 16-bit PCM WAV recording, at most 8 MB. Toskar trims the silence around it, keeps at most 1.5 seconds, fades it in and out, and makes it as soft as the bubbles. A silent or unreadable file is refused with INVALID_SOUND.
+//
+// Takes any type of body and a specified content type, and returns a wrapper object for the known response body format(s).
+//
+// Corresponds with PUT /api/v1/me/thinking-sound (the `SetOwnThinkingSound` operationId).
+func (c *ClientWithResponses) SetOwnThinkingSoundWithBodyWithResponse(ctx context.Context, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*SetOwnThinkingSoundResponse, error) {
+	rsp, err := c.SetOwnThinkingSoundWithBody(ctx, contentType, body, reqEditors...)
+	if err != nil {
+		return nil, err
+	}
+	return ParseSetOwnThinkingSoundResponse(rsp)
 }
 
 // ListMemoriesWithResponse Memories and the categories they can have
@@ -53330,7 +54513,7 @@ func (c *ClientWithResponses) UpdateAddedModelWithResponse(ctx context.Context, 
 
 // SetModelAlwaysRunningWithBodyWithResponse Keep a model running
 //
-// Keep a chat model installed on this computer loaded, or let the idle sweep unload it again. Turning it on loads it. It loads when Toskar starts and again if it stops, and is not unloaded when idle or to make room for a picture or clip (#966, contract 1.94).
+// Keep a chat model installed on this computer loaded, or let the idle sweep unload it again. Turning it on loads it. It loads when Toskar starts and again if it stops, and is not unloaded when idle (#966, contract 1.94). On a graphics card with memory of its own it steps aside while a picture or clip is made, and loads again two minutes after the last one ends (#1566).
 //
 // Takes any type of body and a specified content type, and returns a wrapper object for the known response body format(s).
 //
@@ -53345,7 +54528,7 @@ func (c *ClientWithResponses) SetModelAlwaysRunningWithBodyWithResponse(ctx cont
 
 // SetModelAlwaysRunningWithResponse Keep a model running
 //
-// Keep a chat model installed on this computer loaded, or let the idle sweep unload it again. Turning it on loads it. It loads when Toskar starts and again if it stops, and is not unloaded when idle or to make room for a picture or clip (#966, contract 1.94).
+// Keep a chat model installed on this computer loaded, or let the idle sweep unload it again. Turning it on loads it. It loads when Toskar starts and again if it stops, and is not unloaded when idle (#966, contract 1.94). On a graphics card with memory of its own it steps aside while a picture or clip is made, and loads again two minutes after the last one ends (#1566).
 //
 // Takes a body of the `application/json` content type, and returns a wrapper object for the known response body format(s).
 //
@@ -56746,6 +57929,21 @@ func (c *ClientWithResponses) VoiceRealtimeWithResponse(ctx context.Context, req
 	return ParseVoiceRealtimeResponse(rsp)
 }
 
+// VoiceTurnWithBodyWithResponse One tap-to-talk voice turn, over plain HTTPS (#1509)
+//
+// For a watch, which can't hold live voice mode's WebSocket. The body is the recording, a WAV file (16-bit PCM, mono, any rate, at most 4 MB). The server transcribes it, answers it in a chat of the caller's, and streams server-sent events: heard with what it heard, token with the answer as it's written, then done with the chat's id, to send as conversation_id with the next turn, and the answer's language for reading it aloud with POST /speech/say. A failure after the stream starts is an error event. Paired devices and watches may use it, with the voice capability (contract 1.140).
+//
+// Takes any type of body and a specified content type, and returns a wrapper object for the known response body format(s).
+//
+// Corresponds with POST /api/v1/voice/turn (the `VoiceTurn` operationId).
+func (c *ClientWithResponses) VoiceTurnWithBodyWithResponse(ctx context.Context, params *VoiceTurnParams, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*VoiceTurnResponse, error) {
+	rsp, err := c.VoiceTurnWithBody(ctx, params, contentType, body, reqEditors...)
+	if err != nil {
+		return nil, err
+	}
+	return ParseVoiceTurnResponse(rsp)
+}
+
 // OllamaVersionWithResponse Ollama API version
 //
 // Ollama's API, for apps that offer only Ollama (#1356, contract 1.120). Keys and permissions are as on /v1/chat/completions, and errors are Ollama's {"error": message}. The Ollama API version these endpoints follow.
@@ -58736,6 +59934,38 @@ func ParseCheckConnectorResponse(rsp *http.Response) (*CheckConnectorResponse, e
 	return response, nil
 }
 
+// ParseInstallConnectorHelperResponse parses an HTTP response from a InstallConnectorHelperWithResponse call
+func ParseInstallConnectorHelperResponse(rsp *http.Response) (*InstallConnectorHelperResponse, error) {
+	bodyBytes, err := io.ReadAll(rsp.Body)
+	defer func() { _ = rsp.Body.Close() }()
+	if err != nil {
+		return nil, err
+	}
+
+	response := &InstallConnectorHelperResponse{
+		Body:         bodyBytes,
+		HTTPResponse: rsp,
+	}
+
+	switch {
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 200:
+		var dest ConnectorStatus
+		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON200 = &dest
+
+	case rsp.StatusCode == 400:
+		break // No content-type
+
+	case rsp.StatusCode == 404:
+		break // No content-type
+
+	}
+
+	return response, nil
+}
+
 // ParseListConversationsResponse parses an HTTP response from a ListConversationsWithResponse call
 func ParseListConversationsResponse(rsp *http.Response) (*ListConversationsResponse, error) {
 	bodyBytes, err := io.ReadAll(rsp.Body)
@@ -60619,6 +61849,121 @@ func ParseGetMeResponse(rsp *http.Response) (*GetMeResponse, error) {
 	return response, nil
 }
 
+// ParseForgetOwnAvatarResponse parses an HTTP response from a ForgetOwnAvatarWithResponse call
+func ParseForgetOwnAvatarResponse(rsp *http.Response) (*ForgetOwnAvatarResponse, error) {
+	bodyBytes, err := io.ReadAll(rsp.Body)
+	defer func() { _ = rsp.Body.Close() }()
+	if err != nil {
+		return nil, err
+	}
+
+	response := &ForgetOwnAvatarResponse{
+		Body:         bodyBytes,
+		HTTPResponse: rsp,
+	}
+
+	return response, nil
+}
+
+// ParseGetOwnAvatarResponse parses an HTTP response from a GetOwnAvatarWithResponse call
+func ParseGetOwnAvatarResponse(rsp *http.Response) (*GetOwnAvatarResponse, error) {
+	bodyBytes, err := io.ReadAll(rsp.Body)
+	defer func() { _ = rsp.Body.Close() }()
+	if err != nil {
+		return nil, err
+	}
+
+	response := &GetOwnAvatarResponse{
+		Body:         bodyBytes,
+		HTTPResponse: rsp,
+	}
+
+	switch {
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 404:
+		var dest Error
+		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON404 = &dest
+
+	}
+
+	return response, nil
+}
+
+// ParseSetOwnAvatarResponse parses an HTTP response from a SetOwnAvatarWithResponse call
+func ParseSetOwnAvatarResponse(rsp *http.Response) (*SetOwnAvatarResponse, error) {
+	bodyBytes, err := io.ReadAll(rsp.Body)
+	defer func() { _ = rsp.Body.Close() }()
+	if err != nil {
+		return nil, err
+	}
+
+	response := &SetOwnAvatarResponse{
+		Body:         bodyBytes,
+		HTTPResponse: rsp,
+	}
+
+	switch {
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 200:
+		var dest OwnAvatarSaved
+		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON200 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 400:
+		var dest Error
+		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON400 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 403:
+		var dest Error
+		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON403 = &dest
+
+	}
+
+	return response, nil
+}
+
+// ParseMyCarAvatarResponse parses an HTTP response from a MyCarAvatarWithResponse call
+func ParseMyCarAvatarResponse(rsp *http.Response) (*MyCarAvatarResponse, error) {
+	bodyBytes, err := io.ReadAll(rsp.Body)
+	defer func() { _ = rsp.Body.Close() }()
+	if err != nil {
+		return nil, err
+	}
+
+	response := &MyCarAvatarResponse{
+		Body:         bodyBytes,
+		HTTPResponse: rsp,
+	}
+
+	switch {
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 200:
+		var dest CarAvatar
+		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON200 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 404:
+		var dest Error
+		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON404 = &dest
+
+	}
+
+	return response, nil
+}
+
 // ParseDisconnectThisDeviceResponse parses an HTTP response from a DisconnectThisDeviceWithResponse call
 func ParseDisconnectThisDeviceResponse(rsp *http.Response) (*DisconnectThisDeviceResponse, error) {
 	bodyBytes, err := io.ReadAll(rsp.Body)
@@ -60832,6 +62177,77 @@ func ParseRegisterPushResponse(rsp *http.Response) (*RegisterPushResponse, error
 
 	case rsp.StatusCode == 403:
 		break // No content-type
+
+	}
+
+	return response, nil
+}
+
+// ParseForgetOwnThinkingSoundResponse parses an HTTP response from a ForgetOwnThinkingSoundWithResponse call
+func ParseForgetOwnThinkingSoundResponse(rsp *http.Response) (*ForgetOwnThinkingSoundResponse, error) {
+	bodyBytes, err := io.ReadAll(rsp.Body)
+	defer func() { _ = rsp.Body.Close() }()
+	if err != nil {
+		return nil, err
+	}
+
+	response := &ForgetOwnThinkingSoundResponse{
+		Body:         bodyBytes,
+		HTTPResponse: rsp,
+	}
+
+	return response, nil
+}
+
+// ParseGetOwnThinkingSoundResponse parses an HTTP response from a GetOwnThinkingSoundWithResponse call
+func ParseGetOwnThinkingSoundResponse(rsp *http.Response) (*GetOwnThinkingSoundResponse, error) {
+	bodyBytes, err := io.ReadAll(rsp.Body)
+	defer func() { _ = rsp.Body.Close() }()
+	if err != nil {
+		return nil, err
+	}
+
+	response := &GetOwnThinkingSoundResponse{
+		Body:         bodyBytes,
+		HTTPResponse: rsp,
+	}
+
+	switch {
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 404:
+		var dest Error
+		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON404 = &dest
+
+	}
+
+	return response, nil
+}
+
+// ParseSetOwnThinkingSoundResponse parses an HTTP response from a SetOwnThinkingSoundWithResponse call
+func ParseSetOwnThinkingSoundResponse(rsp *http.Response) (*SetOwnThinkingSoundResponse, error) {
+	bodyBytes, err := io.ReadAll(rsp.Body)
+	defer func() { _ = rsp.Body.Close() }()
+	if err != nil {
+		return nil, err
+	}
+
+	response := &SetOwnThinkingSoundResponse{
+		Body:         bodyBytes,
+		HTTPResponse: rsp,
+	}
+
+	switch {
+	case rsp.StatusCode == 204:
+		break // No content-type
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 400:
+		var dest Error
+		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON400 = &dest
 
 	}
 
@@ -66587,6 +68003,53 @@ func ParseVoiceRealtimeResponse(rsp *http.Response) (*VoiceRealtimeResponse, err
 			return nil, err
 		}
 		response.JSON426 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 503:
+		var dest Error
+		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON503 = &dest
+
+	}
+
+	return response, nil
+}
+
+// ParseVoiceTurnResponse parses an HTTP response from a VoiceTurnWithResponse call
+func ParseVoiceTurnResponse(rsp *http.Response) (*VoiceTurnResponse, error) {
+	bodyBytes, err := io.ReadAll(rsp.Body)
+	defer func() { _ = rsp.Body.Close() }()
+	if err != nil {
+		return nil, err
+	}
+
+	response := &VoiceTurnResponse{
+		Body:         bodyBytes,
+		HTTPResponse: rsp,
+	}
+
+	switch {
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 400:
+		var dest Error
+		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON400 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 404:
+		var dest Error
+		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON404 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 413:
+		var dest Error
+		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON413 = &dest
 
 	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 503:
 		var dest Error

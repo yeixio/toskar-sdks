@@ -788,6 +788,22 @@ GGUF models LM Studio, Ollama (through its manifests), llama.cpp, and GPT4All al
 pub async fn find_models_in_other_apps(&self) -> Result<models::FoundModels>
 ```
 
+### forget_own_avatar()
+
+Go back to the default character
+
+```rust
+pub async fn forget_own_avatar(&self) -> Result<()>
+```
+
+### forget_own_thinking_sound()
+
+Go back to the bubbles
+
+```rust
+pub async fn forget_own_thinking_sound(&self) -> Result<()>
+```
+
 ### get_about()
 
 AGPL corresponding-source offer
@@ -1096,6 +1112,26 @@ Whether sign-in with an OpenID Connect provider is offered (#206)
 pub async fn get_oidc(&self) -> Result<models::OIDCInfo>
 ```
 
+### get_own_avatar()
+
+Your own voice chat avatar
+
+The picture voice chat shows when voice_avatar is "own" (#1477, contract 1.138), as cleaned SVG. Parts with the ids body, eye-left, eye-right and mouth move; mouth-open, when there is one, shows while the mouth is open.
+
+```rust
+pub async fn get_own_avatar(&self) -> Result<Vec<u8>>
+```
+
+### get_own_thinking_sound()
+
+Your own thinking sound
+
+The sound voice chat, the phone, the car and the door play in place of the bubbles while an answer is on its way (#1484, contract 1.137), as a 24 kHz mono WAV.
+
+```rust
+pub async fn get_own_thinking_sound(&self) -> Result<Vec<u8>>
+```
+
 ### get_person(id)
 
 One person (#592)
@@ -1338,6 +1374,16 @@ A path on this computer as JSON, copied into the models folder (the default; pro
 
 ```rust
 pub async fn import_model(&self, body: &models::ImportModelRequest, filename: Option<&str>, display_name: Option<&str>, id: Option<&str>) -> Result<models::ImportedModel>
+```
+
+### install_connector_helper(id)
+
+Install, update, or repair the program a service runs on this computer, such as a Reolink camera's reolink-cli (#1559)
+
+Downloads the pinned release from its maker, checks it against the checksum Toskar was built with, installs it in Toskar's runtimes folder, and starts what it needs. Answers with the service's status, whose `helper` says how it is now.
+
+```rust
+pub async fn install_connector_helper(&self, id: &str) -> Result<models::ConnectorStatus>
 ```
 
 ### install_kitten()
@@ -1936,6 +1982,16 @@ When the relay says the Stripe subscription bought here is tied to another route
 
 ```rust
 pub async fn move_subscription(&self) -> Result<()>
+```
+
+### my_car_avatar()
+
+Your own avatar as the car shows it (apps
+
+CarPlay can't draw SVG, so the computer draws your own avatar's loops for its voice screen: 10 frames while listening, 8 while thinking and 6 while answering, each a 240-pixel PNG in base64, posed as the phone poses it. Paired devices may use it (contract 1.141).
+
+```rust
+pub async fn my_car_avatar(&self) -> Result<models::CarAvatar>
 ```
 
 ### oidc_callback(state, code)
@@ -2619,7 +2675,7 @@ pub async fn set_external_server(&self, body: &models::SetExternalServerRequest)
 
 Keep a model running
 
-Keep a chat model installed on this computer loaded, or let the idle sweep unload it again. Turning it on loads it. It loads when Toskar starts and again if it stops, and is not unloaded when idle or to make room for a picture or clip (#966, contract 1.94).
+Keep a chat model installed on this computer loaded, or let the idle sweep unload it again. Turning it on loads it. It loads when Toskar starts and again if it stops, and is not unloaded when idle (#966, contract 1.94). On a graphics card with memory of its own it steps aside while a picture or clip is made, and loads again two minutes after the last one ends (#1566).
 
 ```rust
 pub async fn set_model_always_running(&self, id: &str, body: &models::SetModelAlwaysRunningRequest) -> Result<models::ModelAlwaysRunning>
@@ -2673,6 +2729,26 @@ The request's person's App language, assistant language, model suggestions, thin
 
 ```rust
 pub async fn set_my_preferences(&self, body: &models::SetMyPreferencesRequest) -> Result<Map<String, Value>>
+```
+
+### set_own_avatar(body)
+
+Keep your own voice chat avatar
+
+An SVG of at most 200 KB. Toskar keeps shapes, paths, gradients, clipping and embedded PNG, JPEG or WebP pictures, and leaves out everything else, such as scripts, fonts and links to other sites. It then shows the picture in voice chat. Refused with INVALID_AVATAR when it isn't usable SVG, and with AVATAR_UPLOADS_OFF when an Admin turned uploads off for Members.
+
+```rust
+pub async fn set_own_avatar(&self, body: String) -> Result<models::OwnAvatarSaved>
+```
+
+### set_own_thinking_sound(body)
+
+Keep your own thinking sound
+
+A 16-bit PCM WAV recording, at most 8 MB. Toskar trims the silence around it, keeps at most 1.5 seconds, fades it in and out, and makes it as soft as the bubbles. A silent or unreadable file is refused with INVALID_SOUND.
+
+```rust
+pub async fn set_own_thinking_sound(&self, body: Vec<u8>) -> Result<()>
 ```
 
 ### set_person_capabilities(id, body)

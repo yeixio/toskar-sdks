@@ -818,6 +818,22 @@ GGUF models LM Studio, Ollama (through its manifests), llama.cpp, and GPT4All al
 fun findModelsInOtherApps(): FoundModels
 ```
 
+### forgetOwnAvatar()
+
+Go back to the default character
+
+```kotlin
+fun forgetOwnAvatar(): Unit
+```
+
+### forgetOwnThinkingSound()
+
+Go back to the bubbles
+
+```kotlin
+fun forgetOwnThinkingSound(): Unit
+```
+
 ### getAbout()
 
 AGPL corresponding-source offer
@@ -1134,6 +1150,26 @@ Whether sign-in with an OpenID Connect provider is offered (#206)
 fun getOIDC(): OIDCInfo
 ```
 
+### getOwnAvatar()
+
+Your own voice chat avatar
+
+The picture voice chat shows when voice_avatar is "own" (#1477, contract 1.138), as cleaned SVG. Parts with the ids body, eye-left, eye-right and mouth move; mouth-open, when there is one, shows while the mouth is open.
+
+```kotlin
+fun getOwnAvatar(): ByteArray
+```
+
+### getOwnThinkingSound()
+
+Your own thinking sound
+
+The sound voice chat, the phone, the car and the door play in place of the bubbles while an answer is on its way (#1484, contract 1.137), as a 24 kHz mono WAV.
+
+```kotlin
+fun getOwnThinkingSound(): ByteArray
+```
+
 ### getPerson(id)
 
 One person (#592)
@@ -1380,6 +1416,16 @@ Parameters:
 
 ```kotlin
 fun importModel(body: ImportModelRequest, filename: String? = null, displayName: String? = null, id: String? = null): ImportedModel
+```
+
+### installConnectorHelper(id)
+
+Install, update, or repair the program a service runs on this computer, such as a Reolink camera's reolink-cli (#1559)
+
+Downloads the pinned release from its maker, checks it against the checksum Toskar was built with, installs it in Toskar's runtimes folder, and starts what it needs. Answers with the service's status, whose `helper` says how it is now.
+
+```kotlin
+fun installConnectorHelper(id: String): ConnectorStatus
 ```
 
 ### installKitten()
@@ -1992,6 +2038,16 @@ When the relay says the Stripe subscription bought here is tied to another route
 
 ```kotlin
 fun moveSubscription(): Unit
+```
+
+### myCarAvatar()
+
+Your own avatar as the car shows it (apps
+
+CarPlay can't draw SVG, so the computer draws your own avatar's loops for its voice screen: 10 frames while listening, 8 while thinking and 6 while answering, each a 240-pixel PNG in base64, posed as the phone poses it. Paired devices may use it (contract 1.141).
+
+```kotlin
+fun myCarAvatar(): CarAvatar
 ```
 
 ### oidcCallback(state, code)
@@ -2681,7 +2737,7 @@ fun setExternalServer(body: SetExternalServerRequest): ExternalServer
 
 Keep a model running
 
-Keep a chat model installed on this computer loaded, or let the idle sweep unload it again. Turning it on loads it. It loads when Toskar starts and again if it stops, and is not unloaded when idle or to make room for a picture or clip (#966, contract 1.94).
+Keep a chat model installed on this computer loaded, or let the idle sweep unload it again. Turning it on loads it. It loads when Toskar starts and again if it stops, and is not unloaded when idle (#966, contract 1.94). On a graphics card with memory of its own it steps aside while a picture or clip is made, and loads again two minutes after the last one ends (#1566).
 
 ```kotlin
 fun setModelAlwaysRunning(id: String, body: SetModelAlwaysRunningRequest): ModelAlwaysRunning
@@ -2735,6 +2791,26 @@ The request's person's App language, assistant language, model suggestions, thin
 
 ```kotlin
 fun setMyPreferences(body: SetMyPreferencesRequest): JsonObject
+```
+
+### setOwnAvatar(body)
+
+Keep your own voice chat avatar
+
+An SVG of at most 200 KB. Toskar keeps shapes, paths, gradients, clipping and embedded PNG, JPEG or WebP pictures, and leaves out everything else, such as scripts, fonts and links to other sites. It then shows the picture in voice chat. Refused with INVALID_AVATAR when it isn't usable SVG, and with AVATAR_UPLOADS_OFF when an Admin turned uploads off for Members.
+
+```kotlin
+fun setOwnAvatar(body: String): OwnAvatarSaved
+```
+
+### setOwnThinkingSound(body)
+
+Keep your own thinking sound
+
+A 16-bit PCM WAV recording, at most 8 MB. Toskar trims the silence around it, keeps at most 1.5 seconds, fades it in and out, and makes it as soft as the bubbles. A silent or unreadable file is refused with INVALID_SOUND.
+
+```kotlin
+fun setOwnThinkingSound(body: ByteArray): Unit
 ```
 
 ### setPersonalization(body)

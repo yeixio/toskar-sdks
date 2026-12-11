@@ -1,7 +1,7 @@
 openapi: 3.0.3
 info:
   title: Toskar Control Plane API
-  version: "1.135"
+  version: "1.143"
   description: >-
     Local AI control plane API for Toskar, its OpenAI-compatible routes, and its MCP server.
     On the default loopback bind no key is needed. When the daemon listens on any other address,
@@ -1213,6 +1213,117 @@ paths:
           description: Disconnected; it needs a new code to connect again
         "400":
           description: The request didn't come from a connected device's key (NOT_A_DEVICE)
+  /api/v1/me/thinking-sound:
+    get:
+      summary: Your own thinking sound
+      operationId: getOwnThinkingSound
+      tags: [People]
+      description: The sound voice chat, the phone, the car and the door play in place of the bubbles while an answer is on its way (#1484, contract 1.137), as a 24 kHz mono WAV.
+      responses:
+        "200":
+          description: The sound
+          content:
+            audio/wav:
+              schema: {type: string, format: binary}
+        "404":
+          description: You haven't added one
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/Error'}
+    put:
+      summary: Keep your own thinking sound
+      operationId: setOwnThinkingSound
+      tags: [People]
+      description: A 16-bit PCM WAV recording, at most 8 MB. Toskar trims the silence around it, keeps at most 1.5 seconds, fades it in and out, and makes it as soft as the bubbles. A silent or unreadable file is refused with INVALID_SOUND.
+      requestBody:
+        required: true
+        content:
+          audio/wav:
+            schema: {type: string, format: binary}
+      responses:
+        "204":
+          description: Kept
+        "400":
+          description: Not a usable WAV
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/Error'}
+    delete:
+      summary: Go back to the bubbles
+      operationId: forgetOwnThinkingSound
+      tags: [People]
+      responses:
+        "204":
+          description: Removed, or there was none
+  /api/v1/me/avatar/car:
+    get:
+      summary: Your own avatar as the car shows it (apps #547)
+      description: "CarPlay can't draw SVG, so the computer draws your own avatar's loops for its voice screen: 10 frames while listening, 8 while thinking and 6 while answering, each a 240-pixel PNG in base64, posed as the phone poses it. Paired devices may use it (contract 1.141)."
+      operationId: myCarAvatar
+      tags: [People]
+      responses:
+        "200":
+          description: The frames
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/CarAvatar"
+        "404":
+          description: NOT_FOUND when you haven't added your own avatar
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+  /api/v1/me/avatar:
+    get:
+      summary: Your own voice chat avatar
+      operationId: getOwnAvatar
+      tags: [People]
+      description: The picture voice chat shows when voice_avatar is "own" (#1477, contract 1.138), as cleaned SVG. Parts with the ids body, eye-left, eye-right and mouth move; mouth-open, when there is one, shows while the mouth is open.
+      responses:
+        "200":
+          description: The picture
+          content:
+            image/svg+xml:
+              schema: {type: string}
+        "404":
+          description: You haven't added one
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/Error'}
+    put:
+      summary: Keep your own voice chat avatar
+      operationId: setOwnAvatar
+      tags: [People]
+      description: An SVG of at most 200 KB. Toskar keeps shapes, paths, gradients, clipping and embedded PNG, JPEG or WebP pictures, and leaves out everything else, such as scripts, fonts and links to other sites. It then shows the picture in voice chat. Refused with INVALID_AVATAR when it isn't usable SVG, and with AVATAR_UPLOADS_OFF when an Admin turned uploads off for Members.
+      requestBody:
+        required: true
+        content:
+          image/svg+xml:
+            schema: {type: string}
+      responses:
+        "200":
+          description: Kept
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/OwnAvatarSaved'}
+        "400":
+          description: Not usable SVG
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/Error'}
+        "403":
+          description: An Admin turned off adding your own avatar
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/Error'}
+    delete:
+      summary: Go back to the default character
+      operationId: forgetOwnAvatar
+      tags: [People]
+      responses:
+        "204":
+          description: Removed, or there was none
   /api/v1/me/preferences:
     patch:
       summary: Save your own languages (#206)
@@ -1244,6 +1355,8 @@ paths:
                   type: string
                   enum: ["", none, ratatoskr, pebble, lumen]
                   description: The character you see in voice chat, whose mouth moves with the spoken answer (#1369, contract 1.130); ratatoskr until you choose, and none for the plain circle (contract 1.135). "" from older apps means none
+                voice_fillers:
+                  $ref: '#/components/schemas/VoiceFillers'
                 notify_task_finish:
                   type: boolean
                   description: Your finished automations notify you, with a push to your own phones and, for the Owner, a desktop notice (#1391, contract 1.128); until you choose, the Owner's choice. On by default
@@ -2106,6 +2219,29 @@ paths:
       responses:
         "200":
           description: Status
+  /api/v1/connectors/{id}/helper:
+    post:
+      summary: Install, update, or repair the program a service runs on this computer, such as a Reolink camera's reolink-cli (#1559)
+      description: Downloads the pinned release from its maker, checks it against the checksum Toskar was built with, installs it in Toskar's runtimes folder, and starts what it needs. Answers with the service's status, whose `helper` says how it is now.
+      operationId: installConnectorHelper
+      tags: [Tools]
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema:
+            type: string
+      responses:
+        "200":
+          description: Status
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ConnectorStatus"
+        "400":
+          description: It couldn't be installed, or the service runs nothing on this computer
+        "404":
+          description: Unknown service
   /api/v1/devices:
     get:
       summary: The connected services' devices, by kind (#586)
@@ -4352,7 +4488,7 @@ paths:
   /api/v1/models/{id}/always-running:
     put:
       summary: Keep a model running
-      description: 'Keep a chat model installed on this computer loaded, or let the idle sweep unload it again. Turning it on loads it. It loads when Toskar starts and again if it stops, and is not unloaded when idle or to make room for a picture or clip (#966, contract 1.94).'
+      description: 'Keep a chat model installed on this computer loaded, or let the idle sweep unload it again. Turning it on loads it. It loads when Toskar starts and again if it stops, and is not unloaded when idle (#966, contract 1.94). On a graphics card with memory of its own it steps aside while a picture or clip is made, and loads again two minutes after the last one ends (#1566).'
       operationId: setModelAlwaysRunning
       tags: [Models]
       parameters:
@@ -5142,6 +5278,64 @@ paths:
             application/json:
               schema:
                 $ref: "#/components/schemas/Error"
+  /api/v1/voice/turn:
+    post:
+      summary: One tap-to-talk voice turn, over plain HTTPS (#1509)
+      description: "For a watch, which can't hold live voice mode's WebSocket. The body is the recording, a WAV file (16-bit PCM, mono, any rate, at most 4 MB). The server transcribes it, answers it in a chat of the caller's, and streams server-sent events: heard with what it heard, token with the answer as it's written, then done with the chat's id, to send as conversation_id with the next turn, and the answer's language for reading it aloud with POST /speech/say. A failure after the stream starts is an error event. Paired devices and watches may use it, with the voice capability (contract 1.140)."
+      operationId: voiceTurn
+      tags: [Chat]
+      parameters:
+        - name: conversation_id
+          in: query
+          schema: {type: string}
+          description: The chat to go on in, from the last turn's done; empty starts one
+        - name: language
+          in: query
+          schema: {type: string}
+          description: The language spoken, such as de; empty detects it
+      requestBody:
+        required: true
+        content:
+          audio/wav:
+            schema:
+              type: string
+              format: binary
+      responses:
+        "200":
+          description: The turn as server-sent events
+          content:
+            text/event-stream:
+              schema:
+                type: string
+              x-events:
+                heard: {$ref: "#/components/schemas/VoiceTurnHeard"}
+                token: {$ref: "#/components/schemas/ChatToken"}
+                done: {$ref: "#/components/schemas/VoiceTurnDone"}
+                error: {$ref: "#/components/schemas/ErrorBody"}
+        "400":
+          description: BAD_REQUEST when the body isn't a 16-bit PCM WAV file
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+        "404":
+          description: NOT_FOUND when conversation_id isn't one of the caller's chats
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+        "413":
+          description: TOO_LARGE
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+        "503":
+          description: SPEECH_UNAVAILABLE
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
   /api/v1/speech/say:
     post:
       summary: Read a little text aloud in the computer's voice (#795)
@@ -5167,6 +5361,10 @@ paths:
                   minimum: 0.5
                   maximum: 2
                   description: How fast to read, such as to preview a voice persona; omitted or 0 is the caller's persona's speed, or normal (#1319, contract 1.129)
+                format:
+                  type: string
+                  enum: [wav, small]
+                  description: "wav (the default) is 16-bit PCM at 24 kHz; small is G.711 µ-law at 16 kHz, a third the size, for a watch (#1509, contract 1.140)"
       responses:
         "200":
           description: The text read aloud
@@ -8549,6 +8747,28 @@ components:
       scheme: bearer
       description: An API key from the API Access page, or TOSKAR_API_KEY
   schemas:
+    CarAvatar:
+      type: object
+      description: Your own avatar's loops for CarPlay, 240-pixel PNGs in base64 (apps #547, contract 1.141)
+      required: [listening, thinking, answering]
+      properties:
+        listening: {type: array, items: {type: string}}
+        thinking: {type: array, items: {type: string}}
+        answering: {type: array, items: {type: string}}
+    OwnAvatarSaved:
+      type: object
+      required: [removed]
+      properties:
+        removed: {type: integer, description: How many parts Toskar left out of the picture, such as a script or a link to another site}
+    VoiceFillers:
+      type: object
+      description: Your own phrases that voice chat says while an answer waits on a tool, such as a web search (#1493, contract 1.136). Kinds are web, files, data, calendar, home, messages, code, media, other, and still (said when a tool is still running a while later); at most 50 a kind, 80 characters each.
+      properties:
+        replace: {type: boolean, description: 'Say only your phrases for the kinds you filled in, instead of adding them to Toskar''s own'}
+        language: {type: string, description: 'The answer language your phrases are said in, such as en; empty for any'}
+        phrases:
+          type: object
+          additionalProperties: {type: array, items: {type: string}}
     Feature:
       type: object
       description: A feature and whether it works here now (#1355)
@@ -8626,6 +8846,7 @@ components:
         language: {type: string, description: A language code, such as de}
         voice: {type: string}
         speed: {type: number, minimum: 0.5, maximum: 2}
+        avatar: {type: string, description: 'The character voice mode shows while it reads, for people who chose none of their own: a built-in character or none; empty for the default (contract 1.139)'}
         reads: {type: boolean, description: Whether its voice can read here now; only in answers}
         reads_with: {type: string, description: The voice that reads in its place when reads is false}
     VoicePersonas:
@@ -10673,6 +10894,20 @@ components:
       properties:
         content: {type: string}
         metrics: {$ref: '#/components/schemas/GenerationMetrics'}
+    VoiceTurnHeard:
+      type: object
+      description: 'A voice turn''s heard event: what speech to text heard, empty for nothing, and the language it was sure of, or empty (#1509).'
+      required: [text, language]
+      properties:
+        text: {type: string}
+        language: {type: string}
+    VoiceTurnDone:
+      type: object
+      description: 'A voice turn''s done event (#1509).'
+      required: [conversation_id, language]
+      properties:
+        conversation_id: {type: string, description: The chat the answer is in; empty when nothing was heard on a first turn}
+        language: {type: string, description: 'The answer''s language, for reading it aloud; empty when unknown'}
     ChatToken:
       type: object
       description: 'A token event: the next piece of the answer.'
@@ -11336,6 +11571,21 @@ components:
                 description: Words that show a message is about this tool's service, such as a connected home's device names.
                 items: {type: string}
               always: {type: boolean, description: '`always` offers the tool with every request, not only ones about its service: a tool source the person set to always be available.'}
+        helper:
+          type: object
+          description: 'A program the connection runs on this computer, and its health: reolink-cli for a Reolink camera (#1559).'
+          required: [can_install, latest, license, managed, name, state]
+          properties:
+            name: {type: string, description: reolink-cli}
+            state: {type: string, description: 'Ok, installing, missing (not installed, or without its gateway), outdated (Toskar''s own copy is an older version), or unavailable (Toskar can''t install one here).'}
+            managed: {type: boolean, description: 'Toskar''s own copy, which it updates'}
+            version: {type: string}
+            path: {type: string}
+            gateway: {type: string, description: 'Running, stopped (Toskar starts it when a visit needs it), or remote (another computer''s, left to whoever runs it).'}
+            problem: {type: string}
+            can_install: {type: boolean}
+            latest: {type: string, description: The version Install puts in.}
+            license: {type: string}
     DiagnosticsReport:
       type: object
       description: 'What a "Report this" sends with a problem (#588): enough to find it, nothing that says who or where the person is.'
