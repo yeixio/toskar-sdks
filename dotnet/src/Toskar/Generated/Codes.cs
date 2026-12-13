@@ -6,8 +6,8 @@ namespace Toskar;
 /// <summary>The client contract this SDK was built for.</summary>
 public static class Contract
 {
-    /// <summary>The contract version, such as 1.143.</summary>
-    public const string Version = "1.143";
+    /// <summary>The contract version, such as 1.147.</summary>
+    public const string Version = "1.147";
 }
 
 /// <summary>
@@ -282,6 +282,16 @@ public static class ErrorCodes
     public const string DELETE_FAILED = "DELETE_FAILED";
 
     /// <summary>
+    /// This program is updated with Toskar, so it can't be updated on its own.
+    /// </summary>
+    public const string DEPENDENCY_NOT_UPDATABLE = "DEPENDENCY_NOT_UPDATABLE";
+
+    /// <summary>
+    /// There's no dependency called {{id}}.
+    /// </summary>
+    public const string DEPENDENCY_UNKNOWN = "DEPENDENCY_UNKNOWN";
+
+    /// <summary>
     /// That notification destination was removed.
     /// </summary>
     public const string DESTINATION_NOT_FOUND = "DESTINATION_NOT_FOUND";
@@ -415,6 +425,11 @@ public static class ErrorCodes
     /// That isn't a Hugging Face token. Copy a read token from huggingface.co/settings/tokens; it starts with hf_.
     /// </summary>
     public const string HUGGINGFACE_TOKEN_INVALID = "HUGGINGFACE_TOKEN_INVALID";
+
+    /// <summary>
+    /// This isn't a ChatGPT, Claude, or Open WebUI chat export. Choose the .zip ChatGPT or Claude emailed you, or Open WebUI's exported .json.
+    /// </summary>
+    public const string IMPORT_UNKNOWN_FORMAT = "IMPORT_UNKNOWN_FORMAT";
 
     /// <summary>
     /// {{detail}}
@@ -1610,4 +1625,14 @@ public static class ErrorCodes
     /// Live voice needs a WebSocket connection.
     /// </summary>
     public const string WEBSOCKET_REQUIRED = "WEBSOCKET_REQUIRED";
+
+    /// <summary>
+    /// {{reason}}
+    /// </summary>
+    public const string WEB_TOOL_INVALID = "WEB_TOOL_INVALID";
+
+    /// <summary>
+    /// There's no such web API. It may have been removed.
+    /// </summary>
+    public const string WEB_TOOL_NOT_FOUND = "WEB_TOOL_NOT_FOUND";
 }

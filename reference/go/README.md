@@ -172,6 +172,10 @@ const (
     ErrorCodeDecideFailed = "DECIDE_FAILED"
     // ErrorCodeDeleteFailed: {{detail}}
     ErrorCodeDeleteFailed = "DELETE_FAILED"
+    // ErrorCodeDependencyNotUpdatable: This program is updated with Toskar, so it can't be updated on its own.
+    ErrorCodeDependencyNotUpdatable = "DEPENDENCY_NOT_UPDATABLE"
+    // ErrorCodeDependencyUnknown: There's no dependency called {{id}}.
+    ErrorCodeDependencyUnknown = "DEPENDENCY_UNKNOWN"
     // ErrorCodeDestinationNotFound: That notification destination was removed.
     ErrorCodeDestinationNotFound = "DESTINATION_NOT_FOUND"
     // ErrorCodeDevicesFailed: Couldn't read or change your devices.
@@ -226,6 +230,8 @@ const (
     ErrorCodeHostNotAllowed = "HOST_NOT_ALLOWED"
     // ErrorCodeHuggingfaceTokenInvalid: That isn't a Hugging Face token. Copy a read token from huggingface.co/settings/tokens; it starts with hf_.
     ErrorCodeHuggingfaceTokenInvalid = "HUGGINGFACE_TOKEN_INVALID"
+    // ErrorCodeImportUnknownFormat: This isn't a ChatGPT, Claude, or Open WebUI chat export. Choose the .zip ChatGPT or Claude emailed you, or Open WebUI's exported .json.
+    ErrorCodeImportUnknownFormat = "IMPORT_UNKNOWN_FORMAT"
     // ErrorCodeInstallFailed: {{detail}}
     ErrorCodeInstallFailed = "INSTALL_FAILED"
     // ErrorCodeInternalError: {{detail}}
@@ -704,13 +710,17 @@ const (
     ErrorCodeWarmFailed = "WARM_FAILED"
     // ErrorCodeWebsocketRequired: Live voice needs a WebSocket connection.
     ErrorCodeWebsocketRequired = "WEBSOCKET_REQUIRED"
+    // ErrorCodeWebToolInvalid: {{reason}}
+    ErrorCodeWebToolInvalid = "WEB_TOOL_INVALID"
+    // ErrorCodeWebToolNotFound: There's no such web API. It may have been removed.
+    ErrorCodeWebToolNotFound = "WEB_TOOL_NOT_FOUND"
 )
 ```
 
 <a name="ContractVersion"></a>ContractVersion is the client contract this SDK was built for.
 
 ```go
-const ContractVersion = "1.143"
+const ContractVersion = "1.147"
 ```
 
 <a name="DefaultURL"></a>DefaultURL is this computer's Toskar Core, which needs no key.

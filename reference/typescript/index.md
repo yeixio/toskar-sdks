@@ -470,7 +470,7 @@ Milliseconds to wait for an answer to start. Default 60000; 0 waits as long as i
 ### CONTRACT\_VERSION
 
 ```ts
-const CONTRACT_VERSION: "1.143" = '1.143';
+const CONTRACT_VERSION: "1.147" = '1.147';
 ```
 
 The client contract this SDK was built for.
@@ -912,6 +912,22 @@ readonly DELETE_FAILED: "DELETE_FAILED" = 'DELETE_FAILED';
 
 {{detail}}
 
+##### DEPENDENCY\_NOT\_UPDATABLE
+
+```ts
+readonly DEPENDENCY_NOT_UPDATABLE: "DEPENDENCY_NOT_UPDATABLE" = 'DEPENDENCY_NOT_UPDATABLE';
+```
+
+This program is updated with Toskar, so it can't be updated on its own.
+
+##### DEPENDENCY\_UNKNOWN
+
+```ts
+readonly DEPENDENCY_UNKNOWN: "DEPENDENCY_UNKNOWN" = 'DEPENDENCY_UNKNOWN';
+```
+
+There's no dependency called {{id}}.
+
 ##### DESTINATION\_NOT\_FOUND
 
 ```ts
@@ -1127,6 +1143,14 @@ readonly HUGGINGFACE_TOKEN_INVALID: "HUGGINGFACE_TOKEN_INVALID" = 'HUGGINGFACE_T
 ```
 
 That isn't a Hugging Face token. Copy a read token from huggingface.co/settings/tokens; it starts with hf_.
+
+##### IMPORT\_UNKNOWN\_FORMAT
+
+```ts
+readonly IMPORT_UNKNOWN_FORMAT: "IMPORT_UNKNOWN_FORMAT" = 'IMPORT_UNKNOWN_FORMAT';
+```
+
+This isn't a ChatGPT, Claude, or Open WebUI chat export. Choose the .zip ChatGPT or Claude emailed you, or Open WebUI's exported .json.
 
 ##### INSTALL\_FAILED
 
@@ -3031,6 +3055,22 @@ readonly WARM_FAILED: "WARM_FAILED" = 'WARM_FAILED';
 ```
 
 {{detail}}
+
+##### WEB\_TOOL\_INVALID
+
+```ts
+readonly WEB_TOOL_INVALID: "WEB_TOOL_INVALID" = 'WEB_TOOL_INVALID';
+```
+
+{{reason}}
+
+##### WEB\_TOOL\_NOT\_FOUND
+
+```ts
+readonly WEB_TOOL_NOT_FOUND: "WEB_TOOL_NOT_FOUND" = 'WEB_TOOL_NOT_FOUND';
+```
+
+There's no such web API. It may have been removed.
 
 ##### WEBSOCKET\_REQUIRED
 

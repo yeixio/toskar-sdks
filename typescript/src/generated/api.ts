@@ -1369,6 +1369,26 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/conversations/search": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Find your chats by what was said in them
+         * @description Matches the words in q, in any case, against the messages of the caller's chats, and answers each chat once, with its newest matching message and the text around the match, newest first (#1365, contract 1.146). A q shorter than 2 characters answers an empty list.
+         */
+        get: operations["searchConversations"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/conversations": {
         parameters: {
             query?: never;
@@ -2010,6 +2030,71 @@ export interface paths {
         put?: never;
         post?: never;
         delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/dependencies": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * The programs Toskar installs for features, and how each is kept up to date (#1564)
+         * @description llama.cpp, stable-diffusion.cpp, Kitten TTS, and reolink-cli, each with its installed version, how it updates (automatic, with_toskar, or bundled), its state, and when Toskar last checked and updated it while running. automatic_updates is the `dependency_updates` setting; forced_off says TOSKAR_RUNTIME_UPDATES=off turns updates off. Admins only (contract 1.144).
+         */
+        get: operations["getDependencies"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/dependencies/{id}/update": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Update one dependency now (#1564)
+         * @description Starts installing a newer release of llama.cpp, or the reolink-cli this Toskar was built with, and returns at once with the dependency in state updating; GET /api/v1/dependencies shows how it went. Admins only (contract 1.144).
+         */
+        post: operations["updateDependency"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/imports/chats": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** How many of your chats were imported (#1359) */
+        get: operations["getChatImports"];
+        put?: never;
+        /**
+         * Import chats from ChatGPT, Claude, or Open WebUI (#1359)
+         * @description The body is the export file itself, ChatGPT's or Claude's .zip (or the conversations.json in it) or Open WebUI's .json, up to 4 GB. It's read on this computer. With preview=true it answers with what's in it and saves nothing. Otherwise it saves the chats at the indices the preview gave (chats, comma-separated; all when empty) as the caller's own, with their dates, marked with imported_from, in project_id when given (contract 1.145).
+         */
+        post: operations["importChats"];
+        /**
+         * Remove your imported chats (#1359)
+         * @description Deletes the caller's chats imported from source (chatgpt, claude, openwebui), or all imported chats when source is left out. Chats of their own stay.
+         */
+        delete: operations["removeImportedChats"];
         options?: never;
         head?: never;
         patch?: never;
@@ -2916,6 +3001,47 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/backup": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Backup settings, the last result, and the backups in the folder (Admin) */
+        get: operations["getBackup"];
+        /**
+         * Change the backup folder, schedule, how many to keep, or the passphrase (Admin)
+         * @description The passphrase is stored in the secrets folder and never returned. An empty passphrase keeps the stored one. A schedule other than off needs a passphrase.
+         */
+        put: operations["setBackup"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/backup/run": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Start a backup now (Admin)
+         * @description Returns at once with running true; GET /backup shows when it is done. Restoring is toskarctl restore while Toskar is stopped.
+         */
+        post: operations["runBackup"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/comfyui": {
         parameters: {
             query?: never;
@@ -3429,6 +3555,26 @@ export interface paths {
          * @description Without stream, returns {content, metrics}. With stream, a server-sent event stream of token events, then done; an error event ends it early.
          */
         post: operations["chat"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/chat/tool-results": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Send the result of one of the app's own tools
+         * @description Answers a tool_call event from a streamed chat sent with client_tools (contract 1.147,
+         */
+        post: operations["sendClientToolResult"];
         delete?: never;
         options?: never;
         head?: never;
@@ -4049,6 +4195,58 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/web-apis": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Web APIs turned into tools, with their operations (#1139); Admin */
+        get: operations["listWebAPIs"];
+        put?: never;
+        /** Add a web API as tools: an OpenAPI description, or a single request; Admin */
+        post: operations["addWebAPI"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/web-apis/preview": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Read an OpenAPI description and list the operations it would make into tools */
+        post: operations["previewWebAPI"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/web-apis/{id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post?: never;
+        /** Remove a web API, its key, and its tools */
+        delete: operations["deleteWebAPI"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/memory": {
         parameters: {
             query?: never;
@@ -4061,6 +4259,58 @@ export interface paths {
         put?: never;
         /** Add a memory; an existing equal memory is returned instead */
         post: operations["addMemory"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/memory/learning": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Learn from conversations: the person's switch and what was learned (#1371) */
+        get: operations["getMemoryLearning"];
+        /** Turn learning from conversations on or off for the person */
+        put: operations["setMemoryLearning"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/memory/changes/{id}/undo": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Undo one learned change */
+        post: operations["undoMemoryChange"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/memory/restore": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Undo every learned change kept after a time */
+        post: operations["restoreMemory"];
         delete?: never;
         options?: never;
         head?: never;
@@ -5528,7 +5778,7 @@ export interface components {
             knowledge?: boolean;
             knowledge_sources?: string[];
             tools?: string[];
-            /** @description Known values: `auto`, `fast`, `balanced`, `thorough`; others may be added. */
+            /** @description Known values: `auto`, `fast`, `balanced`, `thorough`, `research`; others may be added. */
             effort?: string;
             /** @description Known values: `local`, `automatic`; others may be added. */
             placement?: string;
@@ -5562,6 +5812,31 @@ export interface components {
             instructions?: string;
             /** @description Where the person is, such as a town. Used only for questions about nearby places, weather, and directions, and as the start of the places tools when no place is named. */
             location?: string;
+        };
+        BackupStatus: {
+            folder: string;
+            default_folder: string;
+            /** @description Known values: `off`, `daily`, `weekly`; others may be added. */
+            schedule: string;
+            /** @description How many backups stay in the folder */
+            keep: number;
+            has_passphrase: boolean;
+            running: boolean;
+            /** Format: date-time */
+            last_success_at?: string;
+            last_error?: string;
+            /** Format: date-time */
+            last_error_at?: string;
+            /** Format: date-time */
+            next_at?: string;
+            backups: {
+                name: string;
+                path: string;
+                /** Format: int64 */
+                size: number;
+                /** Format: date-time */
+                created_at: string;
+            }[];
         };
         ComfyUIStatus: {
             base_url: string;
@@ -6002,6 +6277,8 @@ export interface components {
             swarm_id?: string;
             /** @description agent:N for an agent's chat; empty for the coordinator's or a chat in no swarm. */
             swarm_role?: string;
+            /** @description chatgpt, claude, or openwebui for a chat imported from that assistant's export (#1359, contract 1.145). */
+            imported_from?: string;
             /** @description `compact_off` keeps this conversation verbatim: auto-compact never sends its older messages as a summary (contract 1.35, #342). */
             compact_off: boolean;
             /** Format: date-time */
@@ -6281,6 +6558,86 @@ export interface components {
             tokens?: number;
             /** @description The most a swarm may run. Empty is 5 for a question and 30 for a task. */
             minutes?: number;
+        };
+        WebAPIList: {
+            apis: components["schemas"]["WebAPI"][];
+        };
+        WebAPIParam: {
+            name: string;
+            /** @description Known values: `path`, `query`, `body`; others may be added. */
+            in: string;
+            type?: string;
+            description?: string;
+            required?: boolean;
+        };
+        WebAPIOperation: {
+            id: string;
+            method: string;
+            /** @description The path after the base address, with {placeholders} */
+            path: string;
+            summary: string;
+            description?: string;
+            params?: components["schemas"]["WebAPIParam"][];
+        };
+        /** @description A web API whose operations are tools (#1139). A GET reads; any other method asks first. The key is never returned. */
+        WebAPI: {
+            id: string;
+            name: string;
+            base_url: string;
+            auth_header?: string;
+            has_key: boolean;
+            /** @description Calls may go to an address on the local network */
+            local_network?: boolean;
+            operations: components["schemas"]["WebAPIOperation"][];
+            /** @description Known values: `openapi`, `request`; others may be added. */
+            source: string;
+            created_by?: string;
+            /** Format: date-time */
+            created_at: string;
+        };
+        WebAPISpec: {
+            title: string;
+            base_url: string;
+            auth_header?: string;
+            operations: components["schemas"]["WebAPIOperation"][];
+        };
+        WebAPIInput: {
+            name?: string;
+            /** @description The OpenAPI 3 or Swagger 2 description, JSON or YAML */
+            openapi?: string;
+            /** @description Operation ids to keep; empty keeps them all (at most 40) */
+            operations?: string[];
+            base_url?: string;
+            request?: components["schemas"]["WebAPIOperation"];
+            auth_header?: string;
+            /** @description Stored in the secrets directory; never shown again */
+            key?: string;
+            local_network?: boolean;
+        };
+        MemoryLearning: {
+            enabled: boolean;
+            changes: components["schemas"]["MemoryChange"][];
+        };
+        MemoryRestored: {
+            undone: number;
+        };
+        /** @description A change Toskar made to memory on its own (#1371): add, edit, or retire, kept or undone. */
+        MemoryChange: {
+            id: string;
+            memory_id?: string;
+            /** @description Known values: `add`, `edit`, `retire`; others may be added. */
+            action: string;
+            before?: string;
+            after?: string;
+            category?: string;
+            project_id?: string;
+            conversation_id?: string;
+            evidence?: string;
+            /** @description Known values: `kept`, `rejected`, `undone`; others may be added. */
+            status: string;
+            reason?: string;
+            /** Format: date-time */
+            created_at: string;
         };
         /** @description One durable fact or preference. */
         Memory: {
@@ -7430,6 +7787,37 @@ export interface components {
             details?: {
                 [key: string]: unknown;
             };
+        };
+        /** @description A function of the app asking, offered to the model for one turn (contract 1.147, */
+        ClientTool: {
+            name: string;
+            /** @description What the model reads to decide when to use it */
+            description: string;
+            /** @description The JSON Schema of its arguments, of type object */
+            parameters?: {
+                [key: string]: unknown;
+            };
+            /** @description It only reads; otherwise its call counts as a change */
+            read_only?: boolean;
+        };
+        /** @description A tool_call event, asking the app to run one of its client_tools. */
+        ClientToolCall: {
+            call_id: string;
+            name: string;
+            arguments: {
+                [key: string]: unknown;
+            };
+        };
+        /** @description The result of a tool_call, or the error when it failed. */
+        ClientToolResult: {
+            call_id: string;
+            /** @description Any JSON: an object as it is, text, or another value */
+            result?: unknown;
+            error?: string;
+        };
+        /** @description Says the turn has the result. */
+        ClientToolAnswered: {
+            received: boolean;
         };
         /** @description Says whether a turn was running to stop. */
         ChatStopped: {
@@ -8684,6 +9072,65 @@ export interface components {
             name: string;
             description: string;
             content: string;
+        };
+        ChatImportPreview: {
+            /** @description Known values: `chatgpt`, `claude`, `openwebui`; others may be added. */
+            source: string;
+            messages: number;
+            chats: {
+                index: number;
+                title: string;
+                messages: number;
+                /** Format: date-time */
+                created_at: string;
+                /** Format: date-time */
+                updated_at: string;
+            }[];
+        };
+        ChatImportResult: {
+            source: string;
+            imported: number;
+            messages: number;
+        };
+        ChatMatch: {
+            conversation_id: string;
+            title: string;
+            message_id: string;
+            /** @description Known values: `user`, `assistant`; others may be added. */
+            role: string;
+            /** @description The matching message's text around the words */
+            snippet: string;
+            /** Format: date-time */
+            created_at: string;
+        };
+        ChatImports: {
+            imported: number;
+            removed?: number;
+        };
+        /** @description A program Toskar installs for a feature (#1564, contract 1.144). */
+        Dependency: {
+            /** @description llamacpp, sdcpp, kitten, or reolink-cli. */
+            id: string;
+            name: string;
+            installed: boolean;
+            version?: string;
+            /** @description The version this Toskar installs */
+            wanted?: string;
+            /** @description Known values: `automatic`, `with_toskar`, `bundled`; others may be added. */
+            updates: string;
+            /** @description Known values: `current`, `update_ready`, `updating`, `not_installed`, `failed`; others may be added. */
+            state: string;
+            can_update: boolean;
+            /** Format: date-time */
+            checked_at?: string;
+            /** Format: date-time */
+            updated_at?: string;
+            problem?: string;
+        };
+        Dependencies: {
+            automatic_updates: boolean;
+            forced_off?: boolean;
+            dependencies: components["schemas"]["Dependency"][];
         };
         /** @description What the app shows: whether a newer version is out. */
         UpdateStatus: {
@@ -11719,6 +12166,29 @@ export interface operations {
             };
         };
     };
+    searchConversations: {
+        parameters: {
+            query: {
+                q: string;
+                limit?: number;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Matching chats */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ChatMatch"][];
+                };
+            };
+        };
+    };
     listConversations: {
         parameters: {
             query?: {
@@ -13022,6 +13492,146 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["UpdateStatus"];
+                };
+            };
+        };
+    };
+    getDependencies: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The dependencies */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Dependencies"];
+                };
+            };
+        };
+    };
+    updateDependency: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The dependency, updating */
+            202: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Dependency"];
+                };
+            };
+            /** @description DEPENDENCY_UNKNOWN */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description DEPENDENCY_NOT_UPDATABLE, for one a Toskar update brings */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+        };
+    };
+    getChatImports: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The count */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ChatImports"];
+                };
+            };
+        };
+    };
+    importChats: {
+        parameters: {
+            query?: {
+                preview?: boolean;
+                /** @description Comma-separated indices from the preview */
+                chats?: string;
+                project_id?: string;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/octet-stream": string;
+            };
+        };
+        responses: {
+            /** @description The preview (ChatImportPreview) or what was saved (ChatImportResult) */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ChatImportPreview"] | components["schemas"]["ChatImportResult"];
+                };
+            };
+            /** @description IMPORT_UNKNOWN_FORMAT */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+        };
+    };
+    removeImportedChats: {
+        parameters: {
+            query?: {
+                source?: string;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description How many were removed */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ChatImports"];
                 };
             };
         };
@@ -14469,6 +15079,112 @@ export interface operations {
             };
         };
     };
+    getBackup: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Backup status */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["BackupStatus"];
+                };
+            };
+            /** @description Needs the admin role */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    setBackup: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": {
+                    /** @description Full path; empty uses default_folder */
+                    folder?: string;
+                    /** @description Known values: `off`, `daily`, `weekly`; others may be added. */
+                    schedule: string;
+                    keep?: number;
+                    passphrase?: string;
+                };
+            };
+        };
+        responses: {
+            /** @description Saved */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["BackupStatus"];
+                };
+            };
+            /** @description A relative folder, an unknown schedule, a short passphrase, or a schedule without one */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Needs the admin role */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    runBackup: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Started, or already running */
+            202: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["BackupStatus"];
+                };
+            };
+            /** @description No passphrase is set */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Needs the admin role */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
     getComfyUI: {
         parameters: {
             query?: never;
@@ -15638,7 +16354,7 @@ export interface operations {
                     profile_id?: string;
                     /** @description A model id, auto, or sai:<slug> */
                     model_id?: string;
-                    /** @description Known values: `auto`, `fast`, `balanced`, `thorough`; others may be added. */
+                    /** @description Known values: `auto`, `fast`, `balanced`, `thorough`, `research`; others may be added. */
                     effort?: string;
                     /** @description For the answer; 0 gives the same most likely answer every time (#839, contract 1.93) */
                     temperature?: number;
@@ -15679,6 +16395,8 @@ export interface operations {
                     swarm?: string;
                     /** @description Stop the models kept running on this computer when this answer's model doesn't fit beside them (contract 1.98, #966). They load again once that model is unloaded. Needs the admin role. Offered after a model_health failure that names kept_running_model_id. */
                     make_room?: boolean;
+                    /** @description The app's own functions, offered to the model as app.<name> for this turn only (contract 1.147, #1593). Needs stream. When the model calls one, the stream sends a tool_call event and the turn waits, up to 5 minutes, for POST /api/v1/chat/tool-results. */
+                    client_tools?: components["schemas"]["ClientTool"][];
                 };
             };
         };
@@ -15695,6 +16413,39 @@ export interface operations {
             };
             /** @description Invalid request */
             400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+        };
+    };
+    sendClientToolResult: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ClientToolResult"];
+            };
+        };
+        responses: {
+            /** @description The turn has the result */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ClientToolAnswered"];
+                };
+            };
+            /** @description No turn is waiting for that call */
+            404: {
                 headers: {
                     [name: string]: unknown;
                 };
@@ -17020,6 +17771,123 @@ export interface operations {
             };
         };
     };
+    listWebAPIs: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The web APIs */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["WebAPIList"];
+                };
+            };
+        };
+    };
+    addWebAPI: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["WebAPIInput"];
+            };
+        };
+        responses: {
+            /** @description Added; its tools are in the catalog */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["WebAPI"];
+                };
+            };
+            /** @description Invalid */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+        };
+    };
+    previewWebAPI: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": {
+                    openapi: string;
+                };
+            };
+        };
+        responses: {
+            /** @description What the description holds */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["WebAPISpec"];
+                };
+            };
+            /** @description Not a description Toskar can read */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+        };
+    };
+    deleteWebAPI: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Removed */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Not found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+        };
+    };
     listMemories: {
         parameters: {
             query?: never;
@@ -17072,6 +17940,135 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["Memory"];
+                };
+            };
+            /** @description Invalid request */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+        };
+    };
+    getMemoryLearning: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The switch and the latest kept or undone changes, newest first */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["MemoryLearning"];
+                };
+            };
+        };
+    };
+    setMemoryLearning: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": {
+                    enabled: boolean;
+                };
+            };
+        };
+        responses: {
+            /** @description The switch and changes */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["MemoryLearning"];
+                };
+            };
+            /** @description Invalid request */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+        };
+    };
+    undoMemoryChange: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Undone */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Not a kept change */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Not found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+        };
+    };
+    restoreMemory: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": {
+                    /** Format: date-time */
+                    before: string;
+                };
+            };
+        };
+        responses: {
+            /** @description How many changes were undone */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["MemoryRestored"];
                 };
             };
             /** @description Invalid request */

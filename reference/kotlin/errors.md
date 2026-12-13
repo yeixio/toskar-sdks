@@ -59,6 +59,8 @@ The codes Toskar Core and the SDK answer errors with, as `ToskarException.code`,
 | `ErrorCodes.CROSS_SITE` | That change didn't come from Toskar's own pages, so it was refused. |
 | `ErrorCodes.DECIDE_FAILED` | {{detail}} |
 | `ErrorCodes.DELETE_FAILED` | {{detail}} |
+| `ErrorCodes.DEPENDENCY_NOT_UPDATABLE` | This program is updated with Toskar, so it can't be updated on its own. |
+| `ErrorCodes.DEPENDENCY_UNKNOWN` | There's no dependency called {{id}}. |
 | `ErrorCodes.DESTINATION_NOT_FOUND` | That notification destination was removed. |
 | `ErrorCodes.DEVICES_FAILED` | Couldn't read or change your devices. |
 | `ErrorCodes.DEVICE_LIMIT` | You have {{limit}} connected devices, the most you can. Disconnect one first. |
@@ -86,6 +88,7 @@ The codes Toskar Core and the SDK answer errors with, as `ToskarException.code`,
 | `ErrorCodes.HOOK_TOO_SOON` | This webhook was called a moment ago. Try again in a few seconds. |
 | `ErrorCodes.HOST_NOT_ALLOWED` | This address is not one of this computer's. Open Toskar at http://127.0.0.1 or http://localhost, or send an API key. |
 | `ErrorCodes.HUGGINGFACE_TOKEN_INVALID` | That isn't a Hugging Face token. Copy a read token from huggingface.co/settings/tokens; it starts with hf_. |
+| `ErrorCodes.IMPORT_UNKNOWN_FORMAT` | This isn't a ChatGPT, Claude, or Open WebUI chat export. Choose the .zip ChatGPT or Claude emailed you, or Open WebUI's exported .json. |
 | `ErrorCodes.INSTALL_FAILED` | {{detail}} |
 | `ErrorCodes.INTERNAL_ERROR` | {{detail}} |
 | `ErrorCodes.INVALID_AVATAR` | {{detail}} |
@@ -325,6 +328,8 @@ The codes Toskar Core and the SDK answer errors with, as `ToskarException.code`,
 | `ErrorCodes.VOICE_UNAVAILABLE` | Live voice isn't available on this computer. |
 | `ErrorCodes.WARM_FAILED` | {{detail}} |
 | `ErrorCodes.WEBSOCKET_REQUIRED` | Live voice needs a WebSocket connection. |
+| `ErrorCodes.WEB_TOOL_INVALID` | {{reason}} |
+| `ErrorCodes.WEB_TOOL_NOT_FOUND` | There's no such web API. It may have been removed. |
 | `BAD_ADDRESS` (the SDK's own) | … isn't host:port |
 | `BAD_ROUTE_SECRET` (the SDK's own) | A route secret is 32 bytes, base64url |
 | `BAD_URL` (the SDK's own) | … isn't an http or https address |

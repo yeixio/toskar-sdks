@@ -59,6 +59,8 @@ The codes Toskar Core and the SDK answer errors with, as `Error::code`, with eac
 | `error_codes::CROSS_SITE` | That change didn't come from Toskar's own pages, so it was refused. |
 | `error_codes::DECIDE_FAILED` | {{detail}} |
 | `error_codes::DELETE_FAILED` | {{detail}} |
+| `error_codes::DEPENDENCY_NOT_UPDATABLE` | This program is updated with Toskar, so it can't be updated on its own. |
+| `error_codes::DEPENDENCY_UNKNOWN` | There's no dependency called {{id}}. |
 | `error_codes::DESTINATION_NOT_FOUND` | That notification destination was removed. |
 | `error_codes::DEVICES_FAILED` | Couldn't read or change your devices. |
 | `error_codes::DEVICE_LIMIT` | You have {{limit}} connected devices, the most you can. Disconnect one first. |
@@ -86,6 +88,7 @@ The codes Toskar Core and the SDK answer errors with, as `Error::code`, with eac
 | `error_codes::HOOK_TOO_SOON` | This webhook was called a moment ago. Try again in a few seconds. |
 | `error_codes::HOST_NOT_ALLOWED` | This address is not one of this computer's. Open Toskar at http://127.0.0.1 or http://localhost, or send an API key. |
 | `error_codes::HUGGINGFACE_TOKEN_INVALID` | That isn't a Hugging Face token. Copy a read token from huggingface.co/settings/tokens; it starts with hf_. |
+| `error_codes::IMPORT_UNKNOWN_FORMAT` | This isn't a ChatGPT, Claude, or Open WebUI chat export. Choose the .zip ChatGPT or Claude emailed you, or Open WebUI's exported .json. |
 | `error_codes::INSTALL_FAILED` | {{detail}} |
 | `error_codes::INTERNAL_ERROR` | {{detail}} |
 | `error_codes::INVALID_AVATAR` | {{detail}} |
@@ -325,6 +328,8 @@ The codes Toskar Core and the SDK answer errors with, as `Error::code`, with eac
 | `error_codes::VOICE_UNAVAILABLE` | Live voice isn't available on this computer. |
 | `error_codes::WARM_FAILED` | {{detail}} |
 | `error_codes::WEBSOCKET_REQUIRED` | Live voice needs a WebSocket connection. |
+| `error_codes::WEB_TOOL_INVALID` | {{reason}} |
+| `error_codes::WEB_TOOL_NOT_FOUND` | There's no such web API. It may have been removed. |
 | `BAD_ADDRESS` (the SDK's own) | … isn't host:port |
 | `BAD_ANSWER` (the SDK's own) | Toskar's answer didn't decode: … |
 | `BAD_HEADER` (the SDK's own) | … isn't a header |

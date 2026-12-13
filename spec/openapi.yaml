@@ -1,7 +1,7 @@
 openapi: 3.0.3
 info:
   title: Toskar Control Plane API
-  version: "1.143"
+  version: "1.147"
   description: >-
     Local AI control plane API for Toskar, its OpenAI-compatible routes, and its MCP server.
     On the default loopback bind no key is needed. When the daemon listens on any other address,
@@ -1892,6 +1892,24 @@ paths:
             application/json:
               schema:
                 $ref: "#/components/schemas/OK"
+  /api/v1/conversations/search:
+    get:
+      summary: Find your chats by what was said in them
+      description: Matches the words in q, in any case, against the messages of the caller's chats, and answers each chat once, with its newest matching message and the text around the match, newest first (#1365, contract 1.146). A q shorter than 2 characters answers an empty list.
+      operationId: searchConversations
+      tags: [Conversations]
+      parameters:
+        - {name: q, in: query, required: true, schema: {type: string}}
+        - {name: limit, in: query, schema: {type: integer, minimum: 1, maximum: 100, default: 50}}
+      responses:
+        "200":
+          description: Matching chats
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: "#/components/schemas/ChatMatch"
   /api/v1/conversations:
     get:
       summary: List conversations
@@ -2807,6 +2825,105 @@ paths:
             application/json:
               schema:
                 $ref: "#/components/schemas/UpdateStatus"
+  /api/v1/dependencies:
+    get:
+      summary: The programs Toskar installs for features, and how each is kept up to date (#1564)
+      operationId: getDependencies
+      tags: [Settings]
+      description: llama.cpp, stable-diffusion.cpp, Kitten TTS, and reolink-cli, each with its installed version, how it updates (automatic, with_toskar, or bundled), its state, and when Toskar last checked and updated it while running. automatic_updates is the `dependency_updates` setting; forced_off says TOSKAR_RUNTIME_UPDATES=off turns updates off. Admins only (contract 1.144).
+      responses:
+        "200":
+          description: The dependencies
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Dependencies"
+  /api/v1/dependencies/{id}/update:
+    post:
+      summary: Update one dependency now (#1564)
+      operationId: updateDependency
+      tags: [Settings]
+      description: Starts installing a newer release of llama.cpp, or the reolink-cli this Toskar was built with, and returns at once with the dependency in state updating; GET /api/v1/dependencies shows how it went. Admins only (contract 1.144).
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema:
+            type: string
+      responses:
+        "202":
+          description: The dependency, updating
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Dependency"
+        "404":
+          description: DEPENDENCY_UNKNOWN
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+        "409":
+          description: DEPENDENCY_NOT_UPDATABLE, for one a Toskar update brings
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+  /api/v1/imports/chats:
+    get:
+      summary: How many of your chats were imported (#1359)
+      operationId: getChatImports
+      tags: [Conversations]
+      responses:
+        "200":
+          description: The count
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ChatImports"
+    post:
+      summary: Import chats from ChatGPT, Claude, or Open WebUI (#1359)
+      description: The body is the export file itself, ChatGPT's or Claude's .zip (or the conversations.json in it) or Open WebUI's .json, up to 4 GB. It's read on this computer. With preview=true it answers with what's in it and saves nothing. Otherwise it saves the chats at the indices the preview gave (chats, comma-separated; all when empty) as the caller's own, with their dates, marked with imported_from, in project_id when given (contract 1.145).
+      operationId: importChats
+      tags: [Conversations]
+      parameters:
+        - {name: preview, in: query, schema: {type: boolean}}
+        - {name: chats, in: query, schema: {type: string}, description: Comma-separated indices from the preview}
+        - {name: project_id, in: query, schema: {type: string}}
+      requestBody:
+        required: true
+        content:
+          application/octet-stream:
+            schema: {type: string, format: binary}
+      responses:
+        "200":
+          description: The preview (ChatImportPreview) or what was saved (ChatImportResult)
+          content:
+            application/json:
+              schema:
+                oneOf:
+                  - $ref: "#/components/schemas/ChatImportPreview"
+                  - $ref: "#/components/schemas/ChatImportResult"
+        "400":
+          description: IMPORT_UNKNOWN_FORMAT
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+    delete:
+      summary: Remove your imported chats (#1359)
+      description: Deletes the caller's chats imported from source (chatgpt, claude, openwebui), or all imported chats when source is left out. Chats of their own stay.
+      operationId: removeImportedChats
+      tags: [Conversations]
+      parameters:
+        - {name: source, in: query, schema: {type: string}}
+      responses:
+        "200":
+          description: How many were removed
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ChatImports"
   /api/v1/news:
     get:
       summary: The AI news from toskar.ai
@@ -3952,6 +4069,65 @@ paths:
             application/json:
               schema:
                 $ref: "#/components/schemas/Error"
+  /api/v1/backup:
+    get:
+      summary: Backup settings, the last result, and the backups in the folder (Admin)
+      operationId: getBackup
+      tags: [Settings]
+      responses:
+        "200":
+          description: Backup status
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/BackupStatus"
+        "403":
+          description: Needs the admin role
+    put:
+      summary: Change the backup folder, schedule, how many to keep, or the passphrase (Admin)
+      description: The passphrase is stored in the secrets folder and never returned. An empty passphrase keeps the stored one. A schedule other than off needs a passphrase.
+      operationId: setBackup
+      tags: [Settings]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [schedule]
+              properties:
+                folder: {type: string, description: Full path; empty uses default_folder}
+                schedule: {type: string, enum: ["off", daily, weekly]}
+                keep: {type: integer}
+                passphrase: {type: string}
+      responses:
+        "200":
+          description: Saved
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/BackupStatus"
+        "400":
+          description: A relative folder, an unknown schedule, a short passphrase, or a schedule without one
+        "403":
+          description: Needs the admin role
+  /api/v1/backup/run:
+    post:
+      summary: Start a backup now (Admin)
+      description: Returns at once with running true; GET /backup shows when it is done. Restoring is toskarctl restore while Toskar is stopped.
+      operationId: runBackup
+      tags: [Settings]
+      responses:
+        "202":
+          description: Started, or already running
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/BackupStatus"
+        "400":
+          description: No passphrase is set
+        "403":
+          description: Needs the admin role
   /api/v1/comfyui:
     get:
       summary: The connected ComfyUI and what a check finds on it (Admin)
@@ -4810,7 +4986,7 @@ paths:
                   description: "A model id, auto, or sai:<slug>"
                 effort:
                   type: string
-                  enum: [auto, fast, balanced, thorough]
+                  enum: [auto, fast, balanced, thorough, research]
                 temperature:
                   type: number
                   minimum: 0
@@ -4886,6 +5062,11 @@ paths:
                 make_room:
                   type: boolean
                   description: "Stop the models kept running on this computer when this answer's model doesn't fit beside them (contract 1.98, #966). They load again once that model is unloaded. Needs the admin role. Offered after a model_health failure that names kept_running_model_id."
+                client_tools:
+                  type: array
+                  maxItems: 32
+                  items: {$ref: "#/components/schemas/ClientTool"}
+                  description: "The app's own functions, offered to the model as app.<name> for this turn only (contract 1.147, #1593). Needs stream. When the model calls one, the stream sends a tool_call event and the turn waits, up to 5 minutes, for POST /api/v1/chat/tool-results."
               required: [message]
       responses:
         "200":
@@ -4903,8 +5084,34 @@ paths:
                 done: {$ref: "#/components/schemas/ChatDone"}
                 error_code: {$ref: "#/components/schemas/ErrorBody"}
                 error: {type: string, description: "The error's message, as plain text, after error_code; for clients from before error codes"}
+                tool_call: {$ref: "#/components/schemas/ClientToolCall", description: "With client_tools: run this function, then send its result to POST /api/v1/chat/tool-results."}
         "400":
           description: Invalid request
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+  /api/v1/chat/tool-results:
+    post:
+      summary: Send the result of one of the app's own tools
+      description: Answers a tool_call event from a streamed chat sent with client_tools (contract 1.147, #1593). The turn goes on with the result, or with the error when the function failed. Only the person whose chat it is can answer.
+      operationId: sendClientToolResult
+      tags: [Chat]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/ClientToolResult"
+      responses:
+        "200":
+          description: The turn has the result
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ClientToolAnswered"
+        "404":
+          description: No turn is waiting for that call
           content:
             application/json:
               schema:
@@ -5926,6 +6133,89 @@ paths:
             application/json:
               schema:
                 $ref: "#/components/schemas/Error"
+  /api/v1/web-apis:
+    get:
+      summary: "Web APIs turned into tools, with their operations (#1139); Admin"
+      operationId: listWebAPIs
+      tags: [Tools]
+      responses:
+        "200":
+          description: The web APIs
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/WebAPIList"
+    post:
+      summary: "Add a web API as tools: an OpenAPI description, or a single request; Admin"
+      operationId: addWebAPI
+      tags: [Tools]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/WebAPIInput"
+      responses:
+        "201":
+          description: Added; its tools are in the catalog
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/WebAPI"
+        "400":
+          description: Invalid
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+  /api/v1/web-apis/preview:
+    post:
+      summary: Read an OpenAPI description and list the operations it would make into tools
+      operationId: previewWebAPI
+      tags: [Tools]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              properties:
+                openapi:
+                  type: string
+              required: [openapi]
+      responses:
+        "200":
+          description: What the description holds
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/WebAPISpec"
+        "400":
+          description: Not a description Toskar can read
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+  /api/v1/web-apis/{id}:
+    delete:
+      summary: Remove a web API, its key, and its tools
+      operationId: deleteWebAPI
+      tags: [Tools]
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema:
+            type: string
+      responses:
+        "204":
+          description: Removed
+        "404":
+          description: Not found
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
   /api/v1/memory:
     get:
       summary: Memories and the categories they can have
@@ -5967,6 +6257,100 @@ paths:
             application/json:
               schema:
                 $ref: "#/components/schemas/Memory"
+        "400":
+          description: Invalid request
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+  /api/v1/memory/learning:
+    get:
+      summary: "Learn from conversations: the person's switch and what was learned (#1371)"
+      operationId: getMemoryLearning
+      tags: [Memory]
+      responses:
+        "200":
+          description: The switch and the latest kept or undone changes, newest first
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/MemoryLearning"
+    put:
+      summary: Turn learning from conversations on or off for the person
+      operationId: setMemoryLearning
+      tags: [Memory]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              properties:
+                enabled:
+                  type: boolean
+              required: [enabled]
+      responses:
+        "200":
+          description: The switch and changes
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/MemoryLearning"
+        "400":
+          description: Invalid request
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+  /api/v1/memory/changes/{id}/undo:
+    post:
+      summary: Undo one learned change
+      operationId: undoMemoryChange
+      tags: [Memory]
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema:
+            type: string
+      responses:
+        "204":
+          description: Undone
+        "400":
+          description: Not a kept change
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+        "404":
+          description: Not found
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+  /api/v1/memory/restore:
+    post:
+      summary: Undo every learned change kept after a time
+      operationId: restoreMemory
+      tags: [Memory]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              properties:
+                before:
+                  type: string
+                  format: date-time
+              required: [before]
+      responses:
+        "200":
+          description: How many changes were undone
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/MemoryRestored"
         "400":
           description: Invalid request
           content:
@@ -8945,7 +9329,7 @@ components:
             type: string
         effort:
           type: string
-          enum: [auto, fast, balanced, thorough]
+          enum: [auto, fast, balanced, thorough, research]
         placement:
           type: string
           enum: [local, automatic]
@@ -8998,6 +9382,30 @@ components:
           type: string
           maxLength: 120
           description: Where the person is, such as a town. Used only for questions about nearby places, weather, and directions, and as the start of the places tools when no place is named.
+    BackupStatus:
+      type: object
+      required: [folder, default_folder, schedule, keep, has_passphrase, running, backups]
+      properties:
+        folder: {type: string}
+        default_folder: {type: string}
+        schedule: {type: string, enum: ["off", daily, weekly]}
+        keep: {type: integer, description: How many backups stay in the folder}
+        has_passphrase: {type: boolean}
+        running: {type: boolean}
+        last_success_at: {type: string, format: date-time}
+        last_error: {type: string}
+        last_error_at: {type: string, format: date-time}
+        next_at: {type: string, format: date-time}
+        backups:
+          type: array
+          items:
+            type: object
+            required: [name, path, size, created_at]
+            properties:
+              name: {type: string}
+              path: {type: string}
+              size: {type: integer, format: int64}
+              created_at: {type: string, format: date-time}
     ComfyUIStatus:
       type: object
       required: [base_url, has_token]
@@ -9443,6 +9851,7 @@ components:
         project_id: {type: string, description: 'The project the chat is in, if any: a chat is in one project at most (contract 1.87, #1136).'}
         swarm_id: {type: string, description: 'The swarm the chat belongs to: its coordinator''s chat, or one of its agents'' (contract 1.88, #1135).'}
         swarm_role: {type: string, description: agent:N for an agent's chat; empty for the coordinator's or a chat in no swarm.}
+        imported_from: {type: string, description: 'chatgpt, claude, or openwebui for a chat imported from that assistant''s export (#1359, contract 1.145).'}
         compact_off: {type: boolean, description: '`compact_off` keeps this conversation verbatim: auto-compact never sends its older messages as a summary (contract 1.35, #342).'}
         created_at: {type: string, format: date-time}
         updated_at: {type: string, format: date-time}
@@ -9730,6 +10139,112 @@ components:
         agents: {type: integer, minimum: 2, maximum: 8, description: The most agents. Empty is the profile's max_workers, or 4.}
         tokens: {type: integer, minimum: 10000, maximum: 4000000, description: The most the whole swarm may use. Empty is 400000.}
         minutes: {type: integer, minimum: 1, maximum: 240, description: The most a swarm may run. Empty is 5 for a question and 30 for a task.}
+    WebAPIList:
+      type: object
+      required: [apis]
+      properties:
+        apis:
+          type: array
+          items:
+            $ref: "#/components/schemas/WebAPI"
+    WebAPIParam:
+      type: object
+      required: [name, in]
+      properties:
+        name: {type: string}
+        in: {type: string, enum: [path, query, body]}
+        type: {type: string}
+        description: {type: string}
+        required: {type: boolean}
+    WebAPIOperation:
+      type: object
+      required: [id, method, path, summary]
+      properties:
+        id: {type: string}
+        method: {type: string}
+        path: {type: string, description: "The path after the base address, with {placeholders}"}
+        summary: {type: string}
+        description: {type: string}
+        params:
+          type: array
+          items:
+            $ref: "#/components/schemas/WebAPIParam"
+    WebAPI:
+      type: object
+      description: "A web API whose operations are tools (#1139). A GET reads; any other method asks first. The key is never returned."
+      required: [id, name, base_url, has_key, operations, source, created_at]
+      properties:
+        id: {type: string}
+        name: {type: string}
+        base_url: {type: string}
+        auth_header: {type: string}
+        has_key: {type: boolean}
+        local_network: {type: boolean, description: "Calls may go to an address on the local network"}
+        operations:
+          type: array
+          items:
+            $ref: "#/components/schemas/WebAPIOperation"
+        source: {type: string, enum: [openapi, request]}
+        created_by: {type: string}
+        created_at: {type: string, format: date-time}
+    WebAPISpec:
+      type: object
+      required: [title, base_url, operations]
+      properties:
+        title: {type: string}
+        base_url: {type: string}
+        auth_header: {type: string}
+        operations:
+          type: array
+          items:
+            $ref: "#/components/schemas/WebAPIOperation"
+    WebAPIInput:
+      type: object
+      properties:
+        name: {type: string}
+        openapi: {type: string, description: "The OpenAPI 3 or Swagger 2 description, JSON or YAML"}
+        operations:
+          type: array
+          items: {type: string}
+          description: "Operation ids to keep; empty keeps them all (at most 40)"
+        base_url: {type: string}
+        request:
+          $ref: "#/components/schemas/WebAPIOperation"
+        auth_header: {type: string}
+        key: {type: string, description: "Stored in the secrets directory; never shown again"}
+        local_network: {type: boolean}
+    MemoryLearning:
+      type: object
+      required: [enabled, changes]
+      properties:
+        enabled:
+          type: boolean
+        changes:
+          type: array
+          items:
+            $ref: "#/components/schemas/MemoryChange"
+    MemoryRestored:
+      type: object
+      required: [undone]
+      properties:
+        undone: {type: integer}
+    MemoryChange:
+      type: object
+      description: "A change Toskar made to memory on its own (#1371): add, edit, or retire, kept or undone."
+      required: [id, action, status, created_at]
+      properties:
+        id: {type: string}
+        memory_id: {type: string}
+        action: {type: string, enum: [add, edit, retire]}
+        before: {type: string}
+        after: {type: string}
+        category: {type: string}
+        project_id: {type: string}
+        conversation_id: {type: string}
+        evidence: {type: string}
+        status: {type: string, enum: [kept, rejected, undone]}
+        reason: {type: string}
+        created_at: {type: string, format: date-time}
     Memory:
       type: object
       description: One durable fact or preference.
@@ -10881,6 +11396,37 @@ components:
         details:
           type: object
           additionalProperties: {}
+    ClientTool:
+      type: object
+      description: A function of the app asking, offered to the model for one turn (contract 1.147, #1593).
+      required: [name, description]
+      properties:
+        name: {type: string, pattern: "^[A-Za-z][A-Za-z0-9_]{0,63}$"}
+        description: {type: string, description: "What the model reads to decide when to use it"}
+        parameters: {type: object, additionalProperties: true, description: "The JSON Schema of its arguments, of type object"}
+        read_only: {type: boolean, description: "It only reads; otherwise its call counts as a change"}
+    ClientToolCall:
+      type: object
+      description: A tool_call event, asking the app to run one of its client_tools.
+      required: [call_id, name, arguments]
+      properties:
+        call_id: {type: string}
+        name: {type: string}
+        arguments: {type: object, additionalProperties: true}
+    ClientToolResult:
+      type: object
+      description: The result of a tool_call, or the error when it failed.
+      required: [call_id]
+      properties:
+        call_id: {type: string}
+        result: {description: "Any JSON: an object as it is, text, or another value"}
+        error: {type: string}
+    ClientToolAnswered:
+      type: object
+      description: Says the turn has the result.
+      required: [received]
+      properties:
+        received: {type: boolean}
     ChatStopped:
       type: object
       description: Says whether a turn was running to stop.
@@ -12176,6 +12722,72 @@ components:
         name: {type: string}
         description: {type: string}
         content: {type: string}
+    ChatImportPreview:
+      type: object
+      required: [source, chats, messages]
+      properties:
+        source: {type: string, enum: [chatgpt, claude, openwebui]}
+        messages: {type: integer}
+        chats:
+          type: array
+          items:
+            type: object
+            required: [index, title, messages, created_at, updated_at]
+            properties:
+              index: {type: integer}
+              title: {type: string}
+              messages: {type: integer}
+              created_at: {type: string, format: date-time}
+              updated_at: {type: string, format: date-time}
+    ChatImportResult:
+      type: object
+      required: [source, imported, messages]
+      properties:
+        source: {type: string}
+        imported: {type: integer}
+        messages: {type: integer}
+    ChatMatch:
+      type: object
+      required: [conversation_id, title, message_id, role, snippet, created_at]
+      properties:
+        conversation_id: {type: string}
+        title: {type: string}
+        message_id: {type: string}
+        role: {type: string, enum: [user, assistant]}
+        snippet: {type: string, description: The matching message's text around the words, on one line}
+        created_at: {type: string, format: date-time}
+    ChatImports:
+      type: object
+      required: [imported]
+      properties:
+        imported: {type: integer}
+        removed: {type: integer}
+    Dependency:
+      type: object
+      description: A program Toskar installs for a feature (#1564, contract 1.144).
+      required: [id, name, installed, updates, state, can_update]
+      properties:
+        id: {type: string, description: 'llamacpp, sdcpp, kitten, or reolink-cli.'}
+        name: {type: string}
+        installed: {type: boolean}
+        version: {type: string}
+        wanted: {type: string, description: The version this Toskar installs, when it's pinned.}
+        updates: {type: string, enum: [automatic, with_toskar, bundled]}
+        state: {type: string, enum: [current, update_ready, updating, not_installed, failed]}
+        can_update: {type: boolean}
+        checked_at: {type: string, format: date-time}
+        updated_at: {type: string, format: date-time}
+        problem: {type: string}
+    Dependencies:
+      type: object
+      required: [automatic_updates, dependencies]
+      properties:
+        automatic_updates: {type: boolean}
+        forced_off: {type: boolean}
+        dependencies:
+          type: array
+          items:
+            $ref: "#/components/schemas/Dependency"
     UpdateStatus:
       type: object
       description: 'What the app shows: whether a newer version is out.'
