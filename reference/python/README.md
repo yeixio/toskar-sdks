@@ -193,6 +193,8 @@ Every route of the API, one method each, such as `toskar.api.list_models()`: [ap
 ChatStreamEvent = toskar._client.Token | toskar._client.Replace | toskar._client.Done | toskar._client.ToolCall
 ```
 
+
+
 ### Token
 
 The next piece of a streamed answer.
