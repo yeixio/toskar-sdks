@@ -4,7 +4,7 @@
 package ai.toskar
 
 /** The client contract this SDK was built for. */
-public const val CONTRACT_VERSION: String = "1.143"
+public const val CONTRACT_VERSION: String = "1.147"
 
 /**
  * The codes Toskar Core answers errors with, for [ToskarException.code]. A
@@ -170,6 +170,12 @@ public object ErrorCodes {
     /** {{detail}} */
     public const val DELETE_FAILED: String = "DELETE_FAILED"
 
+    /** This program is updated with Toskar, so it can't be updated on its own. */
+    public const val DEPENDENCY_NOT_UPDATABLE: String = "DEPENDENCY_NOT_UPDATABLE"
+
+    /** There's no dependency called {{id}}. */
+    public const val DEPENDENCY_UNKNOWN: String = "DEPENDENCY_UNKNOWN"
+
     /** That notification destination was removed. */
     public const val DESTINATION_NOT_FOUND: String = "DESTINATION_NOT_FOUND"
 
@@ -250,6 +256,9 @@ public object ErrorCodes {
 
     /** That isn't a Hugging Face token. Copy a read token from huggingface.co/settings/tokens; it starts with hf_. */
     public const val HUGGINGFACE_TOKEN_INVALID: String = "HUGGINGFACE_TOKEN_INVALID"
+
+    /** This isn't a ChatGPT, Claude, or Open WebUI chat export. Choose the .zip ChatGPT or Claude emailed you, or Open WebUI's exported .json. */
+    public const val IMPORT_UNKNOWN_FORMAT: String = "IMPORT_UNKNOWN_FORMAT"
 
     /** {{detail}} */
     public const val INSTALL_FAILED: String = "INSTALL_FAILED"
@@ -967,4 +976,10 @@ public object ErrorCodes {
 
     /** Live voice needs a WebSocket connection. */
     public const val WEBSOCKET_REQUIRED: String = "WEBSOCKET_REQUIRED"
+
+    /** {{reason}} */
+    public const val WEB_TOOL_INVALID: String = "WEB_TOOL_INVALID"
+
+    /** There's no such web API. It may have been removed. */
+    public const val WEB_TOOL_NOT_FOUND: String = "WEB_TOOL_NOT_FOUND"
 }

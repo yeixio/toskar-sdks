@@ -290,7 +290,7 @@ public sealed record AssistantOptions
     public List<string>? Tools { get; init; }
 
     /// <summary>
-    /// Known values: `auto`, `fast`, `balanced`, `thorough`; others may be added.
+    /// Known values: `auto`, `fast`, `balanced`, `thorough`, `research`; others may be added.
     /// </summary>
     [JsonPropertyName("effort")]
     public string? Effort { get; init; }
@@ -381,6 +381,48 @@ public sealed record PersonalStyle
     /// </summary>
     [JsonPropertyName("location")]
     public string? Location { get; init; }
+}
+
+public sealed record BackupStatus
+{
+    [JsonPropertyName("folder")]
+    public required string Folder { get; init; }
+
+    [JsonPropertyName("default_folder")]
+    public required string DefaultFolder { get; init; }
+
+    /// <summary>
+    /// Known values: `off`, `daily`, `weekly`; others may be added.
+    /// </summary>
+    [JsonPropertyName("schedule")]
+    public required string Schedule { get; init; }
+
+    /// <summary>
+    /// How many backups stay in the folder
+    /// </summary>
+    [JsonPropertyName("keep")]
+    public required long Keep { get; init; }
+
+    [JsonPropertyName("has_passphrase")]
+    public required bool HasPassphrase { get; init; }
+
+    [JsonPropertyName("running")]
+    public required bool Running { get; init; }
+
+    [JsonPropertyName("last_success_at")]
+    public DateTimeOffset? LastSuccessAt { get; init; }
+
+    [JsonPropertyName("last_error")]
+    public string? LastError { get; init; }
+
+    [JsonPropertyName("last_error_at")]
+    public DateTimeOffset? LastErrorAt { get; init; }
+
+    [JsonPropertyName("next_at")]
+    public DateTimeOffset? NextAt { get; init; }
+
+    [JsonPropertyName("backups")]
+    public required List<BackupStatusBackups> Backups { get; init; }
 }
 
 public sealed record ComfyUIStatus
@@ -1175,6 +1217,12 @@ public sealed record Conversation
     public string? SwarmRole { get; init; }
 
     /// <summary>
+    /// chatgpt, claude, or openwebui for a chat imported from that assistant's export (#1359, contract 1.145).
+    /// </summary>
+    [JsonPropertyName("imported_from")]
+    public string? ImportedFrom { get; init; }
+
+    /// <summary>
     /// `compact_off` keeps this conversation verbatim: auto-compact never sends its older messages as a summary (contract 1.35, #342).
     /// </summary>
     [JsonPropertyName("compact_off")]
@@ -1764,6 +1812,213 @@ public sealed record SwarmPolicy
     /// </summary>
     [JsonPropertyName("minutes")]
     public long? Minutes { get; init; }
+}
+
+public sealed record WebAPIList
+{
+    [JsonPropertyName("apis")]
+    public required List<WebAPI> Apis { get; init; }
+}
+
+public sealed record WebAPIParam
+{
+    [JsonPropertyName("name")]
+    public required string Name { get; init; }
+
+    /// <summary>
+    /// Known values: `path`, `query`, `body`; others may be added.
+    /// </summary>
+    [JsonPropertyName("in")]
+    public required string In { get; init; }
+
+    [JsonPropertyName("type")]
+    public string? Type { get; init; }
+
+    [JsonPropertyName("description")]
+    public string? Description { get; init; }
+
+    [JsonPropertyName("required")]
+    public bool? Required { get; init; }
+}
+
+public sealed record WebAPIOperation
+{
+    [JsonPropertyName("id")]
+    public required string Id { get; init; }
+
+    [JsonPropertyName("method")]
+    public required string Method { get; init; }
+
+    /// <summary>
+    /// The path after the base address, with {placeholders}
+    /// </summary>
+    [JsonPropertyName("path")]
+    public required string Path { get; init; }
+
+    [JsonPropertyName("summary")]
+    public required string Summary { get; init; }
+
+    [JsonPropertyName("description")]
+    public string? Description { get; init; }
+
+    [JsonPropertyName("params")]
+    public List<WebAPIParam>? Params { get; init; }
+}
+
+/// <summary>
+/// A web API whose operations are tools (#1139). A GET reads; any other method asks first. The key is never returned.
+/// </summary>
+public sealed record WebAPI
+{
+    [JsonPropertyName("id")]
+    public required string Id { get; init; }
+
+    [JsonPropertyName("name")]
+    public required string Name { get; init; }
+
+    [JsonPropertyName("base_url")]
+    public required string BaseUrl { get; init; }
+
+    [JsonPropertyName("auth_header")]
+    public string? AuthHeader { get; init; }
+
+    [JsonPropertyName("has_key")]
+    public required bool HasKey { get; init; }
+
+    /// <summary>
+    /// Calls may go to an address on the local network
+    /// </summary>
+    [JsonPropertyName("local_network")]
+    public bool? LocalNetwork { get; init; }
+
+    [JsonPropertyName("operations")]
+    public required List<WebAPIOperation> Operations { get; init; }
+
+    /// <summary>
+    /// Known values: `openapi`, `request`; others may be added.
+    /// </summary>
+    [JsonPropertyName("source")]
+    public required string Source { get; init; }
+
+    [JsonPropertyName("created_by")]
+    public string? CreatedBy { get; init; }
+
+    [JsonPropertyName("created_at")]
+    public required DateTimeOffset CreatedAt { get; init; }
+}
+
+public sealed record WebAPISpec
+{
+    [JsonPropertyName("title")]
+    public required string Title { get; init; }
+
+    [JsonPropertyName("base_url")]
+    public required string BaseUrl { get; init; }
+
+    [JsonPropertyName("auth_header")]
+    public string? AuthHeader { get; init; }
+
+    [JsonPropertyName("operations")]
+    public required List<WebAPIOperation> Operations { get; init; }
+}
+
+public sealed record WebAPIInput
+{
+    [JsonPropertyName("name")]
+    public string? Name { get; init; }
+
+    /// <summary>
+    /// The OpenAPI 3 or Swagger 2 description, JSON or YAML
+    /// </summary>
+    [JsonPropertyName("openapi")]
+    public string? Openapi { get; init; }
+
+    /// <summary>
+    /// Operation ids to keep; empty keeps them all (at most 40)
+    /// </summary>
+    [JsonPropertyName("operations")]
+    public List<string>? Operations { get; init; }
+
+    [JsonPropertyName("base_url")]
+    public string? BaseUrl { get; init; }
+
+    [JsonPropertyName("request")]
+    public WebAPIOperation? Request { get; init; }
+
+    [JsonPropertyName("auth_header")]
+    public string? AuthHeader { get; init; }
+
+    /// <summary>
+    /// Stored in the secrets directory; never shown again
+    /// </summary>
+    [JsonPropertyName("key")]
+    public string? Key { get; init; }
+
+    [JsonPropertyName("local_network")]
+    public bool? LocalNetwork { get; init; }
+}
+
+public sealed record MemoryLearning
+{
+    [JsonPropertyName("enabled")]
+    public required bool Enabled { get; init; }
+
+    [JsonPropertyName("changes")]
+    public required List<MemoryChange> Changes { get; init; }
+}
+
+public sealed record MemoryRestored
+{
+    [JsonPropertyName("undone")]
+    public required long Undone { get; init; }
+}
+
+/// <summary>
+/// A change Toskar made to memory on its own (#1371): add, edit, or retire, kept or undone.
+/// </summary>
+public sealed record MemoryChange
+{
+    [JsonPropertyName("id")]
+    public required string Id { get; init; }
+
+    [JsonPropertyName("memory_id")]
+    public string? MemoryId { get; init; }
+
+    /// <summary>
+    /// Known values: `add`, `edit`, `retire`; others may be added.
+    /// </summary>
+    [JsonPropertyName("action")]
+    public required string Action { get; init; }
+
+    [JsonPropertyName("before")]
+    public string? Before { get; init; }
+
+    [JsonPropertyName("after")]
+    public string? After { get; init; }
+
+    [JsonPropertyName("category")]
+    public string? Category { get; init; }
+
+    [JsonPropertyName("project_id")]
+    public string? ProjectId { get; init; }
+
+    [JsonPropertyName("conversation_id")]
+    public string? ConversationId { get; init; }
+
+    [JsonPropertyName("evidence")]
+    public string? Evidence { get; init; }
+
+    /// <summary>
+    /// Known values: `kept`, `rejected`, `undone`; others may be added.
+    /// </summary>
+    [JsonPropertyName("status")]
+    public required string Status { get; init; }
+
+    [JsonPropertyName("reason")]
+    public string? Reason { get; init; }
+
+    [JsonPropertyName("created_at")]
+    public required DateTimeOffset CreatedAt { get; init; }
 }
 
 /// <summary>
@@ -4032,6 +4287,75 @@ public sealed record ErrorBody
 }
 
 /// <summary>
+/// A function of the app asking, offered to the model for one turn (contract 1.147,
+/// </summary>
+public sealed record ClientTool
+{
+    [JsonPropertyName("name")]
+    public required string Name { get; init; }
+
+    /// <summary>
+    /// What the model reads to decide when to use it
+    /// </summary>
+    [JsonPropertyName("description")]
+    public required string Description { get; init; }
+
+    /// <summary>
+    /// The JSON Schema of its arguments, of type object
+    /// </summary>
+    [JsonPropertyName("parameters")]
+    public JsonObject? Parameters { get; init; }
+
+    /// <summary>
+    /// It only reads; otherwise its call counts as a change
+    /// </summary>
+    [JsonPropertyName("read_only")]
+    public bool? ReadOnly { get; init; }
+}
+
+/// <summary>
+/// A tool_call event, asking the app to run one of its client_tools.
+/// </summary>
+public sealed record ClientToolCall
+{
+    [JsonPropertyName("call_id")]
+    public required string CallId { get; init; }
+
+    [JsonPropertyName("name")]
+    public required string Name { get; init; }
+
+    [JsonPropertyName("arguments")]
+    public required JsonObject Arguments { get; init; }
+}
+
+/// <summary>
+/// The result of a tool_call, or the error when it failed.
+/// </summary>
+public sealed record ClientToolResult
+{
+    [JsonPropertyName("call_id")]
+    public required string CallId { get; init; }
+
+    /// <summary>
+    /// Any JSON: an object as it is, text, or another value
+    /// </summary>
+    [JsonPropertyName("result")]
+    public JsonNode? Result { get; init; }
+
+    [JsonPropertyName("error")]
+    public string? Error { get; init; }
+}
+
+/// <summary>
+/// Says the turn has the result.
+/// </summary>
+public sealed record ClientToolAnswered
+{
+    [JsonPropertyName("received")]
+    public required bool Received { get; init; }
+}
+
+/// <summary>
 /// Says whether a turn was running to stop.
 /// </summary>
 public sealed record ChatStopped
@@ -6119,6 +6443,132 @@ public sealed record TrainingSample
     public required string Content { get; init; }
 }
 
+public sealed record ChatImportPreview
+{
+    /// <summary>
+    /// Known values: `chatgpt`, `claude`, `openwebui`; others may be added.
+    /// </summary>
+    [JsonPropertyName("source")]
+    public required string Source { get; init; }
+
+    [JsonPropertyName("messages")]
+    public required long Messages { get; init; }
+
+    [JsonPropertyName("chats")]
+    public required List<ChatImportPreviewChats> Chats { get; init; }
+}
+
+public sealed record ChatImportResult
+{
+    [JsonPropertyName("source")]
+    public required string Source { get; init; }
+
+    [JsonPropertyName("imported")]
+    public required long Imported { get; init; }
+
+    [JsonPropertyName("messages")]
+    public required long Messages { get; init; }
+}
+
+public sealed record ChatMatch
+{
+    [JsonPropertyName("conversation_id")]
+    public required string ConversationId { get; init; }
+
+    [JsonPropertyName("title")]
+    public required string Title { get; init; }
+
+    [JsonPropertyName("message_id")]
+    public required string MessageId { get; init; }
+
+    /// <summary>
+    /// Known values: `user`, `assistant`; others may be added.
+    /// </summary>
+    [JsonPropertyName("role")]
+    public required string Role { get; init; }
+
+    /// <summary>
+    /// The matching message's text around the words
+    /// </summary>
+    [JsonPropertyName("snippet")]
+    public required string Snippet { get; init; }
+
+    [JsonPropertyName("created_at")]
+    public required DateTimeOffset CreatedAt { get; init; }
+}
+
+public sealed record ChatImports
+{
+    [JsonPropertyName("imported")]
+    public required long Imported { get; init; }
+
+    [JsonPropertyName("removed")]
+    public long? Removed { get; init; }
+}
+
+/// <summary>
+/// A program Toskar installs for a feature (#1564, contract 1.144).
+/// </summary>
+public sealed record Dependency
+{
+    /// <summary>
+    /// llamacpp, sdcpp, kitten, or reolink-cli.
+    /// </summary>
+    [JsonPropertyName("id")]
+    public required string Id { get; init; }
+
+    [JsonPropertyName("name")]
+    public required string Name { get; init; }
+
+    [JsonPropertyName("installed")]
+    public required bool Installed { get; init; }
+
+    [JsonPropertyName("version")]
+    public string? Version { get; init; }
+
+    /// <summary>
+    /// The version this Toskar installs
+    /// </summary>
+    [JsonPropertyName("wanted")]
+    public string? Wanted { get; init; }
+
+    /// <summary>
+    /// Known values: `automatic`, `with_toskar`, `bundled`; others may be added.
+    /// </summary>
+    [JsonPropertyName("updates")]
+    public required string Updates { get; init; }
+
+    /// <summary>
+    /// Known values: `current`, `update_ready`, `updating`, `not_installed`, `failed`; others may be added.
+    /// </summary>
+    [JsonPropertyName("state")]
+    public required string State { get; init; }
+
+    [JsonPropertyName("can_update")]
+    public required bool CanUpdate { get; init; }
+
+    [JsonPropertyName("checked_at")]
+    public DateTimeOffset? CheckedAt { get; init; }
+
+    [JsonPropertyName("updated_at")]
+    public DateTimeOffset? UpdatedAt { get; init; }
+
+    [JsonPropertyName("problem")]
+    public string? Problem { get; init; }
+}
+
+public sealed record Dependencies
+{
+    [JsonPropertyName("automatic_updates")]
+    public required bool AutomaticUpdates { get; init; }
+
+    [JsonPropertyName("forced_off")]
+    public bool? ForcedOff { get; init; }
+
+    [JsonPropertyName("dependencies")]
+    public required List<Dependency> DependenciesValue { get; init; }
+}
+
 /// <summary>
 /// What the app shows: whether a newer version is out.
 /// </summary>
@@ -6860,6 +7310,27 @@ public sealed record ParseAutomationRequest
     public string? Language { get; init; }
 }
 
+public sealed record SetBackupRequest
+{
+    /// <summary>
+    /// Full path; empty uses default_folder
+    /// </summary>
+    [JsonPropertyName("folder")]
+    public string? Folder { get; init; }
+
+    /// <summary>
+    /// Known values: `off`, `daily`, `weekly`; others may be added.
+    /// </summary>
+    [JsonPropertyName("schedule")]
+    public required string Schedule { get; init; }
+
+    [JsonPropertyName("keep")]
+    public long? Keep { get; init; }
+
+    [JsonPropertyName("passphrase")]
+    public string? Passphrase { get; init; }
+}
+
 public sealed record ChatRequest
 {
     [JsonPropertyName("conversation_id")]
@@ -6878,7 +7349,7 @@ public sealed record ChatRequest
     public string? ModelId { get; init; }
 
     /// <summary>
-    /// Known values: `auto`, `fast`, `balanced`, `thorough`; others may be added.
+    /// Known values: `auto`, `fast`, `balanced`, `thorough`, `research`; others may be added.
     /// </summary>
     [JsonPropertyName("effort")]
     public string? Effort { get; init; }
@@ -6984,6 +7455,12 @@ public sealed record ChatRequest
     /// </summary>
     [JsonPropertyName("make_room")]
     public bool? MakeRoom { get; init; }
+
+    /// <summary>
+    /// The app's own functions, offered to the model as app.&lt;name&gt; for this turn only (contract 1.147, #1593). Needs stream. When the model calls one, the stream sends a tool_call event and the turn waits, up to 5 minutes, for POST /api/v1/chat/tool-results.
+    /// </summary>
+    [JsonPropertyName("client_tools")]
+    public List<ClientTool>? ClientTools { get; init; }
 }
 
 public sealed record StopChatRequest
@@ -7383,6 +7860,18 @@ public sealed record AddMemoryRequest
 
     [JsonPropertyName("category")]
     public string? Category { get; init; }
+}
+
+public sealed record SetMemoryLearningRequest
+{
+    [JsonPropertyName("enabled")]
+    public required bool Enabled { get; init; }
+}
+
+public sealed record RestoreMemoryRequest
+{
+    [JsonPropertyName("before")]
+    public required DateTimeOffset Before { get; init; }
 }
 
 public sealed record UpdateMemoryRequest
@@ -8021,6 +8510,12 @@ public sealed record PickVoicePersonaRequest
     public string? Id { get; init; }
 }
 
+public sealed record PreviewWebAPIRequest
+{
+    [JsonPropertyName("openapi")]
+    public required string Openapi { get; init; }
+}
+
 public sealed record OpenaiSpeechRequest
 {
     [JsonPropertyName("model")]
@@ -8322,6 +8817,21 @@ public sealed record VoiceSettingsNeeds
 
     [JsonPropertyName("size_bytes")]
     public long? SizeBytes { get; init; }
+}
+
+public sealed record BackupStatusBackups
+{
+    [JsonPropertyName("name")]
+    public required string Name { get; init; }
+
+    [JsonPropertyName("path")]
+    public required string Path { get; init; }
+
+    [JsonPropertyName("size")]
+    public required long Size { get; init; }
+
+    [JsonPropertyName("created_at")]
+    public required DateTimeOffset CreatedAt { get; init; }
 }
 
 public sealed record ComfyUIInfoDevices
@@ -10428,6 +10938,24 @@ public sealed record TrainingPlanChosen
 
     [JsonPropertyName("notes")]
     public List<string>? Notes { get; init; }
+}
+
+public sealed record ChatImportPreviewChats
+{
+    [JsonPropertyName("index")]
+    public required long Index { get; init; }
+
+    [JsonPropertyName("title")]
+    public required string Title { get; init; }
+
+    [JsonPropertyName("messages")]
+    public required long Messages { get; init; }
+
+    [JsonPropertyName("created_at")]
+    public required DateTimeOffset CreatedAt { get; init; }
+
+    [JsonPropertyName("updated_at")]
+    public required DateTimeOffset UpdatedAt { get; init; }
 }
 
 /// <summary>

@@ -123,6 +123,18 @@ Parameters:
 Task<M.Project> AddProjectFileAsync(string id, M.AddProjectFileRequest body, CancellationToken cancellationToken = default)
 ```
 
+### AddWebAPIAsync(body)
+
+Add a web API as tools: an OpenAPI description, or a single request; Admin
+
+Parameters:
+
+- `body`: The request.
+
+```csharp
+Task<M.WebAPI> AddWebAPIAsync(M.WebAPIInput body, CancellationToken cancellationToken = default)
+```
+
 ### AnthropicCountTokensAsync()
 
 About how many tokens a Messages request's input takes
@@ -875,6 +887,18 @@ Parameters:
 Task<M.VoicePersonas> DeleteVoicePersonaAsync(string id, CancellationToken cancellationToken = default)
 ```
 
+### DeleteWebAPIAsync(id)
+
+Remove a web API, its key, and its tools
+
+Parameters:
+
+- `id`: The id.
+
+```csharp
+Task DeleteWebAPIAsync(string id, CancellationToken cancellationToken = default)
+```
+
 ### DeployedAIsAsync()
 
 Deployed specialized AIs, as model ids sai:<slug>
@@ -1162,6 +1186,14 @@ Parameters:
 Task<M.AutomationDetail> GetAutomationAsync(string id, CancellationToken cancellationToken = default)
 ```
 
+### GetBackupAsync()
+
+Backup settings, the last result, and the backups in the folder (Admin)
+
+```csharp
+Task<M.BackupStatus> GetBackupAsync(CancellationToken cancellationToken = default)
+```
+
 ### GetBenchmarkAsync(id)
 
 Get benchmark job status and results
@@ -1184,6 +1216,14 @@ Parameters:
 
 ```csharp
 Task<JsonNode?> GetCapabilitiesAsync(string? ask = null, CancellationToken cancellationToken = default)
+```
+
+### GetChatImportsAsync()
+
+How many of your chats were imported (#1359)
+
+```csharp
+Task<M.ChatImports> GetChatImportsAsync(CancellationToken cancellationToken = default)
 ```
 
 ### GetChatTurnAsync(id)
@@ -1230,6 +1270,16 @@ Parameters:
 
 ```csharp
 Task<M.ConversationSummary> GetConversationSummaryAsync(string id, CancellationToken cancellationToken = default)
+```
+
+### GetDependenciesAsync()
+
+The programs Toskar installs for features, and how each is kept up to date (#1564)
+
+llama.cpp, stable-diffusion.cpp, Kitten TTS, and reolink-cli, each with its installed version, how it updates (automatic, with_toskar, or bundled), its state, and when Toskar last checked and updated it while running. automatic_updates is the `dependency_updates` setting; forced_off says TOSKAR_RUNTIME_UPDATES=off turns updates off. Admins only (contract 1.144).
+
+```csharp
+Task<M.Dependencies> GetDependenciesAsync(CancellationToken cancellationToken = default)
 ```
 
 ### GetDevicePairingAsync()
@@ -1387,6 +1437,14 @@ The person, their role, and how Toskar knows. A request from this computer is th
 
 ```csharp
 Task<M.Me> GetMeAsync(CancellationToken cancellationToken = default)
+```
+
+### GetMemoryLearningAsync()
+
+Learn from conversations: the person's switch and what was learned (#1371)
+
+```csharp
+Task<M.MemoryLearning> GetMemoryLearningAsync(CancellationToken cancellationToken = default)
 ```
 
 ### GetModelPlacementAsync(id)
@@ -1770,6 +1828,23 @@ What video generation has installed, the models on offer, and any setup in progr
 
 ```csharp
 Task<M.ImageSetup> GetVideoSetupAsync(CancellationToken cancellationToken = default)
+```
+
+### ImportChatsAsync(body, preview, chats, projectId)
+
+Import chats from ChatGPT, Claude, or Open WebUI (#1359)
+
+The body is the export file itself, ChatGPT's or Claude's .zip (or the conversations.json in it) or Open WebUI's .json, up to 4 GB. It's read on this computer. With preview=true it answers with what's in it and saves nothing. Otherwise it saves the chats at the indices the preview gave (chats, comma-separated; all when empty) as the caller's own, with their dates, marked with imported_from, in project_id when given (contract 1.145).
+
+Parameters:
+
+- `body`: The request.
+- `preview`: The preview.
+- `chats`: Comma-separated indices from the preview
+- `projectId`: The projectId.
+
+```csharp
+Task<JsonNode?> ImportChatsAsync(byte[] body, bool? preview = null, string? chats = null, string? projectId = null, CancellationToken cancellationToken = default)
 ```
 
 ### ImportModelAsync(body, filename, displayName, id)
@@ -2339,6 +2414,14 @@ Parameters:
 
 ```csharp
 Task<List<M.TrainingJob>> ListTrainingJobsAsync(string? aiId = null, CancellationToken cancellationToken = default)
+```
+
+### ListWebAPIsAsync()
+
+Web APIs turned into tools, with their operations (#1139); Admin
+
+```csharp
+Task<M.WebAPIList> ListWebAPIsAsync(CancellationToken cancellationToken = default)
 ```
 
 ### MakeAutomationHookAsync(id)
@@ -2963,6 +3046,18 @@ Parameters:
 Task<M.URLPreview> PreviewModelFromURLAsync(M.InstallFromURLRequest body, CancellationToken cancellationToken = default)
 ```
 
+### PreviewWebAPIAsync(body)
+
+Read an OpenAPI description and list the operations it would make into tools
+
+Parameters:
+
+- `body`: The request.
+
+```csharp
+Task<M.WebAPISpec> PreviewWebAPIAsync(M.PreviewWebAPIRequest body, CancellationToken cancellationToken = default)
+```
+
 ### PutLicenseAsync(xToskarShell, body)
 
 Set Toskar Pro's trial or Unlock (the desktop app only)
@@ -3107,6 +3202,20 @@ Parameters:
 Task<M.ImageSetup> RemoveImageModelAsync(string id, CancellationToken cancellationToken = default)
 ```
 
+### RemoveImportedChatsAsync(source)
+
+Remove your imported chats (#1359)
+
+Deletes the caller's chats imported from source (chatgpt, claude, openwebui), or all imported chats when source is left out. Chats of their own stay.
+
+Parameters:
+
+- `source`: The source.
+
+```csharp
+Task<M.ChatImports> RemoveImportedChatsAsync(string? source = null, CancellationToken cancellationToken = default)
+```
+
 ### RemoveKittenAsync()
 
 Remove Kitten TTS 2 mini (#1304)
@@ -3225,6 +3334,18 @@ Parameters:
 Task<JsonObject> ResetProfileAsync(string id, CancellationToken cancellationToken = default)
 ```
 
+### RestoreMemoryAsync(body)
+
+Undo every learned change kept after a time
+
+Parameters:
+
+- `body`: The request.
+
+```csharp
+Task<M.MemoryRestored> RestoreMemoryAsync(M.RestoreMemoryRequest body, CancellationToken cancellationToken = default)
+```
+
 ### ResumeAutomationAsync(id)
 
 Resume an automation
@@ -3333,6 +3454,16 @@ Parameters:
 Task<M.AutomationRunInfo> RunAutomationAsync(string id, CancellationToken cancellationToken = default)
 ```
 
+### RunBackupAsync()
+
+Start a backup now (Admin)
+
+Returns at once with running true; GET /backup shows when it is done. Restoring is toskarctl restore while Toskar is stopped.
+
+```csharp
+Task<M.BackupStatus> RunBackupAsync(CancellationToken cancellationToken = default)
+```
+
 ### RunHookAsync(token, body)
 
 Start the automation a webhook link belongs to
@@ -3362,6 +3493,21 @@ Parameters:
 Task<M.ComfyWorkflow> SaveComfyWorkflowAsync(M.SaveComfyWorkflowRequest body, CancellationToken cancellationToken = default)
 ```
 
+### SearchConversationsAsync(q, limit)
+
+Find your chats by what was said in them
+
+Matches the words in q, in any case, against the messages of the caller's chats, and answers each chat once, with its newest matching message and the text around the match, newest first (#1365, contract 1.146). A q shorter than 2 characters answers an empty list.
+
+Parameters:
+
+- `q`: The q.
+- `limit`: The limit.
+
+```csharp
+Task<List<M.ChatMatch>> SearchConversationsAsync(string? q = null, long? limit = null, CancellationToken cancellationToken = default)
+```
+
 ### SearchKnowledgeAsync(body)
 
 Search connected knowledge
@@ -3372,6 +3518,20 @@ Parameters:
 
 ```csharp
 Task<List<M.KnowledgeHit>> SearchKnowledgeAsync(M.SearchKnowledgeRequest body, CancellationToken cancellationToken = default)
+```
+
+### SendClientToolResultAsync(body)
+
+Send the result of one of the app's own tools
+
+Answers a tool_call event from a streamed chat sent with client_tools (contract 1.147,
+
+Parameters:
+
+- `body`: The request.
+
+```csharp
+Task<M.ClientToolAnswered> SendClientToolResultAsync(M.ClientToolResult body, CancellationToken cancellationToken = default)
 ```
 
 ### SendReportAsync()
@@ -3395,6 +3555,20 @@ Parameters:
 
 ```csharp
 Task SetAPIKeyPermissionsAsync(string id, M.SetAPIKeyPermissionsRequest? body = null, CancellationToken cancellationToken = default)
+```
+
+### SetBackupAsync(body)
+
+Change the backup folder, schedule, how many to keep, or the passphrase (Admin)
+
+The passphrase is stored in the secrets folder and never returned. An empty passphrase keeps the stored one. A schedule other than off needs a passphrase.
+
+Parameters:
+
+- `body`: The request.
+
+```csharp
+Task<M.BackupStatus> SetBackupAsync(M.SetBackupRequest body, CancellationToken cancellationToken = default)
 ```
 
 ### SetComfyUIAsync(body)
@@ -3423,6 +3597,18 @@ Parameters:
 
 ```csharp
 Task<M.ExternalServer> SetExternalServerAsync(M.SetExternalServerRequest body, CancellationToken cancellationToken = default)
+```
+
+### SetMemoryLearningAsync(body)
+
+Turn learning from conversations on or off for the person
+
+Parameters:
+
+- `body`: The request.
+
+```csharp
+Task<M.MemoryLearning> SetMemoryLearningAsync(M.SetMemoryLearningRequest body, CancellationToken cancellationToken = default)
 ```
 
 ### SetModelAlwaysRunningAsync(id, body)
@@ -4048,6 +4234,18 @@ Parameters:
 Task<M.SpecializedAI> UndeployAIAsync(string id, CancellationToken cancellationToken = default)
 ```
 
+### UndoMemoryChangeAsync(id)
+
+Undo one learned change
+
+Parameters:
+
+- `id`: The id.
+
+```csharp
+Task UndoMemoryChangeAsync(string id, CancellationToken cancellationToken = default)
+```
+
 ### UnregisterPushAsync()
 
 Stop pushes to this device
@@ -4108,6 +4306,20 @@ Parameters:
 
 ```csharp
 Task<M.Conversation> UpdateConversationAsync(string id, M.UpdateConversationRequest? body = null, CancellationToken cancellationToken = default)
+```
+
+### UpdateDependencyAsync(id)
+
+Update one dependency now (#1564)
+
+Starts installing a newer release of llama.cpp, or the reolink-cli this Toskar was built with, and returns at once with the dependency in state updating; GET /api/v1/dependencies shows how it went. Admins only (contract 1.144).
+
+Parameters:
+
+- `id`: The id.
+
+```csharp
+Task<M.Dependency> UpdateDependencyAsync(string id, CancellationToken cancellationToken = default)
 ```
 
 ### UpdateExampleAsync(id, eid, body)
