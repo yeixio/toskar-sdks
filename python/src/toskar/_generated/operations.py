@@ -302,6 +302,35 @@ class Api:
             read="json",
         )
 
+    def get_backup(self) -> models.BackupStatus:
+        """Backup settings, the last result, and the backups in the folder (Admin)"""
+        return self._client._request(
+            "GET", f"/api/v1/backup", query={}, body=None, answer=models.BackupStatus, read="json"
+        )
+
+    def set_backup(self, *, body: dict[str, Any]) -> models.BackupStatus:
+        """Change the backup folder, schedule, how many to keep, or the passphrase (Admin)
+
+        The passphrase is stored in the secrets folder and never returned. An empty passphrase keeps the stored one. A schedule other than off needs a passphrase.
+
+        Body fields:
+            folder: Full path; empty uses default_folder
+            schedule (required): Known values: `off`, `daily`, `weekly`; others may be added.
+            keep
+            passphrase"""
+        return self._client._request(
+            "PUT", f"/api/v1/backup", query={}, body=body, answer=models.BackupStatus, read="json"
+        )
+
+    def run_backup(self) -> models.BackupStatus:
+        """Start a backup now (Admin)
+
+        Returns at once with running true; GET /backup shows when it is done. Restoring is toskarctl restore while Toskar is stopped.
+        """
+        return self._client._request(
+            "POST", f"/api/v1/backup/run", query={}, body=None, answer=models.BackupStatus, read="json"
+        )
+
     def list_benchmarks(self) -> list[models.BenchmarkJob]:
         """List recent benchmark jobs"""
         return self._client._request(
@@ -376,7 +405,7 @@ class Api:
             message (required)
             profile_id
             model_id: A model id, auto, or sai:<slug>
-            effort: Known values: `auto`, `fast`, `balanced`, `thorough`; others may be added.
+            effort: Known values: `auto`, `fast`, `balanced`, `thorough`, `research`; others may be added.
             temperature: For the answer; 0 gives the same most likely answer every time (#839, contract 1.93)
             seed: As on /v1/chat/completions (#839, contract 1.93)
             top_p
@@ -396,6 +425,7 @@ class Api:
             project_id: One of the caller's projects for the turn (contract 1.87, #1136): a chat not yet in a project joins it, and without conversation_id the turn uses it without saving a chat. A chat already in a project stays in its own.
             swarm: Run this turn as a swarm (contract 1.88, #1135): agents in chats of their own work at once, and the answer merges what they found. Needs the member role and a conversation_id. A task in a folder runs as one for now. Progress arrives as swarm.* events on /events. Known values: `split`, `race`; others may be added.
             make_room: Stop the models kept running on this computer when this answer's model doesn't fit beside them (contract 1.98, #966). They load again once that model is unloaded. Needs the admin role. Offered after a model_health failure that names kept_running_model_id.
+            client_tools: The app's own functions, offered to the model as app.<name> for this turn only (contract 1.147, #1593). Needs stream. When the model calls one, the stream sends a tool_call event and the turn waits, up to 5 minutes, for POST /api/v1/chat/tool-results.
         """
         return self._client._request(
             "POST", f"/api/v1/chat", query={}, body=body, answer=models.ChatAnswer, read="json"
@@ -408,6 +438,14 @@ class Api:
             conversation_id (required)"""
         return self._client._request(
             "POST", f"/api/v1/chat/stop", query={}, body=body, answer=models.ChatStopped, read="json"
+        )
+
+    def send_client_tool_result(self, *, body: models.ClientToolResult | dict[str, Any]) -> models.ClientToolAnswered:
+        """Send the result of one of the app's own tools
+
+        Answers a tool_call event from a streamed chat sent with client_tools (contract 1.147,"""
+        return self._client._request(
+            "POST", f"/api/v1/chat/tool-results", query={}, body=body, answer=models.ClientToolAnswered, read="json"
         )
 
     def get_comfy_ui(self) -> models.ComfyUIStatus:
@@ -546,6 +584,20 @@ class Api:
             read="json",
         )
 
+    def search_conversations(self, *, q: str | None = None, limit: int | None = None) -> list[models.ChatMatch]:
+        """Find your chats by what was said in them
+
+        Matches the words in q, in any case, against the messages of the caller's chats, and answers each chat once, with its newest matching message and the text around the match, newest first (#1365, contract 1.146). A q shorter than 2 characters answers an empty list.
+        """
+        return self._client._request(
+            "GET",
+            f"/api/v1/conversations/search",
+            query={"q": q, "limit": limit},
+            body=None,
+            answer=list[models.ChatMatch],
+            read="json",
+        )
+
     def update_conversation(self, id: str, *, body: dict[str, Any] | None = None) -> models.Conversation:
         """Update conversation
 
@@ -653,6 +705,24 @@ class Api:
         """What the chat's running turn has done so far"""
         return self._client._request(
             "GET", f"/api/v1/conversations/{id}/turn", query={}, body=None, answer=models.ChatTurn, read="json"
+        )
+
+    def get_dependencies(self) -> models.Dependencies:
+        """The programs Toskar installs for features, and how each is kept up to date (#1564)
+
+        llama.cpp, stable-diffusion.cpp, Kitten TTS, and reolink-cli, each with its installed version, how it updates (automatic, with_toskar, or bundled), its state, and when Toskar last checked and updated it while running. automatic_updates is the `dependency_updates` setting; forced_off says TOSKAR_RUNTIME_UPDATES=off turns updates off. Admins only (contract 1.144).
+        """
+        return self._client._request(
+            "GET", f"/api/v1/dependencies", query={}, body=None, answer=models.Dependencies, read="json"
+        )
+
+    def update_dependency(self, id: str) -> models.Dependency:
+        """Update one dependency now (#1564)
+
+        Starts installing a newer release of llama.cpp, or the reolink-cli this Toskar was built with, and returns at once with the dependency in state updating; GET /api/v1/dependencies shows how it went. Admins only (contract 1.144).
+        """
+        return self._client._request(
+            "POST", f"/api/v1/dependencies/{id}/update", query={}, body=None, answer=models.Dependency, read="json"
         )
 
     def list_devices(self, *, kind: str | None = None) -> None:
@@ -874,6 +944,42 @@ class Api:
             build (required): Known values: `gpu`, `cpu`; others may be added."""
         return self._client._request(
             "POST", f"/api/v1/images/setup/build", query={}, body=body, answer=models.ImageSetup, read="json"
+        )
+
+    def get_chat_imports(self) -> models.ChatImports:
+        """How many of your chats were imported (#1359)"""
+        return self._client._request(
+            "GET", f"/api/v1/imports/chats", query={}, body=None, answer=models.ChatImports, read="json"
+        )
+
+    def import_chats(
+        self, *, preview: bool | None = None, chats: str | None = None, project_id: str | None = None
+    ) -> models.ChatImportPreview | models.ChatImportResult:
+        """Import chats from ChatGPT, Claude, or Open WebUI (#1359)
+
+        The body is the export file itself, ChatGPT's or Claude's .zip (or the conversations.json in it) or Open WebUI's .json, up to 4 GB. It's read on this computer. With preview=true it answers with what's in it and saves nothing. Otherwise it saves the chats at the indices the preview gave (chats, comma-separated; all when empty) as the caller's own, with their dates, marked with imported_from, in project_id when given (contract 1.145).
+        """
+        return self._client._request(
+            "POST",
+            f"/api/v1/imports/chats",
+            query={"preview": preview, "chats": chats, "project_id": project_id},
+            body=None,
+            answer=models.ChatImportPreview | models.ChatImportResult,
+            read="json",
+        )
+
+    def remove_imported_chats(self, *, source: str | None = None) -> models.ChatImports:
+        """Remove your imported chats (#1359)
+
+        Deletes the caller's chats imported from source (chatgpt, claude, openwebui), or all imported chats when source is left out. Chats of their own stay.
+        """
+        return self._client._request(
+            "DELETE",
+            f"/api/v1/imports/chats",
+            query={"source": source},
+            body=None,
+            answer=models.ChatImports,
+            read="json",
         )
 
     def peek_invite(self, token: str) -> models.Invite:
@@ -1293,6 +1399,36 @@ class Api:
             content (required)
             category"""
         return self._client._request("POST", f"/api/v1/memory", query={}, body=body, answer=models.Memory, read="json")
+
+    def undo_memory_change(self, id: str) -> None:
+        """Undo one learned change"""
+        return self._client._request(
+            "POST", f"/api/v1/memory/changes/{id}/undo", query={}, body=None, answer=None, read="none"
+        )
+
+    def get_memory_learning(self) -> models.MemoryLearning:
+        """Learn from conversations: the person's switch and what was learned (#1371)"""
+        return self._client._request(
+            "GET", f"/api/v1/memory/learning", query={}, body=None, answer=models.MemoryLearning, read="json"
+        )
+
+    def set_memory_learning(self, *, body: dict[str, Any]) -> models.MemoryLearning:
+        """Turn learning from conversations on or off for the person
+
+        Body fields:
+            enabled (required)"""
+        return self._client._request(
+            "PUT", f"/api/v1/memory/learning", query={}, body=body, answer=models.MemoryLearning, read="json"
+        )
+
+    def restore_memory(self, *, body: dict[str, Any]) -> models.MemoryRestored:
+        """Undo every learned change kept after a time
+
+        Body fields:
+            before (required)"""
+        return self._client._request(
+            "POST", f"/api/v1/memory/restore", query={}, body=body, answer=models.MemoryRestored, read="json"
+        )
 
     def update_memory(self, id: str, *, body: dict[str, Any]) -> models.Memory:
         """Edit, turn off, or keep a memory on this computer only
@@ -3101,6 +3237,31 @@ class Api:
         """
         return self._client._request("GET", f"/api/v1/voice/realtime", query={}, body=None, answer=None, read="none")
 
+    def list_web_apis(self) -> models.WebAPIList:
+        """Web APIs turned into tools, with their operations (#1139); Admin"""
+        return self._client._request(
+            "GET", f"/api/v1/web-apis", query={}, body=None, answer=models.WebAPIList, read="json"
+        )
+
+    def add_web_api(self, *, body: models.WebAPIInput | dict[str, Any]) -> models.WebAPI:
+        """Add a web API as tools: an OpenAPI description, or a single request; Admin"""
+        return self._client._request(
+            "POST", f"/api/v1/web-apis", query={}, body=body, answer=models.WebAPI, read="json"
+        )
+
+    def preview_web_api(self, *, body: dict[str, Any]) -> models.WebAPISpec:
+        """Read an OpenAPI description and list the operations it would make into tools
+
+        Body fields:
+            openapi (required)"""
+        return self._client._request(
+            "POST", f"/api/v1/web-apis/preview", query={}, body=body, answer=models.WebAPISpec, read="json"
+        )
+
+    def delete_web_api(self, id: str) -> None:
+        """Remove a web API, its key, and its tools"""
+        return self._client._request("DELETE", f"/api/v1/web-apis/{id}", query={}, body=None, answer=None, read="none")
+
     def ollama_version(self) -> models.OllamaAnswer:
         """Ollama API version
 
@@ -3562,6 +3723,35 @@ class AsyncApi:
             read="json",
         )
 
+    async def get_backup(self) -> models.BackupStatus:
+        """Backup settings, the last result, and the backups in the folder (Admin)"""
+        return await self._client._request(
+            "GET", f"/api/v1/backup", query={}, body=None, answer=models.BackupStatus, read="json"
+        )
+
+    async def set_backup(self, *, body: dict[str, Any]) -> models.BackupStatus:
+        """Change the backup folder, schedule, how many to keep, or the passphrase (Admin)
+
+        The passphrase is stored in the secrets folder and never returned. An empty passphrase keeps the stored one. A schedule other than off needs a passphrase.
+
+        Body fields:
+            folder: Full path; empty uses default_folder
+            schedule (required): Known values: `off`, `daily`, `weekly`; others may be added.
+            keep
+            passphrase"""
+        return await self._client._request(
+            "PUT", f"/api/v1/backup", query={}, body=body, answer=models.BackupStatus, read="json"
+        )
+
+    async def run_backup(self) -> models.BackupStatus:
+        """Start a backup now (Admin)
+
+        Returns at once with running true; GET /backup shows when it is done. Restoring is toskarctl restore while Toskar is stopped.
+        """
+        return await self._client._request(
+            "POST", f"/api/v1/backup/run", query={}, body=None, answer=models.BackupStatus, read="json"
+        )
+
     async def list_benchmarks(self) -> list[models.BenchmarkJob]:
         """List recent benchmark jobs"""
         return await self._client._request(
@@ -3636,7 +3826,7 @@ class AsyncApi:
             message (required)
             profile_id
             model_id: A model id, auto, or sai:<slug>
-            effort: Known values: `auto`, `fast`, `balanced`, `thorough`; others may be added.
+            effort: Known values: `auto`, `fast`, `balanced`, `thorough`, `research`; others may be added.
             temperature: For the answer; 0 gives the same most likely answer every time (#839, contract 1.93)
             seed: As on /v1/chat/completions (#839, contract 1.93)
             top_p
@@ -3656,6 +3846,7 @@ class AsyncApi:
             project_id: One of the caller's projects for the turn (contract 1.87, #1136): a chat not yet in a project joins it, and without conversation_id the turn uses it without saving a chat. A chat already in a project stays in its own.
             swarm: Run this turn as a swarm (contract 1.88, #1135): agents in chats of their own work at once, and the answer merges what they found. Needs the member role and a conversation_id. A task in a folder runs as one for now. Progress arrives as swarm.* events on /events. Known values: `split`, `race`; others may be added.
             make_room: Stop the models kept running on this computer when this answer's model doesn't fit beside them (contract 1.98, #966). They load again once that model is unloaded. Needs the admin role. Offered after a model_health failure that names kept_running_model_id.
+            client_tools: The app's own functions, offered to the model as app.<name> for this turn only (contract 1.147, #1593). Needs stream. When the model calls one, the stream sends a tool_call event and the turn waits, up to 5 minutes, for POST /api/v1/chat/tool-results.
         """
         return await self._client._request(
             "POST", f"/api/v1/chat", query={}, body=body, answer=models.ChatAnswer, read="json"
@@ -3668,6 +3859,16 @@ class AsyncApi:
             conversation_id (required)"""
         return await self._client._request(
             "POST", f"/api/v1/chat/stop", query={}, body=body, answer=models.ChatStopped, read="json"
+        )
+
+    async def send_client_tool_result(
+        self, *, body: models.ClientToolResult | dict[str, Any]
+    ) -> models.ClientToolAnswered:
+        """Send the result of one of the app's own tools
+
+        Answers a tool_call event from a streamed chat sent with client_tools (contract 1.147,"""
+        return await self._client._request(
+            "POST", f"/api/v1/chat/tool-results", query={}, body=body, answer=models.ClientToolAnswered, read="json"
         )
 
     async def get_comfy_ui(self) -> models.ComfyUIStatus:
@@ -3808,6 +4009,20 @@ class AsyncApi:
             read="json",
         )
 
+    async def search_conversations(self, *, q: str | None = None, limit: int | None = None) -> list[models.ChatMatch]:
+        """Find your chats by what was said in them
+
+        Matches the words in q, in any case, against the messages of the caller's chats, and answers each chat once, with its newest matching message and the text around the match, newest first (#1365, contract 1.146). A q shorter than 2 characters answers an empty list.
+        """
+        return await self._client._request(
+            "GET",
+            f"/api/v1/conversations/search",
+            query={"q": q, "limit": limit},
+            body=None,
+            answer=list[models.ChatMatch],
+            read="json",
+        )
+
     async def update_conversation(self, id: str, *, body: dict[str, Any] | None = None) -> models.Conversation:
         """Update conversation
 
@@ -3915,6 +4130,24 @@ class AsyncApi:
         """What the chat's running turn has done so far"""
         return await self._client._request(
             "GET", f"/api/v1/conversations/{id}/turn", query={}, body=None, answer=models.ChatTurn, read="json"
+        )
+
+    async def get_dependencies(self) -> models.Dependencies:
+        """The programs Toskar installs for features, and how each is kept up to date (#1564)
+
+        llama.cpp, stable-diffusion.cpp, Kitten TTS, and reolink-cli, each with its installed version, how it updates (automatic, with_toskar, or bundled), its state, and when Toskar last checked and updated it while running. automatic_updates is the `dependency_updates` setting; forced_off says TOSKAR_RUNTIME_UPDATES=off turns updates off. Admins only (contract 1.144).
+        """
+        return await self._client._request(
+            "GET", f"/api/v1/dependencies", query={}, body=None, answer=models.Dependencies, read="json"
+        )
+
+    async def update_dependency(self, id: str) -> models.Dependency:
+        """Update one dependency now (#1564)
+
+        Starts installing a newer release of llama.cpp, or the reolink-cli this Toskar was built with, and returns at once with the dependency in state updating; GET /api/v1/dependencies shows how it went. Admins only (contract 1.144).
+        """
+        return await self._client._request(
+            "POST", f"/api/v1/dependencies/{id}/update", query={}, body=None, answer=models.Dependency, read="json"
         )
 
     async def list_devices(self, *, kind: str | None = None) -> None:
@@ -4138,6 +4371,42 @@ class AsyncApi:
             build (required): Known values: `gpu`, `cpu`; others may be added."""
         return await self._client._request(
             "POST", f"/api/v1/images/setup/build", query={}, body=body, answer=models.ImageSetup, read="json"
+        )
+
+    async def get_chat_imports(self) -> models.ChatImports:
+        """How many of your chats were imported (#1359)"""
+        return await self._client._request(
+            "GET", f"/api/v1/imports/chats", query={}, body=None, answer=models.ChatImports, read="json"
+        )
+
+    async def import_chats(
+        self, *, preview: bool | None = None, chats: str | None = None, project_id: str | None = None
+    ) -> models.ChatImportPreview | models.ChatImportResult:
+        """Import chats from ChatGPT, Claude, or Open WebUI (#1359)
+
+        The body is the export file itself, ChatGPT's or Claude's .zip (or the conversations.json in it) or Open WebUI's .json, up to 4 GB. It's read on this computer. With preview=true it answers with what's in it and saves nothing. Otherwise it saves the chats at the indices the preview gave (chats, comma-separated; all when empty) as the caller's own, with their dates, marked with imported_from, in project_id when given (contract 1.145).
+        """
+        return await self._client._request(
+            "POST",
+            f"/api/v1/imports/chats",
+            query={"preview": preview, "chats": chats, "project_id": project_id},
+            body=None,
+            answer=models.ChatImportPreview | models.ChatImportResult,
+            read="json",
+        )
+
+    async def remove_imported_chats(self, *, source: str | None = None) -> models.ChatImports:
+        """Remove your imported chats (#1359)
+
+        Deletes the caller's chats imported from source (chatgpt, claude, openwebui), or all imported chats when source is left out. Chats of their own stay.
+        """
+        return await self._client._request(
+            "DELETE",
+            f"/api/v1/imports/chats",
+            query={"source": source},
+            body=None,
+            answer=models.ChatImports,
+            read="json",
         )
 
     async def peek_invite(self, token: str) -> models.Invite:
@@ -4574,6 +4843,36 @@ class AsyncApi:
             category"""
         return await self._client._request(
             "POST", f"/api/v1/memory", query={}, body=body, answer=models.Memory, read="json"
+        )
+
+    async def undo_memory_change(self, id: str) -> None:
+        """Undo one learned change"""
+        return await self._client._request(
+            "POST", f"/api/v1/memory/changes/{id}/undo", query={}, body=None, answer=None, read="none"
+        )
+
+    async def get_memory_learning(self) -> models.MemoryLearning:
+        """Learn from conversations: the person's switch and what was learned (#1371)"""
+        return await self._client._request(
+            "GET", f"/api/v1/memory/learning", query={}, body=None, answer=models.MemoryLearning, read="json"
+        )
+
+    async def set_memory_learning(self, *, body: dict[str, Any]) -> models.MemoryLearning:
+        """Turn learning from conversations on or off for the person
+
+        Body fields:
+            enabled (required)"""
+        return await self._client._request(
+            "PUT", f"/api/v1/memory/learning", query={}, body=body, answer=models.MemoryLearning, read="json"
+        )
+
+    async def restore_memory(self, *, body: dict[str, Any]) -> models.MemoryRestored:
+        """Undo every learned change kept after a time
+
+        Body fields:
+            before (required)"""
+        return await self._client._request(
+            "POST", f"/api/v1/memory/restore", query={}, body=body, answer=models.MemoryRestored, read="json"
         )
 
     async def update_memory(self, id: str, *, body: dict[str, Any]) -> models.Memory:
@@ -6415,6 +6714,33 @@ class AsyncApi:
         """
         return await self._client._request(
             "GET", f"/api/v1/voice/realtime", query={}, body=None, answer=None, read="none"
+        )
+
+    async def list_web_apis(self) -> models.WebAPIList:
+        """Web APIs turned into tools, with their operations (#1139); Admin"""
+        return await self._client._request(
+            "GET", f"/api/v1/web-apis", query={}, body=None, answer=models.WebAPIList, read="json"
+        )
+
+    async def add_web_api(self, *, body: models.WebAPIInput | dict[str, Any]) -> models.WebAPI:
+        """Add a web API as tools: an OpenAPI description, or a single request; Admin"""
+        return await self._client._request(
+            "POST", f"/api/v1/web-apis", query={}, body=body, answer=models.WebAPI, read="json"
+        )
+
+    async def preview_web_api(self, *, body: dict[str, Any]) -> models.WebAPISpec:
+        """Read an OpenAPI description and list the operations it would make into tools
+
+        Body fields:
+            openapi (required)"""
+        return await self._client._request(
+            "POST", f"/api/v1/web-apis/preview", query={}, body=body, answer=models.WebAPISpec, read="json"
+        )
+
+    async def delete_web_api(self, id: str) -> None:
+        """Remove a web API, its key, and its tools"""
+        return await self._client._request(
+            "DELETE", f"/api/v1/web-apis/{id}", query={}, body=None, answer=None, read="none"
         )
 
     async def ollama_version(self) -> models.OllamaAnswer:

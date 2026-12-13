@@ -94,6 +94,14 @@ The file joins the project's knowledge, which its chats search. A file with the 
 fun addProjectFile(id: String, body: AddProjectFileRequest): Project
 ```
 
+### addWebAPI(body)
+
+Add a web API as tools: an OpenAPI description, or a single request; Admin
+
+```kotlin
+fun addWebAPI(body: WebAPIInput): WebAPI
+```
+
 ### anthropicCountTokens()
 
 About how many tokens a Messages request's input takes
@@ -649,6 +657,14 @@ Whoever picked it goes back to each language's own voice. Admins only (contract 
 fun deleteVoicePersona(id: String): VoicePersonas
 ```
 
+### deleteWebAPI(id)
+
+Remove a web API, its key, and its tools
+
+```kotlin
+fun deleteWebAPI(id: String): Unit
+```
+
 ### deployedAIs()
 
 Deployed specialized AIs, as model ids sai:<slug>
@@ -890,6 +906,14 @@ An automation with its run history
 fun getAutomation(id: String): AutomationDetail
 ```
 
+### getBackup()
+
+Backup settings, the last result, and the backups in the folder (Admin)
+
+```kotlin
+fun getBackup(): BackupStatus
+```
+
 ### getBenchmark(id)
 
 Get benchmark job status and results
@@ -908,6 +932,14 @@ Parameters:
 
 ```kotlin
 fun getCapabilities(ask: String? = null): JsonElement?
+```
+
+### getChatImports()
+
+How many of your chats were imported (#1359)
+
+```kotlin
+fun getChatImports(): ChatImports
 ```
 
 ### getChatTurn(id)
@@ -946,6 +978,16 @@ What the model sees in place of the chat's older messages, through which message
 
 ```kotlin
 fun getConversationSummary(id: String): ConversationSummary
+```
+
+### getDependencies()
+
+The programs Toskar installs for features, and how each is kept up to date (#1564)
+
+llama.cpp, stable-diffusion.cpp, Kitten TTS, and reolink-cli, each with its installed version, how it updates (automatic, with_toskar, or bundled), its state, and when Toskar last checked and updated it while running. automatic_updates is the `dependency_updates` setting; forced_off says TOSKAR_RUNTIME_UPDATES=off turns updates off. Admins only (contract 1.144).
+
+```kotlin
+fun getDependencies(): Dependencies
 ```
 
 ### getDevicePairing()
@@ -1080,6 +1122,14 @@ The person, their role, and how Toskar knows. A request from this computer is th
 
 ```kotlin
 fun getMe(): Me
+```
+
+### getMemoryLearning()
+
+Learn from conversations: the person's switch and what was learned (#1371)
+
+```kotlin
+fun getMemoryLearning(): MemoryLearning
 ```
 
 ### getModelPlacement(id)
@@ -1402,6 +1452,20 @@ What video generation has installed, the models on offer, and any setup in progr
 
 ```kotlin
 fun getVideoSetup(): ImageSetup
+```
+
+### importChats(body, preview, chats, projectId)
+
+Import chats from ChatGPT, Claude, or Open WebUI (#1359)
+
+The body is the export file itself, ChatGPT's or Claude's .zip (or the conversations.json in it) or Open WebUI's .json, up to 4 GB. It's read on this computer. With preview=true it answers with what's in it and saves nothing. Otherwise it saves the chats at the indices the preview gave (chats, comma-separated; all when empty) as the caller's own, with their dates, marked with imported_from, in project_id when given (contract 1.145).
+
+Parameters:
+
+- `chats`: Comma-separated indices from the preview
+
+```kotlin
+fun importChats(body: ByteArray, preview: Boolean? = null, chats: String? = null, projectId: String? = null): JsonElement?
 ```
 
 ### importModel(body, filename, displayName, id)
@@ -1890,6 +1954,14 @@ Training jobs
 
 ```kotlin
 fun listTrainingJobs(aiId: String? = null): List<TrainingJob>
+```
+
+### listWebAPIs()
+
+Web APIs turned into tools, with their operations (#1139); Admin
+
+```kotlin
+fun listWebAPIs(): WebAPIList
 ```
 
 ### makeAutomationHook(id)
@@ -2399,6 +2471,14 @@ The file and its size (and its vision projector's) from the repository, the free
 fun previewModelFromURL(body: InstallFromURLRequest): URLPreview
 ```
 
+### previewWebAPI(body)
+
+Read an OpenAPI description and list the operations it would make into tools
+
+```kotlin
+fun previewWebAPI(body: PreviewWebAPIRequest): WebAPISpec
+```
+
 ### putLicense(xToskarShell, body)
 
 Set Toskar Pro's trial or Unlock (the desktop app only)
@@ -2509,6 +2589,16 @@ Delete an installed image model to free its space
 fun removeImageModel(id: String): ImageSetup
 ```
 
+### removeImportedChats(source)
+
+Remove your imported chats (#1359)
+
+Deletes the caller's chats imported from source (chatgpt, claude, openwebui), or all imported chats when source is left out. Chats of their own stay.
+
+```kotlin
+fun removeImportedChats(source: String? = null): ChatImports
+```
+
 ### removeKitten()
 
 Remove Kitten TTS 2 mini (#1304)
@@ -2593,6 +2683,14 @@ Put a built-in profile back to how Toskar ships it
 fun resetProfile(id: String): JsonObject
 ```
 
+### restoreMemory(body)
+
+Undo every learned change kept after a time
+
+```kotlin
+fun restoreMemory(body: RestoreMemoryRequest): MemoryRestored
+```
+
 ### resumeAutomation(id)
 
 Resume an automation
@@ -2667,6 +2765,16 @@ Run an automation now
 fun runAutomation(id: String): AutomationRunInfo
 ```
 
+### runBackup()
+
+Start a backup now (Admin)
+
+Returns at once with running true; GET /backup shows when it is done. Restoring is toskarctl restore while Toskar is stopped.
+
+```kotlin
+fun runBackup(): BackupStatus
+```
+
 ### runHook(token, body)
 
 Start the automation a webhook link belongs to
@@ -2687,12 +2795,32 @@ graph is the workflow exported from ComfyUI with Workflow › Export (API). With
 fun saveComfyWorkflow(body: SaveComfyWorkflowRequest): ComfyWorkflow
 ```
 
+### searchConversations(q, limit)
+
+Find your chats by what was said in them
+
+Matches the words in q, in any case, against the messages of the caller's chats, and answers each chat once, with its newest matching message and the text around the match, newest first (#1365, contract 1.146). A q shorter than 2 characters answers an empty list.
+
+```kotlin
+fun searchConversations(q: String? = null, limit: Long? = null): List<ChatMatch>
+```
+
 ### searchKnowledge(body)
 
 Search connected knowledge
 
 ```kotlin
 fun searchKnowledge(body: SearchKnowledgeRequest): List<KnowledgeHit>
+```
+
+### sendClientToolResult(body)
+
+Send the result of one of the app's own tools
+
+Answers a tool_call event from a streamed chat sent with client_tools (contract 1.147,
+
+```kotlin
+fun sendClientToolResult(body: ClientToolResult): ClientToolAnswered
 ```
 
 ### sendReport()
@@ -2713,6 +2841,16 @@ Change what an API key may ask of the assistant
 fun setAPIKeyPermissions(id: String, body: SetAPIKeyPermissionsRequest? = null): Unit
 ```
 
+### setBackup(body)
+
+Change the backup folder, schedule, how many to keep, or the passphrase (Admin)
+
+The passphrase is stored in the secrets folder and never returned. An empty passphrase keeps the stored one. A schedule other than off needs a passphrase.
+
+```kotlin
+fun setBackup(body: SetBackupRequest): BackupStatus
+```
+
 ### setComfyUI(body)
 
 Connect a ComfyUI, change its token, or disconnect it (Admin)
@@ -2731,6 +2869,14 @@ The key is stored in the secrets folder and never returned. An empty api_key kee
 
 ```kotlin
 fun setExternalServer(body: SetExternalServerRequest): ExternalServer
+```
+
+### setMemoryLearning(body)
+
+Turn learning from conversations on or off for the person
+
+```kotlin
+fun setMemoryLearning(body: SetMemoryLearningRequest): MemoryLearning
 ```
 
 ### setModelAlwaysRunning(id, body)
@@ -3189,6 +3335,14 @@ Parameters:
 fun undeployAI(id: String): SpecializedAI
 ```
 
+### undoMemoryChange(id)
+
+Undo one learned change
+
+```kotlin
+fun undoMemoryChange(id: String): Unit
+```
+
 ### unregisterPush()
 
 Stop pushes to this device
@@ -3233,6 +3387,16 @@ Update conversation
 
 ```kotlin
 fun updateConversation(id: String, body: UpdateConversationRequest? = null): Conversation
+```
+
+### updateDependency(id)
+
+Update one dependency now (#1564)
+
+Starts installing a newer release of llama.cpp, or the reolink-cli this Toskar was built with, and returns at once with the dependency in state updating; GET /api/v1/dependencies shows how it went. Admins only (contract 1.144).
+
+```kotlin
+fun updateDependency(id: String): Dependency
 ```
 
 ### updateExample(id, eid, body)

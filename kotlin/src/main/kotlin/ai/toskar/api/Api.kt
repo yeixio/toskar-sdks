@@ -238,6 +238,26 @@ public class Api internal constructor(private val toskar: Toskar) {
     public fun continueAutomationRun(id: String, runId: String): ContinuedRun =
         toskar.call("POST", "/api/v1/automations/{id}/runs/{run_id}/chat", listOf(id, runId))
 
+    /** Backup settings, the last result, and the backups in the folder (Admin) */
+    public fun getBackup(): BackupStatus =
+        toskar.call("GET", "/api/v1/backup", listOf())
+
+    /**
+     * Change the backup folder, schedule, how many to keep, or the passphrase (Admin)
+     *
+     * The passphrase is stored in the secrets folder and never returned. An empty passphrase keeps the stored one. A schedule other than off needs a passphrase.
+     */
+    public fun setBackup(body: SetBackupRequest): BackupStatus =
+        toskar.call("PUT", "/api/v1/backup", listOf(), body = toskar.json(body))
+
+    /**
+     * Start a backup now (Admin)
+     *
+     * Returns at once with running true; GET /backup shows when it is done. Restoring is toskarctl restore while Toskar is stopped.
+     */
+    public fun runBackup(): BackupStatus =
+        toskar.call("POST", "/api/v1/backup/run", listOf())
+
     /** List recent benchmark jobs */
     public fun listBenchmarks(): List<JsonObject> =
         toskar.call("GET", "/api/v1/benchmarks", listOf())
@@ -293,6 +313,14 @@ public class Api internal constructor(private val toskar: Toskar) {
     /** Stop a conversation's running turn */
     public fun stopChat(body: StopChatRequest): ChatStopped =
         toskar.call("POST", "/api/v1/chat/stop", listOf(), body = toskar.json(body))
+
+    /**
+     * Send the result of one of the app's own tools
+     *
+     * Answers a tool_call event from a streamed chat sent with client_tools (contract 1.147,
+     */
+    public fun sendClientToolResult(body: ClientToolResult): ClientToolAnswered =
+        toskar.call("POST", "/api/v1/chat/tool-results", listOf(), body = toskar.json(body))
 
     /**
      * The connected ComfyUI and what a check finds on it (Admin)
@@ -378,6 +406,15 @@ public class Api internal constructor(private val toskar: Toskar) {
     public fun deleteConversations(body: DeleteConversationsRequest): ConversationsDeleted =
         toskar.call("POST", "/api/v1/conversations/delete", listOf(), body = toskar.json(body))
 
+    /**
+     * Find your chats by what was said in them
+     *
+     * Matches the words in q, in any case, against the messages of the caller's chats, and answers each chat once, with its newest matching message and the text around the match, newest first (#1365, contract 1.146). A q shorter than 2 characters answers an empty list.
+     */
+    @JvmOverloads
+    public fun searchConversations(q: String? = null, limit: Long? = null): List<ChatMatch> =
+        toskar.call("GET", "/api/v1/conversations/search", listOf(), query = listOf("q" to q, "limit" to limit))
+
     /** Update conversation */
     @JvmOverloads
     public fun updateConversation(id: String, body: UpdateConversationRequest? = null): Conversation =
@@ -430,6 +467,22 @@ public class Api internal constructor(private val toskar: Toskar) {
     /** What the chat's running turn has done so far */
     public fun getChatTurn(id: String): ChatTurn =
         toskar.call("GET", "/api/v1/conversations/{id}/turn", listOf(id))
+
+    /**
+     * The programs Toskar installs for features, and how each is kept up to date (#1564)
+     *
+     * llama.cpp, stable-diffusion.cpp, Kitten TTS, and reolink-cli, each with its installed version, how it updates (automatic, with_toskar, or bundled), its state, and when Toskar last checked and updated it while running. automatic_updates is the `dependency_updates` setting; forced_off says TOSKAR_RUNTIME_UPDATES=off turns updates off. Admins only (contract 1.144).
+     */
+    public fun getDependencies(): Dependencies =
+        toskar.call("GET", "/api/v1/dependencies", listOf())
+
+    /**
+     * Update one dependency now (#1564)
+     *
+     * Starts installing a newer release of llama.cpp, or the reolink-cli this Toskar was built with, and returns at once with the dependency in state updating; GET /api/v1/dependencies shows how it went. Admins only (contract 1.144).
+     */
+    public fun updateDependency(id: String): Dependency =
+        toskar.call("POST", "/api/v1/dependencies/{id}/update", listOf(id))
 
     /** The connected services' devices, by kind (#586) */
     @JvmOverloads
@@ -581,6 +634,30 @@ public class Api internal constructor(private val toskar: Toskar) {
      */
     public fun useImageBuild(body: UseImageBuildRequest): ImageSetup =
         toskar.call("POST", "/api/v1/images/setup/build", listOf(), body = toskar.json(body))
+
+    /** How many of your chats were imported (#1359) */
+    public fun getChatImports(): ChatImports =
+        toskar.call("GET", "/api/v1/imports/chats", listOf())
+
+    /**
+     * Import chats from ChatGPT, Claude, or Open WebUI (#1359)
+     *
+     * The body is the export file itself, ChatGPT's or Claude's .zip (or the conversations.json in it) or Open WebUI's .json, up to 4 GB. It's read on this computer. With preview=true it answers with what's in it and saves nothing. Otherwise it saves the chats at the indices the preview gave (chats, comma-separated; all when empty) as the caller's own, with their dates, marked with imported_from, in project_id when given (contract 1.145).
+     *
+     * @param chats Comma-separated indices from the preview
+     */
+    @JvmOverloads
+    public fun importChats(body: ByteArray, preview: Boolean? = null, chats: String? = null, projectId: String? = null): JsonElement? =
+        toskar.call("POST", "/api/v1/imports/chats", listOf(), query = listOf("preview" to preview, "chats" to chats, "project_id" to projectId), body = toskar.raw(body, "application/octet-stream"))
+
+    /**
+     * Remove your imported chats (#1359)
+     *
+     * Deletes the caller's chats imported from source (chatgpt, claude, openwebui), or all imported chats when source is left out. Chats of their own stay.
+     */
+    @JvmOverloads
+    public fun removeImportedChats(source: String? = null): ChatImports =
+        toskar.call("DELETE", "/api/v1/imports/chats", listOf(), query = listOf("source" to source))
 
     /** What a one-time sign-in link is for (#206) */
     public fun peekInvite(token: String): Invite =
@@ -869,6 +946,22 @@ public class Api internal constructor(private val toskar: Toskar) {
     /** Add a memory; an existing equal memory is returned instead */
     public fun addMemory(body: AddMemoryRequest): Memory =
         toskar.call("POST", "/api/v1/memory", listOf(), body = toskar.json(body))
+
+    /** Undo one learned change */
+    public fun undoMemoryChange(id: String): Unit =
+        toskar.call("POST", "/api/v1/memory/changes/{id}/undo", listOf(id))
+
+    /** Learn from conversations: the person's switch and what was learned (#1371) */
+    public fun getMemoryLearning(): MemoryLearning =
+        toskar.call("GET", "/api/v1/memory/learning", listOf())
+
+    /** Turn learning from conversations on or off for the person */
+    public fun setMemoryLearning(body: SetMemoryLearningRequest): MemoryLearning =
+        toskar.call("PUT", "/api/v1/memory/learning", listOf(), body = toskar.json(body))
+
+    /** Undo every learned change kept after a time */
+    public fun restoreMemory(body: RestoreMemoryRequest): MemoryRestored =
+        toskar.call("POST", "/api/v1/memory/restore", listOf(), body = toskar.json(body))
 
     /** Edit, turn off, or keep a memory on this computer only */
     public fun updateMemory(id: String, body: UpdateMemoryRequest): Memory =
@@ -2131,6 +2224,22 @@ public class Api internal constructor(private val toskar: Toskar) {
      */
     public fun voiceRealtime(): Unit =
         toskar.call("GET", "/api/v1/voice/realtime", listOf())
+
+    /** Web APIs turned into tools, with their operations (#1139); Admin */
+    public fun listWebAPIs(): WebAPIList =
+        toskar.call("GET", "/api/v1/web-apis", listOf())
+
+    /** Add a web API as tools: an OpenAPI description, or a single request; Admin */
+    public fun addWebAPI(body: WebAPIInput): WebAPI =
+        toskar.call("POST", "/api/v1/web-apis", listOf(), body = toskar.json(body))
+
+    /** Read an OpenAPI description and list the operations it would make into tools */
+    public fun previewWebAPI(body: PreviewWebAPIRequest): WebAPISpec =
+        toskar.call("POST", "/api/v1/web-apis/preview", listOf(), body = toskar.json(body))
+
+    /** Remove a web API, its key, and its tools */
+    public fun deleteWebAPI(id: String): Unit =
+        toskar.call("DELETE", "/api/v1/web-apis/{id}", listOf(id))
 
     /**
      * Ollama API version

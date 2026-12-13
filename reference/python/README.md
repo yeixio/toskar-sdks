@@ -76,7 +76,8 @@ def chat(message: str, **fields: Any) -> models.ChatAnswer
 ```
 
 Asks once and waits for the whole answer. `fields` are the rest of
-POST /api/v1/chat's body, such as conversation_id or profile_id.
+POST /api/v1/chat's body, such as conversation_id or profile_id, and
+`tools`: your app's own functions, made with `tool`.
 
 #### Toskar.chat_stream
 
@@ -189,7 +190,7 @@ Every route of the API, one method each, such as `toskar.api.list_models()`: [ap
 ### ChatStreamEvent
 
 ```python
-ChatStreamEvent = toskar._client.Token | toskar._client.Replace | toskar._client.Done
+ChatStreamEvent = toskar._client.Token | toskar._client.Replace | toskar._client.Done | toskar._client.ToolCall
 ```
 
 
@@ -423,7 +424,7 @@ One server-sent event: its name ("message" without one) and its data.
 ### CONTRACT_VERSION
 
 ```python
-CONTRACT_VERSION = '1.143'
+CONTRACT_VERSION = '1.147'
 ```
 
 The client contract this SDK was built for.

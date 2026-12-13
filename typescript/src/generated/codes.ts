@@ -111,6 +111,10 @@ export const ErrorCodes = {
   DECIDE_FAILED: 'DECIDE_FAILED',
   /** {{detail}} */
   DELETE_FAILED: 'DELETE_FAILED',
+  /** This program is updated with Toskar, so it can't be updated on its own. */
+  DEPENDENCY_NOT_UPDATABLE: 'DEPENDENCY_NOT_UPDATABLE',
+  /** There's no dependency called {{id}}. */
+  DEPENDENCY_UNKNOWN: 'DEPENDENCY_UNKNOWN',
   /** That notification destination was removed. */
   DESTINATION_NOT_FOUND: 'DESTINATION_NOT_FOUND',
   /** Couldn't read or change your devices. */
@@ -165,6 +169,8 @@ export const ErrorCodes = {
   HOST_NOT_ALLOWED: 'HOST_NOT_ALLOWED',
   /** That isn't a Hugging Face token. Copy a read token from huggingface.co/settings/tokens; it starts with hf_. */
   HUGGINGFACE_TOKEN_INVALID: 'HUGGINGFACE_TOKEN_INVALID',
+  /** This isn't a ChatGPT, Claude, or Open WebUI chat export. Choose the .zip ChatGPT or Claude emailed you, or Open WebUI's exported .json. */
+  IMPORT_UNKNOWN_FORMAT: 'IMPORT_UNKNOWN_FORMAT',
   /** {{detail}} */
   INSTALL_FAILED: 'INSTALL_FAILED',
   /** {{detail}} */
@@ -643,6 +649,10 @@ export const ErrorCodes = {
   WARM_FAILED: 'WARM_FAILED',
   /** Live voice needs a WebSocket connection. */
   WEBSOCKET_REQUIRED: 'WEBSOCKET_REQUIRED',
+  /** {{reason}} */
+  WEB_TOOL_INVALID: 'WEB_TOOL_INVALID',
+  /** There's no such web API. It may have been removed. */
+  WEB_TOOL_NOT_FOUND: 'WEB_TOOL_NOT_FOUND',
 } as const
 
 /** One of ErrorCodes, or a code from a newer Core. */

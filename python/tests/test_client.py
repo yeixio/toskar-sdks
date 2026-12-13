@@ -4,7 +4,7 @@ import httpx
 import pytest
 import respx
 
-from toskar import CONTRACT_VERSION, AsyncToskar, Done, ErrorCodes, Replace, Token, Toskar, ToskarError, models, read_events
+from toskar import CONTRACT_VERSION, AsyncToskar, Done, ErrorCodes, Replace, Token, ToolCall, Toskar, ToskarError, models, read_events, tool
 
 BASE = "http://127.0.0.1:7331"
 
@@ -114,3 +114,65 @@ async def test_async_streams_too():
 def test_read_events_reads_names_data_on_several_lines_and_skips_comments():
     lines = ["event: a", "data: 1", "data: 2", "", ": ping", "", "data: plain"]
     assert [(e.event, e.data) for e in read_events(lines)] == [("a", "1\n2"), ("message", "plain")]
+
+
+TOOL_STREAM = (
+    'event: tool_call\ndata: {"call_id":"call_1","name":"get_order","arguments":{"number":42}}\n\n',
+    'event: tool_call\ndata: {"call_id":"call_2","name":"broken","arguments":{}}\n\n',
+    'event: tool_call\ndata: {"call_id":"call_3","name":"nope","arguments":{}}\n\n',
+    'event: token\ndata: {"content":"Tea."}\n\n',
+    "event: done\ndata: {}\n\n",
+)
+
+
+@tool(read_only=True)
+def get_order(number: int, gift: bool = False) -> dict:
+    """An order's items, by its number."""
+    return {"number": number, "items": ["tea"]}
+
+
+@tool
+def broken() -> str:
+    """Fails."""
+    raise ValueError("no such order")
+
+
+def test_a_tool_is_described_from_its_function():
+    assert get_order.definition() == {
+        "name": "get_order", "description": "An order's items, by its number.", "read_only": True,
+        "parameters": {"type": "object", "properties": {"number": {"type": "integer"}, "gift": {"type": "boolean"}}, "required": ["number"]},
+    }
+    with pytest.raises(ValueError):
+        tool(lambda: None)
+
+
+@respx.mock
+def test_runs_your_tools_when_the_model_calls_them():
+    chat = respx.post(f"{BASE}/api/v1/chat").mock(return_value=sse(*TOOL_STREAM))
+    results = respx.post(f"{BASE}/api/v1/chat/tool-results").respond(json={"received": True})
+    events = list(Toskar().chat_stream("What's in order 42?", tools=[get_order, broken]))
+    sent = json.loads(chat.calls.last.request.content)
+    assert "tools" not in sent and [t["name"] for t in sent["client_tools"]] == ["get_order", "broken"] and sent["stream"] is True
+    assert [json.loads(c.request.content) for c in results.calls] == [
+        {"call_id": "call_1", "result": {"number": 42, "items": ["tea"]}},
+        {"call_id": "call_2", "error": "no such order"},
+        {"call_id": "call_3", "error": "This app has no tool nope"},
+    ]
+    assert events[0] == ToolCall(name="get_order", arguments={"number": 42}, result={"number": 42, "items": ["tea"]})
+    assert events[-2:] == [Token("Tea."), Done()]
+    assert Toskar().chat("x", tools=[get_order]).content == "Tea."
+
+
+@pytest.mark.asyncio
+@respx.mock
+async def test_runs_async_tools_too():
+    respx.post(f"{BASE}/api/v1/chat").mock(return_value=sse(*TOOL_STREAM))
+    results = respx.post(f"{BASE}/api/v1/chat/tool-results").respond(json={"received": True})
+
+    @tool
+    async def get_order(number: int) -> str:
+        """An order."""
+        return f"order {number}"
+
+    answer = await AsyncToskar().chat("x", tools=[get_order])
+    assert answer.content == "Tea." and json.loads(results.calls[0].request.content) == {"call_id": "call_1", "result": "order 42"}

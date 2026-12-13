@@ -179,7 +179,7 @@ pub struct AssistantOptions {
     pub knowledge_sources: Option<Vec<String>>,
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub tools: Option<Vec<String>>,
-    /// Known values: `auto`, `fast`, `balanced`, `thorough`; others may be added.
+    /// Known values: `auto`, `fast`, `balanced`, `thorough`, `research`; others may be added.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub effort: Option<String>,
     /// Known values: `local`, `automatic`; others may be added.
@@ -232,6 +232,28 @@ pub struct PersonalStyle {
     /// Where the person is, such as a town. Used only for questions about nearby places, weather, and directions, and as the start of the places tools when no place is named.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub location: Option<String>,
+}
+
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize, Default)]
+pub struct BackupStatus {
+    pub folder: String,
+    pub default_folder: String,
+    /// Known values: `off`, `daily`, `weekly`; others may be added.
+    pub schedule: String,
+    /// How many backups stay in the folder
+    pub keep: i64,
+    pub has_passphrase: bool,
+    pub running: bool,
+    #[serde(default, skip_serializing_if = "Option::is_none", with = "time::serde::rfc3339::option")]
+    pub last_success_at: Option<OffsetDateTime>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub last_error: Option<String>,
+    #[serde(default, skip_serializing_if = "Option::is_none", with = "time::serde::rfc3339::option")]
+    pub last_error_at: Option<OffsetDateTime>,
+    #[serde(default, skip_serializing_if = "Option::is_none", with = "time::serde::rfc3339::option")]
+    pub next_at: Option<OffsetDateTime>,
+    #[serde(default)]
+    pub backups: Vec<BackupStatusBackups>,
 }
 
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize, Default)]
@@ -700,6 +722,9 @@ pub struct Conversation {
     /// agent:N for an agent's chat; empty for the coordinator's or a chat in no swarm.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub swarm_role: Option<String>,
+    /// chatgpt, claude, or openwebui for a chat imported from that assistant's export (#1359, contract 1.145).
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub imported_from: Option<String>,
     /// `compact_off` keeps this conversation verbatim: auto-compact never sends its older messages as a summary (contract 1.35, #342).
     pub compact_off: bool,
     #[serde(with = "time::serde::rfc3339")]
@@ -720,6 +745,7 @@ impl Default for Conversation {
             project_id: Default::default(),
             swarm_id: Default::default(),
             swarm_role: Default::default(),
+            imported_from: Default::default(),
             compact_off: Default::default(),
             created_at: OffsetDateTime::UNIX_EPOCH,
             updated_at: OffsetDateTime::UNIX_EPOCH,
@@ -1109,6 +1135,169 @@ pub struct SwarmPolicy {
     /// The most a swarm may run. Empty is 5 for a question and 30 for a task.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub minutes: Option<i64>,
+}
+
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize, Default)]
+pub struct WebAPIList {
+    #[serde(default)]
+    pub apis: Vec<WebAPI>,
+}
+
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize, Default)]
+pub struct WebAPIParam {
+    pub name: String,
+    /// Known values: `path`, `query`, `body`; others may be added.
+    pub r#in: String,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub r#type: Option<String>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub description: Option<String>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub required: Option<bool>,
+}
+
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize, Default)]
+pub struct WebAPIOperation {
+    pub id: String,
+    pub method: String,
+    /// The path after the base address, with {placeholders}
+    pub path: String,
+    pub summary: String,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub description: Option<String>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub params: Option<Vec<WebAPIParam>>,
+}
+
+/// A web API whose operations are tools (#1139). A GET reads; any other method asks first. The key is never returned.
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+pub struct WebAPI {
+    pub id: String,
+    pub name: String,
+    pub base_url: String,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub auth_header: Option<String>,
+    pub has_key: bool,
+    /// Calls may go to an address on the local network
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub local_network: Option<bool>,
+    #[serde(default)]
+    pub operations: Vec<WebAPIOperation>,
+    /// Known values: `openapi`, `request`; others may be added.
+    pub source: String,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub created_by: Option<String>,
+    #[serde(with = "time::serde::rfc3339")]
+    pub created_at: OffsetDateTime,
+}
+
+impl Default for WebAPI {
+    fn default() -> Self {
+        Self {
+            id: Default::default(),
+            name: Default::default(),
+            base_url: Default::default(),
+            auth_header: Default::default(),
+            has_key: Default::default(),
+            local_network: Default::default(),
+            operations: Default::default(),
+            source: Default::default(),
+            created_by: Default::default(),
+            created_at: OffsetDateTime::UNIX_EPOCH,
+        }
+    }
+}
+
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize, Default)]
+pub struct WebAPISpec {
+    pub title: String,
+    pub base_url: String,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub auth_header: Option<String>,
+    #[serde(default)]
+    pub operations: Vec<WebAPIOperation>,
+}
+
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize, Default)]
+pub struct WebAPIInput {
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub name: Option<String>,
+    /// The OpenAPI 3 or Swagger 2 description, JSON or YAML
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub openapi: Option<String>,
+    /// Operation ids to keep; empty keeps them all (at most 40)
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub operations: Option<Vec<String>>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub base_url: Option<String>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub request: Option<WebAPIOperation>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub auth_header: Option<String>,
+    /// Stored in the secrets directory; never shown again
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub key: Option<String>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub local_network: Option<bool>,
+}
+
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize, Default)]
+pub struct MemoryLearning {
+    pub enabled: bool,
+    #[serde(default)]
+    pub changes: Vec<MemoryChange>,
+}
+
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize, Default)]
+pub struct MemoryRestored {
+    pub undone: i64,
+}
+
+/// A change Toskar made to memory on its own (#1371): add, edit, or retire, kept or undone.
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+pub struct MemoryChange {
+    pub id: String,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub memory_id: Option<String>,
+    /// Known values: `add`, `edit`, `retire`; others may be added.
+    pub action: String,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub before: Option<String>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub after: Option<String>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub category: Option<String>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub project_id: Option<String>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub conversation_id: Option<String>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub evidence: Option<String>,
+    /// Known values: `kept`, `rejected`, `undone`; others may be added.
+    pub status: String,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub reason: Option<String>,
+    #[serde(with = "time::serde::rfc3339")]
+    pub created_at: OffsetDateTime,
+}
+
+impl Default for MemoryChange {
+    fn default() -> Self {
+        Self {
+            id: Default::default(),
+            memory_id: Default::default(),
+            action: Default::default(),
+            before: Default::default(),
+            after: Default::default(),
+            category: Default::default(),
+            project_id: Default::default(),
+            conversation_id: Default::default(),
+            evidence: Default::default(),
+            status: Default::default(),
+            reason: Default::default(),
+            created_at: OffsetDateTime::UNIX_EPOCH,
+        }
+    }
 }
 
 /// One durable fact or preference.
@@ -2632,6 +2821,46 @@ pub struct ErrorBody {
     pub details: Option<Map<String, Value>>,
 }
 
+/// A function of the app asking, offered to the model for one turn (contract 1.147,
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize, Default)]
+pub struct ClientTool {
+    pub name: String,
+    /// What the model reads to decide when to use it
+    pub description: String,
+    /// The JSON Schema of its arguments, of type object
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub parameters: Option<Map<String, Value>>,
+    /// It only reads; otherwise its call counts as a change
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub read_only: Option<bool>,
+}
+
+/// A tool_call event, asking the app to run one of its client_tools.
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize, Default)]
+pub struct ClientToolCall {
+    pub call_id: String,
+    pub name: String,
+    #[serde(default)]
+    pub arguments: Map<String, Value>,
+}
+
+/// The result of a tool_call, or the error when it failed.
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize, Default)]
+pub struct ClientToolResult {
+    pub call_id: String,
+    /// Any JSON: an object as it is, text, or another value
+    #[serde(default, skip_serializing_if = "Value::is_null")]
+    pub result: Value,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub error: Option<String>,
+}
+
+/// Says the turn has the result.
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize, Default)]
+pub struct ClientToolAnswered {
+    pub received: bool,
+}
+
 /// Says whether a turn was running to stop.
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize, Default)]
 pub struct ChatStopped {
@@ -3992,6 +4221,89 @@ pub struct TrainingSample {
     pub content: String,
 }
 
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize, Default)]
+pub struct ChatImportPreview {
+    /// Known values: `chatgpt`, `claude`, `openwebui`; others may be added.
+    pub source: String,
+    pub messages: i64,
+    #[serde(default)]
+    pub chats: Vec<ChatImportPreviewChats>,
+}
+
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize, Default)]
+pub struct ChatImportResult {
+    pub source: String,
+    pub imported: i64,
+    pub messages: i64,
+}
+
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+pub struct ChatMatch {
+    pub conversation_id: String,
+    pub title: String,
+    pub message_id: String,
+    /// Known values: `user`, `assistant`; others may be added.
+    pub role: String,
+    /// The matching message's text around the words
+    pub snippet: String,
+    #[serde(with = "time::serde::rfc3339")]
+    pub created_at: OffsetDateTime,
+}
+
+impl Default for ChatMatch {
+    fn default() -> Self {
+        Self {
+            conversation_id: Default::default(),
+            title: Default::default(),
+            message_id: Default::default(),
+            role: Default::default(),
+            snippet: Default::default(),
+            created_at: OffsetDateTime::UNIX_EPOCH,
+        }
+    }
+}
+
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize, Default)]
+pub struct ChatImports {
+    pub imported: i64,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub removed: Option<i64>,
+}
+
+/// A program Toskar installs for a feature (#1564, contract 1.144).
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize, Default)]
+pub struct Dependency {
+    /// llamacpp, sdcpp, kitten, or reolink-cli.
+    pub id: String,
+    pub name: String,
+    pub installed: bool,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub version: Option<String>,
+    /// The version this Toskar installs
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub wanted: Option<String>,
+    /// Known values: `automatic`, `with_toskar`, `bundled`; others may be added.
+    pub updates: String,
+    /// Known values: `current`, `update_ready`, `updating`, `not_installed`, `failed`; others may be added.
+    pub state: String,
+    pub can_update: bool,
+    #[serde(default, skip_serializing_if = "Option::is_none", with = "time::serde::rfc3339::option")]
+    pub checked_at: Option<OffsetDateTime>,
+    #[serde(default, skip_serializing_if = "Option::is_none", with = "time::serde::rfc3339::option")]
+    pub updated_at: Option<OffsetDateTime>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub problem: Option<String>,
+}
+
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize, Default)]
+pub struct Dependencies {
+    pub automatic_updates: bool,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub forced_off: Option<bool>,
+    #[serde(default)]
+    pub dependencies: Vec<Dependency>,
+}
+
 /// What the app shows: whether a newer version is out.
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize, Default)]
 pub struct UpdateStatus {
@@ -4463,6 +4775,19 @@ pub struct ParseAutomationRequest {
 }
 
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize, Default)]
+pub struct SetBackupRequest {
+    /// Full path; empty uses default_folder
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub folder: Option<String>,
+    /// Known values: `off`, `daily`, `weekly`; others may be added.
+    pub schedule: String,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub keep: Option<i64>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub passphrase: Option<String>,
+}
+
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize, Default)]
 pub struct ChatRequest {
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub conversation_id: Option<String>,
@@ -4472,7 +4797,7 @@ pub struct ChatRequest {
     /// A model id, auto, or sai:&lt;slug&gt;
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub model_id: Option<String>,
-    /// Known values: `auto`, `fast`, `balanced`, `thorough`; others may be added.
+    /// Known values: `auto`, `fast`, `balanced`, `thorough`, `research`; others may be added.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub effort: Option<String>,
     /// For the answer; 0 gives the same most likely answer every time (#839, contract 1.93)
@@ -4528,6 +4853,9 @@ pub struct ChatRequest {
     /// Stop the models kept running on this computer when this answer's model doesn't fit beside them (contract 1.98, #966). They load again once that model is unloaded. Needs the admin role. Offered after a model_health failure that names kept_running_model_id.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub make_room: Option<bool>,
+    /// The app's own functions, offered to the model as app.&lt;name&gt; for this turn only (contract 1.147, #1593). Needs stream. When the model calls one, the stream sends a tool_call event and the turn waits, up to 5 minutes, for POST /api/v1/chat/tool-results.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub client_tools: Option<Vec<ClientTool>>,
 }
 
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize, Default)]
@@ -4821,6 +5149,25 @@ pub struct AddMemoryRequest {
     pub content: String,
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub category: Option<String>,
+}
+
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize, Default)]
+pub struct SetMemoryLearningRequest {
+    pub enabled: bool,
+}
+
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+pub struct RestoreMemoryRequest {
+    #[serde(with = "time::serde::rfc3339")]
+    pub before: OffsetDateTime,
+}
+
+impl Default for RestoreMemoryRequest {
+    fn default() -> Self {
+        Self {
+            before: OffsetDateTime::UNIX_EPOCH,
+        }
+    }
 }
 
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize, Default)]
@@ -5284,6 +5631,11 @@ pub struct PickVoicePersonaRequest {
 }
 
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize, Default)]
+pub struct PreviewWebAPIRequest {
+    pub openapi: String,
+}
+
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize, Default)]
 pub struct OpenaiSpeechRequest {
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub model: Option<String>,
@@ -5462,6 +5814,26 @@ pub struct VoiceSettingsNeeds {
     pub name: Option<String>,
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub size_bytes: Option<i64>,
+}
+
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+pub struct BackupStatusBackups {
+    pub name: String,
+    pub path: String,
+    pub size: i64,
+    #[serde(with = "time::serde::rfc3339")]
+    pub created_at: OffsetDateTime,
+}
+
+impl Default for BackupStatusBackups {
+    fn default() -> Self {
+        Self {
+            name: Default::default(),
+            path: Default::default(),
+            size: Default::default(),
+            created_at: OffsetDateTime::UNIX_EPOCH,
+        }
+    }
 }
 
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize, Default)]
@@ -6611,6 +6983,29 @@ pub struct TrainingPlanChosen {
     pub duration_sec: i64,
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub notes: Option<Vec<String>>,
+}
+
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+pub struct ChatImportPreviewChats {
+    pub index: i64,
+    pub title: String,
+    pub messages: i64,
+    #[serde(with = "time::serde::rfc3339")]
+    pub created_at: OffsetDateTime,
+    #[serde(with = "time::serde::rfc3339")]
+    pub updated_at: OffsetDateTime,
+}
+
+impl Default for ChatImportPreviewChats {
+    fn default() -> Self {
+        Self {
+            index: Default::default(),
+            title: Default::default(),
+            messages: Default::default(),
+            created_at: OffsetDateTime::UNIX_EPOCH,
+            updated_at: OffsetDateTime::UNIX_EPOCH,
+        }
+    }
 }
 
 /// The release toskar.ai named at the last successful check.

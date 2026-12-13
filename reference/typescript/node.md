@@ -746,6 +746,18 @@ Re-exports [ServerSentEvent](index.md#serversentevent)
 
 ***
 
+### tool
+
+Re-exports [tool](index.md#tool-1)
+
+***
+
+### Tool
+
+Re-exports [Tool](index.md#tool)
+
+***
+
 ### ToskarError
 
 Re-exports [ToskarError](index.md#toskarerror)

@@ -8,7 +8,8 @@
             print(event.content, end="", flush=True)
 """
 
-from ._client import AsyncToskar, ChatStreamEvent, Done, Replace, Token, Toskar
+from ._client import AsyncToskar, ChatStreamEvent, Done, Replace, Token, ToolCall, Toskar
+from ._tools import Tool, tool
 from ._connect import (
     TOSKAR_RELAY,
     Device,
@@ -56,6 +57,9 @@ __all__ = [
     "ServerSentEvent",
     "Replace",
     "Token",
+    "Tool",
+    "ToolCall",
+    "tool",
     "Toskar",
     "ToskarError",
     "aread_events",

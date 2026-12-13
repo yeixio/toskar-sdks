@@ -9,8 +9,41 @@ import { readEvents } from './sse.js'
 /** The API's named types, such as Schemas['Model'] or Schemas['Message']. */
 export type Schemas = components['schemas']
 
-/** What POST /api/v1/chat takes, without `stream`, which chat and chatStream set. */
-export type ChatRequest = Omit<NonNullable<paths['/api/v1/chat']['post']['requestBody']>['content']['application/json'], 'stream'>
+/**
+ * What POST /api/v1/chat takes, without `stream`, which chat and chatStream
+ * set, and with `tools`: your app's own functions, made with tool(), which
+ * the model may call during this answer.
+ */
+export type ChatRequest = Omit<NonNullable<paths['/api/v1/chat']['post']['requestBody']>['content']['application/json'], 'stream'> & {
+  tools?: Tool[]
+}
+
+/** A function of your app the model can call during a chat; make one with tool(). */
+export type Tool = Schemas['ClientTool'] & {
+  run: (args: Record<string, unknown>) => unknown | Promise<unknown>
+}
+
+/**
+ * Your app's own function, for a chat's `tools`. Toskar's model calls it
+ * when it needs it; what it returns (any JSON, or text) goes back to the
+ * model, and a thrown error tells the model it failed.
+ *
+ *     const getOrder = tool({
+ *       name: 'get_order',
+ *       description: "An order's items and status, by its number.",
+ *       parameters: { type: 'object', properties: { number: { type: 'integer' } }, required: ['number'] },
+ *       readOnly: true,
+ *     }, async ({ number }) => orders.get(number as number))
+ *
+ *     const answer = await toskar.chat({ message: "What's in order 42?", tools: [getOrder] })
+ */
+export function tool(
+  definition: { name: string; description: string; parameters?: Record<string, unknown>; readOnly?: boolean },
+  run: Tool['run'],
+): Tool {
+  const { readOnly, ...rest } = definition
+  return { ...rest, ...(readOnly ? { read_only: true } : {}), run }
+}
 
 /** One event of a streamed chat. A failure is thrown as a ToskarError instead. */
 export type ChatStreamEvent =
@@ -18,6 +51,8 @@ export type ChatStreamEvent =
   /** With `live`: content takes the place of everything so far, empty to take it all back. */
   | { type: 'replace'; content: string }
   | { type: 'done'; metrics?: Schemas['GenerationMetrics'] }
+  /** One of your `tools` ran: what the model asked, and what it returned or the error. */
+  | { type: 'tool_call'; name: string; arguments: Record<string, unknown>; result?: unknown; error?: string }
 
 export type ToskarOptions = {
   /** Where Toskar Core answers. Default: TOSKAR_URL, or http://127.0.0.1:7331, this computer. */
@@ -72,6 +107,17 @@ export class Toskar {
 
   /** Asks once and waits for the whole answer. */
   async chat(request: ChatRequest, init: { signal?: AbortSignal } = {}): Promise<Schemas['ChatAnswer']> {
+    if (request.tools?.length) {
+      // Your tools run while the answer is written, which needs the stream.
+      let content = ''
+      let metrics: Schemas['GenerationMetrics'] | undefined
+      for await (const e of this.chatStream(request, init)) {
+        if (e.type === 'token') content += e.content
+        else if (e.type === 'replace') content = e.content
+        else if (e.type === 'done') metrics = e.metrics
+      }
+      return { content, ...(metrics ? { metrics } : {}) }
+    }
     const response = await this.post('/api/v1/chat', { ...request, stream: false }, init.signal)
     return (await response.json()) as Schemas['ChatAnswer']
   }
@@ -86,7 +132,10 @@ export class Toskar {
    *     }
    */
   async *chatStream(request: ChatRequest, init: { signal?: AbortSignal } = {}): AsyncGenerator<ChatStreamEvent> {
-    const response = await this.post('/api/v1/chat', { ...request, stream: true }, init.signal, 'text/event-stream')
+    const { tools, ...rest } = request
+    const byName = new Map((tools ?? []).map((t) => [t.name, t]))
+    const body = tools?.length ? { ...rest, client_tools: tools.map(({ run: _run, ...t }) => t) } : rest
+    const response = await this.post('/api/v1/chat', { ...body, stream: true }, init.signal, 'text/event-stream')
     if (!response.body) throw new ToskarError(response.status, 'CHAT_FAILED', 'The answer had no body')
     let finished = false
     for await (const { event, data } of readEvents(response.body)) {
@@ -97,6 +146,13 @@ export class Toskar {
         case 'replace':
           yield { type: 'replace', content: (JSON.parse(data) as Schemas['ChatToken']).content }
           break
+        case 'tool_call': {
+          const call = JSON.parse(data) as Schemas['ClientToolCall']
+          const ran = await runTool(byName.get(call.name), call)
+          await this.post('/api/v1/chat/tool-results', { call_id: call.call_id, ...ran }, init.signal)
+          yield { type: 'tool_call', name: call.name, arguments: call.arguments, ...ran }
+          break
+        }
         case 'done':
           finished = true
           yield { type: 'done', ...(JSON.parse(data || '{}') as Schemas['ChatDone']) }
@@ -153,6 +209,16 @@ export class Toskar {
 export function unwrap<T>(result: { data?: T; error?: unknown; response: Response }): T {
   if (result.error !== undefined || !result.response.ok) throw ToskarError.from(result.response.status, result.error)
   return result.data as T
+}
+
+async function runTool(t: Tool | undefined, call: Schemas['ClientToolCall']): Promise<{ result?: unknown; error?: string }> {
+  if (!t) return { error: `This app has no tool ${call.name}` }
+  try {
+    const result = await t.run(call.arguments ?? {})
+    return { result: result === undefined ? null : result }
+  } catch (err) {
+    return { error: err instanceof Error ? err.message : String(err) }
+  }
 }
 
 async function body(response: Response): Promise<unknown> {

@@ -59,6 +59,8 @@ The codes Toskar Core and the SDK answer errors with, as `ToskarError.Code`, wit
 | `.crossSite` | `CROSS_SITE` | That change didn't come from Toskar's own pages, so it was refused. |
 | `.decideFailed` | `DECIDE_FAILED` | {{detail}} |
 | `.deleteFailed` | `DELETE_FAILED` | {{detail}} |
+| `.dependencyNotUpdatable` | `DEPENDENCY_NOT_UPDATABLE` | This program is updated with Toskar, so it can't be updated on its own. |
+| `.dependencyUnknown` | `DEPENDENCY_UNKNOWN` | There's no dependency called {{id}}. |
 | `.destinationNotFound` | `DESTINATION_NOT_FOUND` | That notification destination was removed. |
 | `.deviceLimit` | `DEVICE_LIMIT` | You have {{limit}} connected devices, the most you can. Disconnect one first. |
 | `.deviceNotAllowed` | `DEVICE_NOT_ALLOWED` | A device's key can't do this. Use a key from Settings › API keys. |
@@ -86,6 +88,7 @@ The codes Toskar Core and the SDK answer errors with, as `ToskarError.Code`, wit
 | `.hookTooSoon` | `HOOK_TOO_SOON` | This webhook was called a moment ago. Try again in a few seconds. |
 | `.hostNotAllowed` | `HOST_NOT_ALLOWED` | This address is not one of this computer's. Open Toskar at http://127.0.0.1 or http://localhost, or send an API key. |
 | `.huggingfaceTokenInvalid` | `HUGGINGFACE_TOKEN_INVALID` | That isn't a Hugging Face token. Copy a read token from huggingface.co/settings/tokens; it starts with hf_. |
+| `.importUnknownFormat` | `IMPORT_UNKNOWN_FORMAT` | This isn't a ChatGPT, Claude, or Open WebUI chat export. Choose the .zip ChatGPT or Claude emailed you, or Open WebUI's exported .json. |
 | `.installFailed` | `INSTALL_FAILED` | {{detail}} |
 | `.internalError` | `INTERNAL_ERROR` | {{detail}} |
 | `.invalidAvatar` | `INVALID_AVATAR` | {{detail}} |
@@ -331,4 +334,6 @@ The codes Toskar Core and the SDK answer errors with, as `ToskarError.Code`, wit
 | `.usernameTaken` | `USERNAME_TAKEN` | That username is taken. |
 | `.voiceUnavailable` | `VOICE_UNAVAILABLE` | Live voice isn't available on this computer. |
 | `.warmFailed` | `WARM_FAILED` | {{detail}} |
+| `.webToolInvalid` | `WEB_TOOL_INVALID` | {{reason}} |
+| `.webToolNotFound` | `WEB_TOOL_NOT_FOUND` | There's no such web API. It may have been removed. |
 | `.websocketRequired` | `WEBSOCKET_REQUIRED` | Live voice needs a WebSocket connection. |

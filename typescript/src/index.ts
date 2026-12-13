@@ -1,5 +1,5 @@
-export { Toskar, unwrap } from './client.js'
-export type { ChatRequest, ChatStreamEvent, Schemas, ToskarOptions } from './client.js'
+export { Toskar, tool, unwrap } from './client.js'
+export type { ChatRequest, ChatStreamEvent, Schemas, Tool, ToskarOptions } from './client.js'
 export { ToskarError } from './errors.js'
 export { ErrorCodes } from './generated/codes.js'
 export type { ErrorCode } from './generated/codes.js'

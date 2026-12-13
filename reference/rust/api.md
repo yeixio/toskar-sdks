@@ -88,6 +88,14 @@ The file joins the project's knowledge, which its chats search. A file with the 
 pub async fn add_project_file(&self, id: &str, body: &models::AddProjectFileRequest) -> Result<models::Project>
 ```
 
+### add_web_api(body)
+
+Add a web API as tools: an OpenAPI description, or a single request; Admin
+
+```rust
+pub async fn add_web_api(&self, body: &models::WebAPIInput) -> Result<models::WebAPI>
+```
+
 ### anthropic_count_tokens()
 
 About how many tokens a Messages request's input takes
@@ -629,6 +637,14 @@ Whoever picked it goes back to each language's own voice. Admins only (contract 
 pub async fn delete_voice_persona(&self, id: &str) -> Result<models::VoicePersonas>
 ```
 
+### delete_web_api(id)
+
+Remove a web API, its key, and its tools
+
+```rust
+pub async fn delete_web_api(&self, id: &str) -> Result<()>
+```
+
 ### deploy_revision(id, rev)
 
 Deploy an evaluated revision
@@ -856,6 +872,14 @@ An automation with its run history
 pub async fn get_automation(&self, id: &str) -> Result<models::AutomationDetail>
 ```
 
+### get_backup()
+
+Backup settings, the last result, and the backups in the folder (Admin)
+
+```rust
+pub async fn get_backup(&self) -> Result<models::BackupStatus>
+```
+
 ### get_benchmark(id)
 
 Get benchmark job status and results
@@ -872,6 +896,14 @@ Capability inventory: what Toskar can do right now
 
 ```rust
 pub async fn get_capabilities(&self, ask: Option<&str>) -> Result<Value>
+```
+
+### get_chat_imports()
+
+How many of your chats were imported (#1359)
+
+```rust
+pub async fn get_chat_imports(&self) -> Result<models::ChatImports>
 ```
 
 ### get_chat_turn(id)
@@ -910,6 +942,16 @@ What the model sees in place of the chat's older messages, through which message
 
 ```rust
 pub async fn get_conversation_summary(&self, id: &str) -> Result<models::ConversationSummary>
+```
+
+### get_dependencies()
+
+The programs Toskar installs for features, and how each is kept up to date (#1564)
+
+llama.cpp, stable-diffusion.cpp, Kitten TTS, and reolink-cli, each with its installed version, how it updates (automatic, with_toskar, or bundled), its state, and when Toskar last checked and updated it while running. automatic_updates is the `dependency_updates` setting; forced_off says TOSKAR_RUNTIME_UPDATES=off turns updates off. Admins only (contract 1.144).
+
+```rust
+pub async fn get_dependencies(&self) -> Result<models::Dependencies>
 ```
 
 ### get_device_pairing()
@@ -1042,6 +1084,14 @@ The person, their role, and how Toskar knows. A request from this computer is th
 
 ```rust
 pub async fn get_me(&self) -> Result<models::Me>
+```
+
+### get_memory_learning()
+
+Learn from conversations: the person's switch and what was learned (#1371)
+
+```rust
+pub async fn get_memory_learning(&self) -> Result<models::MemoryLearning>
 ```
 
 ### get_model_placement(id)
@@ -1362,6 +1412,18 @@ What video generation has installed, the models on offer, and any setup in progr
 
 ```rust
 pub async fn get_video_setup(&self) -> Result<models::ImageSetup>
+```
+
+### import_chats(body, preview, chats, project_id)
+
+Import chats from ChatGPT, Claude, or Open WebUI (#1359)
+
+The body is the export file itself, ChatGPT's or Claude's .zip (or the conversations.json in it) or Open WebUI's .json, up to 4 GB. It's read on this computer. With preview=true it answers with what's in it and saves nothing. Otherwise it saves the chats at the indices the preview gave (chats, comma-separated; all when empty) as the caller's own, with their dates, marked with imported_from, in project_id when given (contract 1.145).
+
+- `chats`: Comma-separated indices from the preview
+
+```rust
+pub async fn import_chats(&self, body: Vec<u8>, preview: Option<bool>, chats: Option<&str>, project_id: Option<&str>) -> Result<Value>
 ```
 
 ### import_model(body, filename, display_name, id)
@@ -1834,6 +1896,14 @@ Training jobs
 
 ```rust
 pub async fn list_training_jobs(&self, ai_id: Option<&str>) -> Result<Vec<models::TrainingJob>>
+```
+
+### list_web_ap_is()
+
+Web APIs turned into tools, with their operations (#1139); Admin
+
+```rust
+pub async fn list_web_ap_is(&self) -> Result<models::WebAPIList>
 ```
 
 ### make_automation_hook(id)
@@ -2341,6 +2411,14 @@ The file and its size (and its vision projector's) from the repository, the free
 pub async fn preview_model_from_url(&self, body: &models::InstallFromURLRequest) -> Result<models::URLPreview>
 ```
 
+### preview_web_api(body)
+
+Read an OpenAPI description and list the operations it would make into tools
+
+```rust
+pub async fn preview_web_api(&self, body: &models::PreviewWebAPIRequest) -> Result<models::WebAPISpec>
+```
+
 ### put_license(x_toskar_shell, body)
 
 Set Toskar Pro's trial or Unlock (the desktop app only)
@@ -2449,6 +2527,16 @@ Delete an installed image model to free its space
 pub async fn remove_image_model(&self, id: &str) -> Result<models::ImageSetup>
 ```
 
+### remove_imported_chats(source)
+
+Remove your imported chats (#1359)
+
+Deletes the caller's chats imported from source (chatgpt, claude, openwebui), or all imported chats when source is left out. Chats of their own stay.
+
+```rust
+pub async fn remove_imported_chats(&self, source: Option<&str>) -> Result<models::ChatImports>
+```
+
 ### remove_kitten()
 
 Remove Kitten TTS 2 mini (#1304)
@@ -2531,6 +2619,14 @@ Put a built-in profile back to how Toskar ships it
 pub async fn reset_profile(&self, id: &str) -> Result<Map<String, Value>>
 ```
 
+### restore_memory(body)
+
+Undo every learned change kept after a time
+
+```rust
+pub async fn restore_memory(&self, body: &models::RestoreMemoryRequest) -> Result<models::MemoryRestored>
+```
+
 ### resume_automation(id)
 
 Resume an automation
@@ -2605,6 +2701,16 @@ Run an automation now
 pub async fn run_automation(&self, id: &str) -> Result<models::AutomationRunInfo>
 ```
 
+### run_backup()
+
+Start a backup now (Admin)
+
+Returns at once with running true; GET /backup shows when it is done. Restoring is toskarctl restore while Toskar is stopped.
+
+```rust
+pub async fn run_backup(&self) -> Result<models::BackupStatus>
+```
+
 ### run_hook(token, body)
 
 Start the automation a webhook link belongs to
@@ -2625,12 +2731,32 @@ graph is the workflow exported from ComfyUI with Workflow › Export (API). With
 pub async fn save_comfy_workflow(&self, body: &models::SaveComfyWorkflowRequest) -> Result<models::ComfyWorkflow>
 ```
 
+### search_conversations(q, limit)
+
+Find your chats by what was said in them
+
+Matches the words in q, in any case, against the messages of the caller's chats, and answers each chat once, with its newest matching message and the text around the match, newest first (#1365, contract 1.146). A q shorter than 2 characters answers an empty list.
+
+```rust
+pub async fn search_conversations(&self, q: Option<&str>, limit: Option<i64>) -> Result<Vec<models::ChatMatch>>
+```
+
 ### search_knowledge(body)
 
 Search connected knowledge
 
 ```rust
 pub async fn search_knowledge(&self, body: &models::SearchKnowledgeRequest) -> Result<Vec<models::KnowledgeHit>>
+```
+
+### send_client_tool_result(body)
+
+Send the result of one of the app's own tools
+
+Answers a tool_call event from a streamed chat sent with client_tools (contract 1.147,
+
+```rust
+pub async fn send_client_tool_result(&self, body: &models::ClientToolResult) -> Result<models::ClientToolAnswered>
 ```
 
 ### send_report()
@@ -2651,6 +2777,16 @@ Change what an API key may ask of the assistant
 pub async fn set_api_key_permissions(&self, id: &str, body: Option<&models::SetAPIKeyPermissionsRequest>) -> Result<()>
 ```
 
+### set_backup(body)
+
+Change the backup folder, schedule, how many to keep, or the passphrase (Admin)
+
+The passphrase is stored in the secrets folder and never returned. An empty passphrase keeps the stored one. A schedule other than off needs a passphrase.
+
+```rust
+pub async fn set_backup(&self, body: &models::SetBackupRequest) -> Result<models::BackupStatus>
+```
+
 ### set_comfy_ui(body)
 
 Connect a ComfyUI, change its token, or disconnect it (Admin)
@@ -2669,6 +2805,14 @@ The key is stored in the secrets folder and never returned. An empty api_key kee
 
 ```rust
 pub async fn set_external_server(&self, body: &models::SetExternalServerRequest) -> Result<models::ExternalServer>
+```
+
+### set_memory_learning(body)
+
+Turn learning from conversations on or off for the person
+
+```rust
+pub async fn set_memory_learning(&self, body: &models::SetMemoryLearningRequest) -> Result<models::MemoryLearning>
 ```
 
 ### set_model_always_running(id, body)
@@ -3117,6 +3261,14 @@ Stop serving a specialized AI
 pub async fn undeploy_ai(&self, id: &str) -> Result<models::SpecializedAI>
 ```
 
+### undo_memory_change(id)
+
+Undo one learned change
+
+```rust
+pub async fn undo_memory_change(&self, id: &str) -> Result<()>
+```
+
 ### unregister_push()
 
 Stop pushes to this device
@@ -3159,6 +3311,16 @@ Update conversation
 
 ```rust
 pub async fn update_conversation(&self, id: &str, body: Option<&models::UpdateConversationRequest>) -> Result<models::Conversation>
+```
+
+### update_dependency(id)
+
+Update one dependency now (#1564)
+
+Starts installing a newer release of llama.cpp, or the reolink-cli this Toskar was built with, and returns at once with the dependency in state updating; GET /api/v1/dependencies shows how it went. Admins only (contract 1.144).
+
+```rust
+pub async fn update_dependency(&self, id: &str) -> Result<models::Dependency>
 ```
 
 ### update_example(id, eid, body)

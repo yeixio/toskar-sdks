@@ -271,6 +271,28 @@ impl Api<'_> {
         self.client.call("POST", "/api/v1/automations/{id}/runs/{run_id}/chat", &[id, run_id], &[], &[], None).await
     }
 
+    /// Backup settings, the last result, and the backups in the folder (Admin)
+    #[allow(clippy::too_many_arguments)]
+    pub async fn get_backup(&self, ) -> Result<models::BackupStatus> {
+        self.client.call("GET", "/api/v1/backup", &[], &[], &[], None).await
+    }
+
+    /// Change the backup folder, schedule, how many to keep, or the passphrase (Admin)
+    ///
+    /// The passphrase is stored in the secrets folder and never returned. An empty passphrase keeps the stored one. A schedule other than off needs a passphrase.
+    #[allow(clippy::too_many_arguments)]
+    pub async fn set_backup(&self, body: &models::SetBackupRequest) -> Result<models::BackupStatus> {
+        self.client.call("PUT", "/api/v1/backup", &[], &[], &[], Some(json(body)?)).await
+    }
+
+    /// Start a backup now (Admin)
+    ///
+    /// Returns at once with running true; GET /backup shows when it is done. Restoring is toskarctl restore while Toskar is stopped.
+    #[allow(clippy::too_many_arguments)]
+    pub async fn run_backup(&self, ) -> Result<models::BackupStatus> {
+        self.client.call("POST", "/api/v1/backup/run", &[], &[], &[], None).await
+    }
+
     /// List recent benchmark jobs
     #[allow(clippy::too_many_arguments)]
     pub async fn list_benchmarks(&self, ) -> Result<Vec<Map<String, Value>>> {
@@ -341,6 +363,14 @@ impl Api<'_> {
     #[allow(clippy::too_many_arguments)]
     pub async fn stop_chat(&self, body: &models::StopChatRequest) -> Result<models::ChatStopped> {
         self.client.call("POST", "/api/v1/chat/stop", &[], &[], &[], Some(json(body)?)).await
+    }
+
+    /// Send the result of one of the app's own tools
+    ///
+    /// Answers a tool_call event from a streamed chat sent with client_tools (contract 1.147,
+    #[allow(clippy::too_many_arguments)]
+    pub async fn send_client_tool_result(&self, body: &models::ClientToolResult) -> Result<models::ClientToolAnswered> {
+        self.client.call("POST", "/api/v1/chat/tool-results", &[], &[], &[], Some(json(body)?)).await
     }
 
     /// The connected ComfyUI and what a check finds on it (Admin)
@@ -440,6 +470,14 @@ impl Api<'_> {
         self.client.call("POST", "/api/v1/conversations/delete", &[], &[], &[], Some(json(body)?)).await
     }
 
+    /// Find your chats by what was said in them
+    ///
+    /// Matches the words in q, in any case, against the messages of the caller's chats, and answers each chat once, with its newest matching message and the text around the match, newest first (#1365, contract 1.146). A q shorter than 2 characters answers an empty list.
+    #[allow(clippy::too_many_arguments)]
+    pub async fn search_conversations(&self, q: Option<&str>, limit: Option<i64>) -> Result<Vec<models::ChatMatch>> {
+        self.client.call("GET", "/api/v1/conversations/search", &[], &[("q", q.map(|v| v.to_string())), ("limit", limit.map(|v| v.to_string()))], &[], None).await
+    }
+
     /// Update conversation
     #[allow(clippy::too_many_arguments)]
     pub async fn update_conversation(&self, id: &str, body: Option<&models::UpdateConversationRequest>) -> Result<models::Conversation> {
@@ -504,6 +542,22 @@ impl Api<'_> {
     #[allow(clippy::too_many_arguments)]
     pub async fn get_chat_turn(&self, id: &str) -> Result<models::ChatTurn> {
         self.client.call("GET", "/api/v1/conversations/{id}/turn", &[id], &[], &[], None).await
+    }
+
+    /// The programs Toskar installs for features, and how each is kept up to date (#1564)
+    ///
+    /// llama.cpp, stable-diffusion.cpp, Kitten TTS, and reolink-cli, each with its installed version, how it updates (automatic, with_toskar, or bundled), its state, and when Toskar last checked and updated it while running. automatic_updates is the `dependency_updates` setting; forced_off says TOSKAR_RUNTIME_UPDATES=off turns updates off. Admins only (contract 1.144).
+    #[allow(clippy::too_many_arguments)]
+    pub async fn get_dependencies(&self, ) -> Result<models::Dependencies> {
+        self.client.call("GET", "/api/v1/dependencies", &[], &[], &[], None).await
+    }
+
+    /// Update one dependency now (#1564)
+    ///
+    /// Starts installing a newer release of llama.cpp, or the reolink-cli this Toskar was built with, and returns at once with the dependency in state updating; GET /api/v1/dependencies shows how it went. Admins only (contract 1.144).
+    #[allow(clippy::too_many_arguments)]
+    pub async fn update_dependency(&self, id: &str) -> Result<models::Dependency> {
+        self.client.call("POST", "/api/v1/dependencies/{id}/update", &[id], &[], &[], None).await
     }
 
     /// The connected services' devices, by kind (#586)
@@ -678,6 +732,30 @@ impl Api<'_> {
     #[allow(clippy::too_many_arguments)]
     pub async fn use_image_build(&self, body: &models::UseImageBuildRequest) -> Result<models::ImageSetup> {
         self.client.call("POST", "/api/v1/images/setup/build", &[], &[], &[], Some(json(body)?)).await
+    }
+
+    /// How many of your chats were imported (#1359)
+    #[allow(clippy::too_many_arguments)]
+    pub async fn get_chat_imports(&self, ) -> Result<models::ChatImports> {
+        self.client.call("GET", "/api/v1/imports/chats", &[], &[], &[], None).await
+    }
+
+    /// Import chats from ChatGPT, Claude, or Open WebUI (#1359)
+    ///
+    /// The body is the export file itself, ChatGPT's or Claude's .zip (or the conversations.json in it) or Open WebUI's .json, up to 4 GB. It's read on this computer. With preview=true it answers with what's in it and saves nothing. Otherwise it saves the chats at the indices the preview gave (chats, comma-separated; all when empty) as the caller's own, with their dates, marked with imported_from, in project_id when given (contract 1.145).
+    ///
+    /// - `chats`: Comma-separated indices from the preview
+    #[allow(clippy::too_many_arguments)]
+    pub async fn import_chats(&self, body: Vec<u8>, preview: Option<bool>, chats: Option<&str>, project_id: Option<&str>) -> Result<Value> {
+        self.client.call("POST", "/api/v1/imports/chats", &[], &[("preview", preview.map(|v| v.to_string())), ("chats", chats.map(|v| v.to_string())), ("project_id", project_id.map(|v| v.to_string()))], &[], Some(raw(body, "application/octet-stream"))).await
+    }
+
+    /// Remove your imported chats (#1359)
+    ///
+    /// Deletes the caller's chats imported from source (chatgpt, claude, openwebui), or all imported chats when source is left out. Chats of their own stay.
+    #[allow(clippy::too_many_arguments)]
+    pub async fn remove_imported_chats(&self, source: Option<&str>) -> Result<models::ChatImports> {
+        self.client.call("DELETE", "/api/v1/imports/chats", &[], &[("source", source.map(|v| v.to_string()))], &[], None).await
     }
 
     /// What a one-time sign-in link is for (#206)
@@ -1030,6 +1108,30 @@ impl Api<'_> {
     #[allow(clippy::too_many_arguments)]
     pub async fn add_memory(&self, body: &models::AddMemoryRequest) -> Result<models::Memory> {
         self.client.call("POST", "/api/v1/memory", &[], &[], &[], Some(json(body)?)).await
+    }
+
+    /// Undo one learned change
+    #[allow(clippy::too_many_arguments)]
+    pub async fn undo_memory_change(&self, id: &str) -> Result<()> {
+        self.client.send("POST", "/api/v1/memory/changes/{id}/undo", &[id], &[], &[], None).await
+    }
+
+    /// Learn from conversations: the person's switch and what was learned (#1371)
+    #[allow(clippy::too_many_arguments)]
+    pub async fn get_memory_learning(&self, ) -> Result<models::MemoryLearning> {
+        self.client.call("GET", "/api/v1/memory/learning", &[], &[], &[], None).await
+    }
+
+    /// Turn learning from conversations on or off for the person
+    #[allow(clippy::too_many_arguments)]
+    pub async fn set_memory_learning(&self, body: &models::SetMemoryLearningRequest) -> Result<models::MemoryLearning> {
+        self.client.call("PUT", "/api/v1/memory/learning", &[], &[], &[], Some(json(body)?)).await
+    }
+
+    /// Undo every learned change kept after a time
+    #[allow(clippy::too_many_arguments)]
+    pub async fn restore_memory(&self, body: &models::RestoreMemoryRequest) -> Result<models::MemoryRestored> {
+        self.client.call("POST", "/api/v1/memory/restore", &[], &[], &[], Some(json(body)?)).await
     }
 
     /// Edit, turn off, or keep a memory on this computer only
@@ -2465,6 +2567,30 @@ impl Api<'_> {
     #[allow(clippy::too_many_arguments)]
     pub async fn voice_realtime(&self, ) -> Result<()> {
         self.client.send("GET", "/api/v1/voice/realtime", &[], &[], &[], None).await
+    }
+
+    /// Web APIs turned into tools, with their operations (#1139); Admin
+    #[allow(clippy::too_many_arguments)]
+    pub async fn list_web_ap_is(&self, ) -> Result<models::WebAPIList> {
+        self.client.call("GET", "/api/v1/web-apis", &[], &[], &[], None).await
+    }
+
+    /// Add a web API as tools: an OpenAPI description, or a single request; Admin
+    #[allow(clippy::too_many_arguments)]
+    pub async fn add_web_api(&self, body: &models::WebAPIInput) -> Result<models::WebAPI> {
+        self.client.call("POST", "/api/v1/web-apis", &[], &[], &[], Some(json(body)?)).await
+    }
+
+    /// Read an OpenAPI description and list the operations it would make into tools
+    #[allow(clippy::too_many_arguments)]
+    pub async fn preview_web_api(&self, body: &models::PreviewWebAPIRequest) -> Result<models::WebAPISpec> {
+        self.client.call("POST", "/api/v1/web-apis/preview", &[], &[], &[], Some(json(body)?)).await
+    }
+
+    /// Remove a web API, its key, and its tools
+    #[allow(clippy::too_many_arguments)]
+    pub async fn delete_web_api(&self, id: &str) -> Result<()> {
+        self.client.send("DELETE", "/api/v1/web-apis/{id}", &[id], &[], &[], None).await
     }
 
     /// Ollama API version
