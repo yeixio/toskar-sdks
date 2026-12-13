@@ -190,7 +190,7 @@ Every route of the API, one method each, such as `toskar.api.list_models()`: [ap
 ### ChatStreamEvent
 
 ```python
-def ChatStreamEvent(*args, **kwargs)
+ChatStreamEvent = toskar._client.Token | toskar._client.Replace | toskar._client.Done | toskar._client.ToolCall
 ```
 
 ### Token
