@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 
-import { CONTRACT_VERSION, ErrorCodes, Toskar, ToskarError, readEvents, unwrap } from '../src/index.js'
+import { CONTRACT_VERSION, ErrorCodes, Toskar, ToskarError, readEvents, tool, unwrap } from '../src/index.js'
 
 type Call = { url: string; method: string; headers: Headers; body: string }
 
@@ -136,5 +136,56 @@ describe('readEvents', () => {
     const out = []
     for await (const e of readEvents(body)) out.push(e)
     expect(out).toEqual([{ event: 'a', data: '1\n2' }, { event: 'message', data: 'plain' }])
+  })
+})
+
+describe('tools', () => {
+  const getOrder = tool(
+    {
+      name: 'get_order',
+      description: "An order's items, by its number.",
+      parameters: { type: 'object', properties: { number: { type: 'integer' } }, required: ['number'] },
+      readOnly: true,
+    },
+    ({ number }) => ({ number, items: ['tea'] }),
+  )
+  const broken = tool({ name: 'broken', description: 'Fails.' }, () => {
+    throw new Error('no such order')
+  })
+  const answer = (call: Call) =>
+    call.url.endsWith('/tool-results')
+      ? json({ received: true })
+      : stream(
+          'event: tool_call\ndata: {"call_id":"call_1","name":"get_order","arguments":{"number":42}}\n\n',
+          'event: tool_call\ndata: {"call_id":"call_2","name":"broken","arguments":{}}\n\n',
+          'event: tool_call\ndata: {"call_id":"call_3","name":"nope","arguments":{}}\n\n',
+          'event: token\ndata: {"content":"Tea."}\n\n',
+          'event: done\ndata: {}\n\n',
+        )
+
+  it('sends them as client_tools, runs each call, and sends back what it returned or the error', async () => {
+    const { fetch, calls } = fake(answer)
+    const events = []
+    for await (const e of new Toskar({ fetch }).chatStream({ message: "What's in order 42?", tools: [getOrder, broken] })) events.push(e)
+    const sent = JSON.parse(calls[0].body)
+    expect(sent.stream).toBe(true)
+    expect(sent.tools).toBeUndefined()
+    expect(sent.client_tools).toEqual([
+      { name: 'get_order', description: "An order's items, by its number.", read_only: true, parameters: getOrder.parameters },
+      { name: 'broken', description: 'Fails.' },
+    ])
+    expect(calls.slice(1).map((c) => JSON.parse(c.body))).toEqual([
+      { call_id: 'call_1', result: { number: 42, items: ['tea'] } },
+      { call_id: 'call_2', error: 'no such order' },
+      { call_id: 'call_3', error: 'This app has no tool nope' },
+    ])
+    expect(events[0]).toEqual({ type: 'tool_call', name: 'get_order', arguments: { number: 42 }, result: { number: 42, items: ['tea'] } })
+    expect(events.at(-1)).toEqual({ type: 'done' })
+  })
+
+  it('chat with tools streams underneath and answers the whole text', async () => {
+    const { fetch } = fake(answer)
+    const got = await new Toskar({ fetch }).chat({ message: 'x', tools: [getOrder] })
+    expect(got).toEqual({ content: 'Tea.' })
   })
 })

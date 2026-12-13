@@ -65,6 +65,8 @@ except ToskarError as err:
 | `CROSS_SITE` | That change didn't come from Toskar's own pages, so it was refused. |
 | `DECIDE_FAILED` |  |
 | `DELETE_FAILED` |  |
+| `DEPENDENCY_NOT_UPDATABLE` | This program is updated with Toskar, so it can't be updated on its own. |
+| `DEPENDENCY_UNKNOWN` | There's no dependency called {{id}}. |
 | `DESTINATION_NOT_FOUND` | That notification destination was removed. |
 | `DEVICES_FAILED` | Couldn't read or change your devices. |
 | `DEVICE_LIMIT` | You have {{limit}} connected devices, the most you can. Disconnect one first. |
@@ -92,6 +94,7 @@ except ToskarError as err:
 | `HOOK_TOO_SOON` | This webhook was called a moment ago. Try again in a few seconds. |
 | `HOST_NOT_ALLOWED` | This address is not one of this computer's. Open Toskar at http://127.0.0.1 or http://localhost, or send an API key. |
 | `HUGGINGFACE_TOKEN_INVALID` | That isn't a Hugging Face token. Copy a read token from huggingface.co/settings/tokens; it starts with hf_. |
+| `IMPORT_UNKNOWN_FORMAT` | This isn't a ChatGPT, Claude, or Open WebUI chat export. Choose the .zip ChatGPT or Claude emailed you, or Open WebUI's exported .json. |
 | `INSTALL_FAILED` |  |
 | `INTERNAL_ERROR` |  |
 | `INVALID_AVATAR` |  |
@@ -331,3 +334,5 @@ except ToskarError as err:
 | `VOICE_UNAVAILABLE` | Live voice isn't available on this computer. |
 | `WARM_FAILED` |  |
 | `WEBSOCKET_REQUIRED` | Live voice needs a WebSocket connection. |
+| `WEB_TOOL_INVALID` | {{reason}} |
+| `WEB_TOOL_NOT_FOUND` | There's no such web API. It may have been removed. |

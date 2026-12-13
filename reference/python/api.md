@@ -43,6 +43,9 @@ One method per route, named after its operation in Core's API spec. `AsyncToskar
 | `clear_automation_runs(id: str, *, files: bool \| None = None)` |  | Clear an automation's history |
 | `delete_automation_run(id: str, run_id: str)` | `DELETE /api/v1/automations/{id}/runs/{run_id}` | Delete one finished run |
 | `continue_automation_run(id: str, run_id: str)` |  | Open a run's result in a chat to reply to |
+| `get_backup()` | `GET /api/v1/backup` | Backup settings, the last result, and the backups in the folder (Admin) |
+| `set_backup(*, body: dict[str, Any])` | `PUT /api/v1/backup` | Change the backup folder, schedule, how many to keep, or the passphrase (Admin) |
+| `run_backup()` | `POST /api/v1/backup/run` | Start a backup now (Admin) |
 | `list_benchmarks()` | `GET /api/v1/benchmarks` | List recent benchmark jobs |
 | `start_benchmark(*, body: models.BenchmarkRequest \| dict[str, Any])` | `POST /api/v1/benchmarks` | Start a multi-model benchmark |
 | `list_benchmark_workloads()` |  | List benchmark workload categories |
@@ -54,6 +57,7 @@ One method per route, named after its operation in Core's API spec. `AsyncToskar
 | `get_model_placement(id: str)` | `GET /api/v1/capabilities/models/{id}` | Which computers can run an installed model |
 | `chat(*, body: dict[str, Any])` | `POST /api/v1/chat` | Send a chat message |
 | `stop_chat(*, body: dict[str, Any])` | `POST /api/v1/chat/stop` | Stop a conversation's running turn |
+| `send_client_tool_result(*, body: models.ClientToolResult \| dict[str, Any])` | `POST /api/v1/chat/tool-results` | Send the result of one of the app's own tools |
 | `get_comfy_ui()` | `GET /api/v1/comfyui` | The connected ComfyUI and what a check finds on it (Admin) |
 | `set_comfy_ui(*, body: dict[str, Any])` | `PUT /api/v1/comfyui` | Connect a ComfyUI, change its token, or disconnect it (Admin) |
 | `list_comfy_workflows()` | `GET /api/v1/comfyui/workflows` | Saved ComfyUI workflows, without their graphs (Admin) |
@@ -68,6 +72,7 @@ One method per route, named after its operation in Core's API spec. `AsyncToskar
 | `list_conversations(*, project_id: str \| None = None, swarm_id: str \| None = None)` |  | List conversations |
 | `create_conversation(*, body: dict[str, Any] \| None = None)` | `POST /api/v1/conversations` | Create conversation |
 | `delete_conversations(*, body: dict[str, Any])` |  | Delete several conversations |
+| `search_conversations(*, q: str \| None = None, limit: int \| None = None)` |  | Find your chats by what was said in them |
 | `update_conversation(id: str, *, body: dict[str, Any] \| None = None)` | `PATCH /api/v1/conversations/{id}` | Update conversation |
 | `delete_conversation(id: str)` | `DELETE /api/v1/conversations/{id}` | Delete conversation |
 | `list_conversation_artifacts(id: str)` |  | Files attached to or made in a conversation |
@@ -78,6 +83,8 @@ One method per route, named after its operation in Core's API spec. `AsyncToskar
 | `get_conversation_summary(id: str)` |  | A chat's auto-compact summary (#342) |
 | `edit_conversation_summary(id: str, *, body: dict[str, Any])` |  | Correct a chat's summary (#342) |
 | `get_chat_turn(id: str)` | `GET /api/v1/conversations/{id}/turn` | What the chat's running turn has done so far |
+| `get_dependencies()` | `GET /api/v1/dependencies` | The programs Toskar installs for features, and how each is kept up to date (#1564) |
+| `update_dependency(id: str)` | `POST /api/v1/dependencies/{id}/update` | Update one dependency now (#1564) |
 | `list_devices(*, kind: str \| None = None)` | `GET /api/v1/devices` | The connected services' devices, by kind (#586) |
 | `pair_device(*, body: dict[str, Any])` | `POST /api/v1/devices/pair` | A phone exchanges the code for its own key (no key needed; local network only) |
 | `get_device_pairing()` | `GET /api/v1/devices/pairing` | Whether a phone has connected with the code shown |
@@ -103,6 +110,9 @@ One method per route, named after its operation in Core's API spec. `AsyncToskar
 | `start_image_setup(*, body: dict[str, Any])` | `POST /api/v1/images/setup` | Install stable-diffusion.cpp and an image model in the background |
 | `cancel_image_setup()` | `DELETE /api/v1/images/setup` | Stop the setup in progress; what was downloaded is kept and resumed next time |
 | `use_image_build(*, body: dict[str, Any])` | `POST /api/v1/images/setup/build` | Switch stable-diffusion.cpp to its CPU build, or back to its GPU build |
+| `get_chat_imports()` | `GET /api/v1/imports/chats` | How many of your chats were imported (#1359) |
+| `import_chats(*, preview: bool \| None = None, chats: str \| None = None, project_id: str \| None = None)` |  | Import chats from ChatGPT, Claude, or Open WebUI (#1359) |
+| `remove_imported_chats(*, source: str \| None = None)` |  | Remove your imported chats (#1359) |
 | `peek_invite(token: str)` | `GET /api/v1/invites/{token}` | What a one-time sign-in link is for (#206) |
 | `accept_invite(token: str, *, body: dict[str, Any])` | `POST /api/v1/invites/{token}` | Use a one-time link to set a username and password, or a new password, and sign in |
 | `list_join_tokens()` | `GET /api/v1/join-tokens` | Join tokens, active and from the last week, without their secrets |
@@ -156,6 +166,10 @@ One method per route, named after its operation in Core's API spec. `AsyncToskar
 | `forget_own_thinking_sound()` | `DELETE /api/v1/me/thinking-sound` | Go back to the bubbles |
 | `list_memories()` | `GET /api/v1/memory` | Memories and the categories they can have |
 | `add_memory(*, body: dict[str, Any])` | `POST /api/v1/memory` | Add a memory; an existing equal memory is returned instead |
+| `undo_memory_change(id: str)` | `POST /api/v1/memory/changes/{id}/undo` | Undo one learned change |
+| `get_memory_learning()` | `GET /api/v1/memory/learning` | Learn from conversations: the person's switch and what was learned (#1371) |
+| `set_memory_learning(*, body: dict[str, Any])` | `PUT /api/v1/memory/learning` | Turn learning from conversations on or off for the person |
+| `restore_memory(*, body: dict[str, Any])` | `POST /api/v1/memory/restore` | Undo every learned change kept after a time |
 | `update_memory(id: str, *, body: dict[str, Any])` | `PATCH /api/v1/memory/{id}` | Edit, turn off, or keep a memory on this computer only |
 | `delete_memory(id: str)` | `DELETE /api/v1/memory/{id}` | Delete a memory |
 | `list_models()` | `GET /api/v1/models` | List catalog and installed models |
@@ -358,6 +372,10 @@ One method per route, named after its operation in Core's API spec. `AsyncToskar
 | `update_voice_persona(id: str, *, body: models.VoicePersona \| dict[str, Any])` | `PUT /api/v1/voice/personas/{id}` | Change a voice persona (#1319) |
 | `delete_voice_persona(id: str)` | `DELETE /api/v1/voice/personas/{id}` | Delete a voice persona (#1319) |
 | `voice_realtime()` | `GET /api/v1/voice/realtime` | Live voice mode, over a WebSocket (#795) |
+| `list_web_apis()` | `GET /api/v1/web-apis` | Web APIs turned into tools, with their operations (#1139); Admin |
+| `add_web_api(*, body: models.WebAPIInput \| dict[str, Any])` | `POST /api/v1/web-apis` | Add a web API as tools: an OpenAPI description, or a single request; Admin |
+| `preview_web_api(*, body: dict[str, Any])` | `POST /api/v1/web-apis/preview` | Read an OpenAPI description and list the operations it would make into tools |
+| `delete_web_api(id: str)` | `DELETE /api/v1/web-apis/{id}` | Remove a web API, its key, and its tools |
 | `ollama_version()` | `GET /api/version` | Ollama API version |
 | `run_hook(token: str)` | `POST /hooks/{token}` | Start the automation a webhook link belongs to |
 | `mcp_server_get()` | `GET /mcp` | Not supported; the server does not open a stream |

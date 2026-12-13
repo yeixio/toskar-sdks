@@ -19,6 +19,7 @@ from ._generated import models
 from ._generated.codes import CONTRACT_VERSION
 from ._generated.operations import Api, AsyncApi
 from ._sse import aread_events, read_events
+from ._tools import Tool, run_async, run_sync
 
 DEFAULT_URL = "http://127.0.0.1:7331"
 SAFE = {"GET", "HEAD", "OPTIONS"}
@@ -49,7 +50,19 @@ class Done:
     type: Literal["done"] = "done"
 
 
-ChatStreamEvent = Union[Token, Replace, Done]
+@dataclass(frozen=True)
+class ToolCall:
+    """One of your tools ran: what the model asked, and what it returned or
+    the error."""
+
+    name: str
+    arguments: dict[str, Any]
+    result: Any = None
+    error: str | None = None
+    type: Literal["tool_call"] = "tool_call"
+
+
+ChatStreamEvent = Union[Token, Replace, Done, ToolCall]
 """One event of a streamed chat. A failure is raised as a ToskarError instead."""
 
 
@@ -81,7 +94,26 @@ def _body(response: httpx.Response) -> Any:
 
 
 def _chat_body(message: str, fields: dict[str, Any], stream: bool) -> dict[str, Any]:
-    return {**{k: v for k, v in fields.items() if v is not None}, "message": message, "stream": stream}
+    body = {k: v for k, v in fields.items() if v is not None and k != "tools"}
+    if tools := fields.get("tools"):
+        body["client_tools"] = [t.definition() for t in tools]
+    return {**body, "message": message, "stream": stream}
+
+
+def _tools_by_name(fields: dict[str, Any]) -> dict[str, Tool]:
+    return {t.name: t for t in fields.get("tools") or []}
+
+
+def _answer(events: Iterator[ChatStreamEvent]) -> models.ChatAnswer:
+    content, metrics = "", None
+    for e in events:
+        if e.type == "token":
+            content += e.content
+        elif e.type == "replace":
+            content = e.content
+        elif e.type == "done":
+            metrics = e.metrics
+    return models.ChatAnswer(content=content, metrics=metrics)
 
 
 def _stream_event(event: str, data: str, status: int) -> ChatStreamEvent | None:
@@ -192,7 +224,10 @@ class Toskar:
 
     def chat(self, message: str, **fields: Any) -> models.ChatAnswer:
         """Asks once and waits for the whole answer. ``fields`` are the rest of
-        POST /api/v1/chat's body, such as conversation_id or profile_id."""
+        POST /api/v1/chat's body, such as conversation_id or profile_id, and
+        ``tools``: your app's own functions, made with ``tool``."""
+        if fields.get("tools"):
+            return _answer(self.chat_stream(message, **fields))
         response = self._send("POST", "/api/v1/chat", json=_chat_body(message, fields, False))
         return models.ChatAnswer.model_validate(response.json())
 
@@ -206,12 +241,19 @@ class Toskar:
                     print(event.content, end="", flush=True)
         """
         request = self._build("POST", "/api/v1/chat", json=_chat_body(message, fields, True), stream=True)
+        tools = _tools_by_name(fields)
         response = self._http.send(request, stream=True)
         try:
             if response.status_code >= 400:
                 response.read()
                 raise ToskarError.from_body(response.status_code, _body(response))
             for e in read_events(response.iter_lines()):
+                if e.event == "tool_call":
+                    call = json.loads(e.data)
+                    ran = run_sync(tools.get(call["name"]), call["name"], call.get("arguments") or {})
+                    self._send("POST", "/api/v1/chat/tool-results", json={"call_id": call["call_id"], **ran})
+                    yield ToolCall(name=call["name"], arguments=call.get("arguments") or {}, **ran)
+                    continue
                 if (out := _stream_event(e.event, e.data, response.status_code)) is not None:
                     yield out
                     if out.type == "done":
@@ -313,18 +355,35 @@ class AsyncToskar:
 
     async def chat(self, message: str, **fields: Any) -> models.ChatAnswer:
         """Asks once and waits for the whole answer."""
+        if fields.get("tools"):
+            content, metrics = "", None
+            async for e in self.chat_stream(message, **fields):
+                if e.type == "token":
+                    content += e.content
+                elif e.type == "replace":
+                    content = e.content
+                elif e.type == "done":
+                    metrics = e.metrics
+            return models.ChatAnswer(content=content, metrics=metrics)
         response = await self._send("POST", "/api/v1/chat", json=_chat_body(message, fields, False))
         return models.ChatAnswer.model_validate(response.json())
 
     async def chat_stream(self, message: str, **fields: Any) -> AsyncIterator[ChatStreamEvent]:
         """Asks and yields the answer as it's written: Token events, then Done."""
         request = self._build("POST", "/api/v1/chat", json=_chat_body(message, fields, True), stream=True)
+        tools = _tools_by_name(fields)
         response = await self._http.send(request, stream=True)
         try:
             if response.status_code >= 400:
                 await response.aread()
                 raise ToskarError.from_body(response.status_code, _body(response))
             async for e in aread_events(response.aiter_lines()):
+                if e.event == "tool_call":
+                    call = json.loads(e.data)
+                    ran = await run_async(tools.get(call["name"]), call["name"], call.get("arguments") or {})
+                    await self._send("POST", "/api/v1/chat/tool-results", json={"call_id": call["call_id"], **ran})
+                    yield ToolCall(name=call["name"], arguments=call.get("arguments") or {}, **ran)
+                    continue
                 if (out := _stream_event(e.event, e.data, response.status_code)) is not None:
                     yield out
                     if out.type == "done":

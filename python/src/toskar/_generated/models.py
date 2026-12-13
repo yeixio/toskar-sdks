@@ -311,7 +311,7 @@ class AssistantOptions(BaseModel):
     tools: list[str] | None = None
     effort: str | None = None
     """
-    Known values: `auto`, `fast`, `balanced`, `thorough`; others may be added.
+    Known values: `auto`, `fast`, `balanced`, `thorough`, `research`; others may be added.
     """
     placement: str | None = None
     """
@@ -378,6 +378,41 @@ class PersonalStyle(BaseModel):
     """
     Where the person is, such as a town. Used only for questions about nearby places, weather, and directions, and as the start of the places tools when no place is named.
     """
+
+
+class BackupStatusBackup(BaseModel):
+    model_config = ConfigDict(
+        extra='allow',
+        populate_by_name=True,
+    )
+    name: str
+    path: str
+    size: int
+    created_at: AwareDatetime
+
+
+class BackupStatus(BaseModel):
+    model_config = ConfigDict(
+        extra='allow',
+        populate_by_name=True,
+    )
+    folder: str
+    default_folder: str
+    schedule: str
+    """
+    Known values: `off`, `daily`, `weekly`; others may be added.
+    """
+    keep: int
+    """
+    How many backups stay in the folder
+    """
+    has_passphrase: bool
+    running: bool
+    last_success_at: AwareDatetime | None = None
+    last_error: str | None = None
+    last_error_at: AwareDatetime | None = None
+    next_at: AwareDatetime | None = None
+    backups: list[BackupStatusBackup]
 
 
 class ComfyUIInfoDevice(BaseModel):
@@ -1030,6 +1065,10 @@ class Conversation(BaseModel):
     """
     agent:N for an agent's chat; empty for the coordinator's or a chat in no swarm.
     """
+    imported_from: str | None = None
+    """
+    chatgpt, claude, or openwebui for a chat imported from that assistant's export (#1359, contract 1.145).
+    """
     compact_off: bool
     """
     `compact_off` keeps this conversation verbatim: auto-compact never sends its older messages as a summary (contract 1.35, #342).
@@ -1398,6 +1437,136 @@ class SwarmPolicy(BaseModel):
     """
     The most a swarm may run. Empty is 5 for a question and 30 for a task.
     """
+
+
+class WebAPIParam(BaseModel):
+    model_config = ConfigDict(
+        extra='allow',
+        populate_by_name=True,
+    )
+    name: str
+    in_: Annotated[str, Field(alias='in')]
+    """
+    Known values: `path`, `query`, `body`; others may be added.
+    """
+    type: str | None = None
+    description: str | None = None
+    required: bool | None = None
+
+
+class WebAPIOperation(BaseModel):
+    model_config = ConfigDict(
+        extra='allow',
+        populate_by_name=True,
+    )
+    id: str
+    method: str
+    path: str
+    """
+    The path after the base address, with {placeholders}
+    """
+    summary: str
+    description: str | None = None
+    params: list[WebAPIParam] | None = None
+
+
+class WebAPI(BaseModel):
+    """
+    A web API whose operations are tools (#1139). A GET reads; any other method asks first. The key is never returned.
+    """
+
+    model_config = ConfigDict(
+        extra='allow',
+        populate_by_name=True,
+    )
+    id: str
+    name: str
+    base_url: str
+    auth_header: str | None = None
+    has_key: bool
+    local_network: bool | None = None
+    """
+    Calls may go to an address on the local network
+    """
+    operations: list[WebAPIOperation]
+    source: str
+    """
+    Known values: `openapi`, `request`; others may be added.
+    """
+    created_by: str | None = None
+    created_at: AwareDatetime
+
+
+class WebAPISpec(BaseModel):
+    model_config = ConfigDict(
+        extra='allow',
+        populate_by_name=True,
+    )
+    title: str
+    base_url: str
+    auth_header: str | None = None
+    operations: list[WebAPIOperation]
+
+
+class WebAPIInput(BaseModel):
+    model_config = ConfigDict(
+        extra='allow',
+        populate_by_name=True,
+    )
+    name: str | None = None
+    openapi: str | None = None
+    """
+    The OpenAPI 3 or Swagger 2 description, JSON or YAML
+    """
+    operations: list[str] | None = None
+    """
+    Operation ids to keep; empty keeps them all (at most 40)
+    """
+    base_url: str | None = None
+    request: WebAPIOperation | None = None
+    auth_header: str | None = None
+    key: str | None = None
+    """
+    Stored in the secrets directory; never shown again
+    """
+    local_network: bool | None = None
+
+
+class MemoryRestored(BaseModel):
+    model_config = ConfigDict(
+        extra='allow',
+        populate_by_name=True,
+    )
+    undone: int
+
+
+class MemoryChange(BaseModel):
+    """
+    A change Toskar made to memory on its own (#1371): add, edit, or retire, kept or undone.
+    """
+
+    model_config = ConfigDict(
+        extra='allow',
+        populate_by_name=True,
+    )
+    id: str
+    memory_id: str | None = None
+    action: str
+    """
+    Known values: `add`, `edit`, `retire`; others may be added.
+    """
+    before: str | None = None
+    after: str | None = None
+    category: str | None = None
+    project_id: str | None = None
+    conversation_id: str | None = None
+    evidence: str | None = None
+    status: str
+    """
+    Known values: `kept`, `rejected`, `undone`; others may be added.
+    """
+    reason: str | None = None
+    created_at: AwareDatetime
 
 
 class Memory(BaseModel):
@@ -3414,6 +3583,73 @@ class ErrorBody(BaseModel):
     code: str
     message: str
     details: dict[str, Any] | None = None
+
+
+class ClientTool(BaseModel):
+    """
+    A function of the app asking, offered to the model for one turn (contract 1.147,
+    """
+
+    model_config = ConfigDict(
+        extra='allow',
+        populate_by_name=True,
+    )
+    name: Annotated[str, Field(pattern='^[A-Za-z][A-Za-z0-9_]{0,63}$')]
+    description: str
+    """
+    What the model reads to decide when to use it
+    """
+    parameters: dict[str, Any] | None = None
+    """
+    The JSON Schema of its arguments, of type object
+    """
+    read_only: bool | None = None
+    """
+    It only reads; otherwise its call counts as a change
+    """
+
+
+class ClientToolCall(BaseModel):
+    """
+    A tool_call event, asking the app to run one of its client_tools.
+    """
+
+    model_config = ConfigDict(
+        extra='allow',
+        populate_by_name=True,
+    )
+    call_id: str
+    name: str
+    arguments: dict[str, Any]
+
+
+class ClientToolResult(BaseModel):
+    """
+    The result of a tool_call, or the error when it failed.
+    """
+
+    model_config = ConfigDict(
+        extra='allow',
+        populate_by_name=True,
+    )
+    call_id: str
+    result: Any | None = None
+    """
+    Any JSON: an object as it is, text, or another value
+    """
+    error: str | None = None
+
+
+class ClientToolAnswered(BaseModel):
+    """
+    Says the turn has the result.
+    """
+
+    model_config = ConfigDict(
+        extra='allow',
+        populate_by_name=True,
+    )
+    received: bool
 
 
 class ChatStopped(BaseModel):
@@ -5518,6 +5754,113 @@ class TrainingSample(BaseModel):
     content: str
 
 
+class ChatImportPreviewChat(BaseModel):
+    model_config = ConfigDict(
+        extra='allow',
+        populate_by_name=True,
+    )
+    index: int
+    title: str
+    messages: int
+    created_at: AwareDatetime
+    updated_at: AwareDatetime
+
+
+class ChatImportPreview(BaseModel):
+    model_config = ConfigDict(
+        extra='allow',
+        populate_by_name=True,
+    )
+    source: str
+    """
+    Known values: `chatgpt`, `claude`, `openwebui`; others may be added.
+    """
+    messages: int
+    chats: list[ChatImportPreviewChat]
+
+
+class ChatImportResult(BaseModel):
+    model_config = ConfigDict(
+        extra='allow',
+        populate_by_name=True,
+    )
+    source: str
+    imported: int
+    messages: int
+
+
+class ChatMatch(BaseModel):
+    model_config = ConfigDict(
+        extra='allow',
+        populate_by_name=True,
+    )
+    conversation_id: str
+    title: str
+    message_id: str
+    role: str
+    """
+    Known values: `user`, `assistant`; others may be added.
+    """
+    snippet: str
+    """
+    The matching message's text around the words
+    """
+    created_at: AwareDatetime
+
+
+class ChatImports(BaseModel):
+    model_config = ConfigDict(
+        extra='allow',
+        populate_by_name=True,
+    )
+    imported: int
+    removed: int | None = None
+
+
+class Dependency(BaseModel):
+    """
+    A program Toskar installs for a feature (#1564, contract 1.144).
+    """
+
+    model_config = ConfigDict(
+        extra='allow',
+        populate_by_name=True,
+    )
+    id: str
+    """
+    llamacpp, sdcpp, kitten, or reolink-cli.
+    """
+    name: str
+    installed: bool
+    version: str | None = None
+    wanted: str | None = None
+    """
+    The version this Toskar installs
+    """
+    updates: str
+    """
+    Known values: `automatic`, `with_toskar`, `bundled`; others may be added.
+    """
+    state: str
+    """
+    Known values: `current`, `update_ready`, `updating`, `not_installed`, `failed`; others may be added.
+    """
+    can_update: bool
+    checked_at: AwareDatetime | None = None
+    updated_at: AwareDatetime | None = None
+    problem: str | None = None
+
+
+class Dependencies(BaseModel):
+    model_config = ConfigDict(
+        extra='allow',
+        populate_by_name=True,
+    )
+    automatic_updates: bool
+    forced_off: bool | None = None
+    dependencies: list[Dependency]
+
+
 class UpdateStatusLatest(BaseModel):
     """
     The release toskar.ai named at the last successful check.
@@ -6920,6 +7263,23 @@ class Swarm(BaseModel):
     """
     created_at: AwareDatetime
     finished_at: AwareDatetime | None = None
+
+
+class WebAPIList(BaseModel):
+    model_config = ConfigDict(
+        extra='allow',
+        populate_by_name=True,
+    )
+    apis: list[WebAPI]
+
+
+class MemoryLearning(BaseModel):
+    model_config = ConfigDict(
+        extra='allow',
+        populate_by_name=True,
+    )
+    enabled: bool
+    changes: list[MemoryChange]
 
 
 class NotificationDestinationInput(BaseModel):

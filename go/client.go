@@ -172,7 +172,26 @@ func (t *retrying) RoundTrip(r *http.Request) (*http.Response, error) {
 }
 
 // Chat asks once and waits for the whole answer. Stream is set for you.
-func (c *Client) Chat(ctx context.Context, req api.ChatJSONRequestBody) (*api.ChatAnswer, error) {
+// Tools are your app's own functions the model may call meanwhile.
+func (c *Client) Chat(ctx context.Context, req api.ChatJSONRequestBody, tools ...Tool) (*api.ChatAnswer, error) {
+	if len(tools) > 0 {
+		// Your tools run while the answer is written, which needs the stream.
+		var answer api.ChatAnswer
+		for e, err := range c.ChatStream(ctx, req, tools...) {
+			if err != nil {
+				return nil, err
+			}
+			switch e.Type {
+			case "token":
+				answer.Content += e.Content
+			case "replace":
+				answer.Content = e.Content
+			case "done":
+				answer.Metrics = e.Metrics
+			}
+		}
+		return &answer, nil
+	}
 	req.Stream = ptr(false)
 	resp, err := c.post(ctx, "/api/v1/chat", req, "application/json")
 	if err != nil {
@@ -190,14 +209,21 @@ func (c *Client) Chat(ctx context.Context, req api.ChatJSONRequestBody) (*api.Ch
 // piece of the answer (Type "token", Content), a replace with what takes the
 // place of everything so far, empty to take it all back (Type "replace",
 // Content, only when the request asks for Live), or done once it's finished
-// and saved (Type "done", Metrics when the runtime reported them).
+// and saved (Type "done", Metrics when the runtime reported them). With
+// tools, Type "tool_call" says one ran: ToolName, Arguments, and its Result
+// or Error.
 type ChatStreamEvent struct {
-	Type    string
-	Content string
-	Metrics *api.GenerationMetrics
+	Type      string
+	Content   string
+	Metrics   *api.GenerationMetrics
+	ToolName  string
+	Arguments map[string]any
+	Result    any
+	Error     string
 }
 
-// ChatStream asks and yields the answer as it's written: tokens, then done.
+// ChatStream asks and yields the answer as it's written: tokens, then done,
+// and a tool_call each time one of tools ran.
 // A failure is yielded as an *APIError with its code, such as
 // ErrorCodeNoModelInstalled, and ends the stream.
 //
@@ -205,8 +231,9 @@ type ChatStreamEvent struct {
 //		if err != nil { return err }
 //		if e.Type == "token" { fmt.Print(e.Content) }
 //	}
-func (c *Client) ChatStream(ctx context.Context, req api.ChatJSONRequestBody) iter.Seq2[ChatStreamEvent, error] {
+func (c *Client) ChatStream(ctx context.Context, req api.ChatJSONRequestBody, tools ...Tool) iter.Seq2[ChatStreamEvent, error] {
 	return func(yield func(ChatStreamEvent, error) bool) {
+		req = withTools(req, tools)
 		req.Stream = ptr(true)
 		resp, err := c.post(ctx, "/api/v1/chat", req, "text/event-stream")
 		if err != nil {
@@ -220,6 +247,11 @@ func (c *Client) ChatStream(ctx context.Context, req api.ChatJSONRequestBody) it
 				return
 			}
 			switch e.Event {
+			case "tool_call":
+				ran, err := c.runTool(ctx, e.Data, tools)
+				if !yield(ran, err) || err != nil {
+					return
+				}
 			case "token":
 				var t api.ChatToken
 				if err := json.Unmarshal([]byte(e.Data), &t); err != nil {

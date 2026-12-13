@@ -36,8 +36,8 @@ Package api is every route, typed, generated from Toskar Core's API spec; Client
 - [type ChatStreamEvent](<#ChatStreamEvent>)
 - [type Client](<#Client>)
   - [func New\(opts ...Option\) \(\*Client, error\)](<#New>)
-  - [func \(c \*Client\) Chat\(ctx context.Context, req api.ChatJSONRequestBody\) \(\*api.ChatAnswer, error\)](<#Client.Chat>)
-  - [func \(c \*Client\) ChatStream\(ctx context.Context, req api.ChatJSONRequestBody\) iter.Seq2\[ChatStreamEvent, error\]](<#Client.ChatStream>)
+  - [func \(c \*Client\) Chat\(ctx context.Context, req api.ChatJSONRequestBody, tools ...Tool\) \(\*api.ChatAnswer, error\)](<#Client.Chat>)
+  - [func \(c \*Client\) ChatStream\(ctx context.Context, req api.ChatJSONRequestBody, tools ...Tool\) iter.Seq2\[ChatStreamEvent, error\]](<#Client.ChatStream>)
   - [func \(c \*Client\) Events\(ctx context.Context\) iter.Seq2\[api.Event, error\]](<#Client.Events>)
   - [func \(c \*Client\) Path\(\) Path](<#Client.Path>)
   - [func \(c \*Client\) Reconnect\(ctx context.Context\) \(Path, error\)](<#Client.Reconnect>)
@@ -58,6 +58,7 @@ Package api is every route, typed, generated from Toskar Core's API spec; Client
   - [func OpenRecord\(blob \[\]byte, secret, pin string, now time.Time, maxAge time.Duration\) \(\*Record, error\)](<#OpenRecord>)
 - [type Route](<#Route>)
 - [type ServerSentEvent](<#ServerSentEvent>)
+- [type Tool](<#Tool>)
 
 
 ## Constants
@@ -172,6 +173,10 @@ const (
     ErrorCodeDecideFailed = "DECIDE_FAILED"
     // ErrorCodeDeleteFailed: {{detail}}
     ErrorCodeDeleteFailed = "DELETE_FAILED"
+    // ErrorCodeDependencyNotUpdatable: This program is updated with Toskar, so it can't be updated on its own.
+    ErrorCodeDependencyNotUpdatable = "DEPENDENCY_NOT_UPDATABLE"
+    // ErrorCodeDependencyUnknown: There's no dependency called {{id}}.
+    ErrorCodeDependencyUnknown = "DEPENDENCY_UNKNOWN"
     // ErrorCodeDestinationNotFound: That notification destination was removed.
     ErrorCodeDestinationNotFound = "DESTINATION_NOT_FOUND"
     // ErrorCodeDevicesFailed: Couldn't read or change your devices.
@@ -226,6 +231,8 @@ const (
     ErrorCodeHostNotAllowed = "HOST_NOT_ALLOWED"
     // ErrorCodeHuggingfaceTokenInvalid: That isn't a Hugging Face token. Copy a read token from huggingface.co/settings/tokens; it starts with hf_.
     ErrorCodeHuggingfaceTokenInvalid = "HUGGINGFACE_TOKEN_INVALID"
+    // ErrorCodeImportUnknownFormat: This isn't a ChatGPT, Claude, or Open WebUI chat export. Choose the .zip ChatGPT or Claude emailed you, or Open WebUI's exported .json.
+    ErrorCodeImportUnknownFormat = "IMPORT_UNKNOWN_FORMAT"
     // ErrorCodeInstallFailed: {{detail}}
     ErrorCodeInstallFailed = "INSTALL_FAILED"
     // ErrorCodeInternalError: {{detail}}
@@ -704,13 +711,17 @@ const (
     ErrorCodeWarmFailed = "WARM_FAILED"
     // ErrorCodeWebsocketRequired: Live voice needs a WebSocket connection.
     ErrorCodeWebsocketRequired = "WEBSOCKET_REQUIRED"
+    // ErrorCodeWebToolInvalid: {{reason}}
+    ErrorCodeWebToolInvalid = "WEB_TOOL_INVALID"
+    // ErrorCodeWebToolNotFound: There's no such web API. It may have been removed.
+    ErrorCodeWebToolNotFound = "WEB_TOOL_NOT_FOUND"
 )
 ```
 
 <a name="ContractVersion"></a>ContractVersion is the client contract this SDK was built for.
 
 ```go
-const ContractVersion = "1.143"
+const ContractVersion = "1.147"
 ```
 
 <a name="DefaultURL"></a>DefaultURL is this computer's Toskar Core, which needs no key.
@@ -838,15 +849,19 @@ func (e *APIError) Error() string
 
 
 <a name="ChatStreamEvent"></a>
-## type [ChatStreamEvent](<https://github.com/yeixio/toskar-sdks/blob/main/go/client.go#L194-L198>)
+## type [ChatStreamEvent](<https://github.com/yeixio/toskar-sdks/blob/main/go/client.go#L215-L223>)
 
-ChatStreamEvent is one event of a streamed chat: a token with the next piece of the answer \(Type "token", Content\), a replace with what takes the place of everything so far, empty to take it all back \(Type "replace", Content, only when the request asks for Live\), or done once it's finished and saved \(Type "done", Metrics when the runtime reported them\).
+ChatStreamEvent is one event of a streamed chat: a token with the next piece of the answer \(Type "token", Content\), a replace with what takes the place of everything so far, empty to take it all back \(Type "replace", Content, only when the request asks for Live\), or done once it's finished and saved \(Type "done", Metrics when the runtime reported them\). With tools, Type "tool\_call" says one ran: ToolName, Arguments, and its Result or Error.
 
 ```go
 type ChatStreamEvent struct {
-    Type    string
-    Content string
-    Metrics *api.GenerationMetrics
+    Type      string
+    Content   string
+    Metrics   *api.GenerationMetrics
+    ToolName  string
+    Arguments map[string]any
+    Result    any
+    Error     string
 }
 ```
 
@@ -881,22 +896,22 @@ func New(opts ...Option) (*Client, error)
 New connects to Toskar Core.
 
 <a name="Client.Chat"></a>
-### func \(\*Client\) [Chat](<https://github.com/yeixio/toskar-sdks/blob/main/go/client.go#L175>)
+### func \(\*Client\) [Chat](<https://github.com/yeixio/toskar-sdks/blob/main/go/client.go#L176>)
 
 ```go
-func (c *Client) Chat(ctx context.Context, req api.ChatJSONRequestBody) (*api.ChatAnswer, error)
+func (c *Client) Chat(ctx context.Context, req api.ChatJSONRequestBody, tools ...Tool) (*api.ChatAnswer, error)
 ```
 
-Chat asks once and waits for the whole answer. Stream is set for you.
+Chat asks once and waits for the whole answer. Stream is set for you. Tools are your app's own functions the model may call meanwhile.
 
 <a name="Client.ChatStream"></a>
-### func \(\*Client\) [ChatStream](<https://github.com/yeixio/toskar-sdks/blob/main/go/client.go#L208>)
+### func \(\*Client\) [ChatStream](<https://github.com/yeixio/toskar-sdks/blob/main/go/client.go#L234>)
 
 ```go
-func (c *Client) ChatStream(ctx context.Context, req api.ChatJSONRequestBody) iter.Seq2[ChatStreamEvent, error]
+func (c *Client) ChatStream(ctx context.Context, req api.ChatJSONRequestBody, tools ...Tool) iter.Seq2[ChatStreamEvent, error]
 ```
 
-ChatStream asks and yields the answer as it's written: tokens, then done. A failure is yielded as an \*APIError with its code, such as ErrorCodeNoModelInstalled, and ends the stream.
+ChatStream asks and yields the answer as it's written: tokens, then done, and a tool\_call each time one of tools ran. A failure is yielded as an \*APIError with its code, such as ErrorCodeNoModelInstalled, and ends the stream.
 
 ```
 for e, err := range c.ChatStream(ctx, toskar.ChatJSONRequestBody{Message: "Hi"}) {
@@ -906,7 +921,7 @@ for e, err := range c.ChatStream(ctx, toskar.ChatJSONRequestBody{Message: "Hi"})
 ```
 
 <a name="Client.Events"></a>
-### func \(\*Client\) [Events](<https://github.com/yeixio/toskar-sdks/blob/main/go/client.go#L267>)
+### func \(\*Client\) [Events](<https://github.com/yeixio/toskar-sdks/blob/main/go/client.go#L299>)
 
 ```go
 func (c *Client) Events(ctx context.Context) iter.Seq2[api.Event, error]
@@ -933,7 +948,7 @@ func (c *Client) Reconnect(ctx context.Context) (Path, error)
 Reconnect chooses the way in again, as after the network changed, and says which it found.
 
 <a name="Client.Version"></a>
-### func \(\*Client\) [Version](<https://github.com/yeixio/toskar-sdks/blob/main/go/client.go#L306>)
+### func \(\*Client\) [Version](<https://github.com/yeixio/toskar-sdks/blob/main/go/client.go#L338>)
 
 ```go
 func (c *Client) Version(ctx context.Context) (api.VersionResponse, error)
@@ -1114,6 +1129,37 @@ ServerSentEvent is one server\-sent event: its name \("message" without one\) an
 type ServerSentEvent struct {
     Event string
     Data  string
+}
+```
+
+<a name="Tool"></a>
+## type [Tool](<https://github.com/yeixio/toskar-sdks/blob/main/go/tools.go#L29-L36>)
+
+Tool is a function of your app the model can call during a chat \(\#1593\): pass it to Chat or ChatStream. Description is what the model reads to decide when to use it, and Parameters is the JSON Schema of its arguments. What Run returns \(anything that marshals to JSON, or text\) goes back to the model; an error tells the model it failed.
+
+```
+getOrder := toskar.Tool{
+	Name:        "get_order",
+	Description: "An order's items and status, by its number.",
+	Parameters: map[string]any{"type": "object",
+		"properties": map[string]any{"number": map[string]any{"type": "integer"}},
+		"required":   []string{"number"}},
+	ReadOnly: true,
+	Run: func(ctx context.Context, args map[string]any) (any, error) {
+		return orders.Get(int(args["number"].(float64)))
+	},
+}
+answer, err := c.Chat(ctx, toskar.ChatJSONRequestBody{Message: "What's in order 42?"}, getOrder)
+```
+
+```go
+type Tool struct {
+    Name        string
+    Description string
+    Parameters  map[string]any
+    // ReadOnly says it only reads; otherwise its call counts as a change.
+    ReadOnly bool
+    Run      func(ctx context.Context, args map[string]any) (any, error)
 }
 ```
 
