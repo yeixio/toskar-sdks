@@ -12,6 +12,16 @@ Use a one-time link to set a username and password, or a new password, and sign 
 fun acceptInvite(token: String, body: AcceptInviteRequest): Principal
 ```
 
+### acceptMemoryChange(id)
+
+Accept a suggested change to a memory you saved
+
+Learning never changes a memory the person saved on its own; it suggests the change (#1589, contract 1.152). Accepting makes it, and it can then be undone like a learned change.
+
+```kotlin
+fun acceptMemoryChange(id: String): MemoryChange
+```
+
 ### addCompanionDevice(body)
 
 Connect a companion device, such as a watch with its phone
@@ -160,6 +170,14 @@ Stop the setup in progress; what was downloaded is kept and resumed next time
 
 ```kotlin
 fun cancelImageSetup(): ImageSetup
+```
+
+### cancelRestore()
+
+Cancel the backup waiting to be restored (Admin)
+
+```kotlin
+fun cancelRestore(): RestoreStatus
 ```
 
 ### cancelSubscriptionCheckout()
@@ -520,6 +538,14 @@ Deletes the caller's chats among ids, with their messages and files, in one requ
 fun deleteConversations(body: DeleteConversationsRequest): ConversationsDeleted
 ```
 
+### deleteDataMeaning(id, mid)
+
+Forget a saved meaning
+
+```kotlin
+fun deleteDataMeaning(id: String, mid: String): Unit
+```
+
 ### deleteExample(id, eid)
 
 Delete an example
@@ -726,6 +752,14 @@ A device's own key disconnects it, as the apps do when the person removes this c
 
 ```kotlin
 fun disconnectThisDevice(): Unit
+```
+
+### dismissMemoryChange(id)
+
+Turn a suggested change down
+
+```kotlin
+fun dismissMemoryChange(id: String): Unit
 ```
 
 ### dismissModelRating(id)
@@ -942,6 +976,14 @@ How many of your chats were imported (#1359)
 fun getChatImports(): ChatImports
 ```
 
+### getChatShare(id)
+
+A chat's read-only page on the network, empty when it isn't shared (contract 1.153)
+
+```kotlin
+fun getChatShare(id: String): ChatShare
+```
+
 ### getChatTurn(id)
 
 What the chat's running turn has done so far
@@ -1062,6 +1104,14 @@ What image generation has installed, the models on offer, and any setup in progr
 
 ```kotlin
 fun getImageSetup(): ImageSetup
+```
+
+### getImportSuggestions()
+
+The person's latest look through their imported chats for things to remember (#1578)
+
+```kotlin
+fun getImportSuggestions(): MemorySuggestions
 ```
 
 ### getKnowledgeContent(id)
@@ -1348,6 +1398,14 @@ Versions and the kind of computer, and for an Admin Core's last 40 warnings and 
 fun getReport(): DiagnosticsReport
 ```
 
+### getRestoreStatus()
+
+The backup waiting to be restored at Toskar's next start (Admin)
+
+```kotlin
+fun getRestoreStatus(): RestoreStatus
+```
+
 ### getRouteSecret()
 
 The route secret, for a paired device on the home network (#456)
@@ -1384,6 +1442,16 @@ Get settings
 fun getSettings(): JsonObject
 ```
 
+### getSharedChat(token)
+
+A shared chat's page, for anyone on the network with the link (#1585)
+
+Needs no sign-in; the link is the proof. Not reachable from outside the home network. Each opening from another computer is recorded in what left this computer (kind shared_chat).
+
+```kotlin
+fun getSharedChat(token: String): SharedChat
+```
+
 ### getSource()
 
 AGPL corresponding-source offer
@@ -1408,6 +1476,16 @@ One task
 
 ```kotlin
 fun getTask(id: String): Task
+```
+
+### getToolAccess()
+
+Who gets each connected source's tools (Admin)
+
+A source not listed is everyone's. Sources are webapi:<id> and mcp:<id>.
+
+```kotlin
+fun getToolAccess(): ToolAccessList
 ```
 
 ### getTopicAttempts(id, days)
@@ -1454,7 +1532,7 @@ What video generation has installed, the models on offer, and any setup in progr
 fun getVideoSetup(): ImageSetup
 ```
 
-### importChats(body, preview, chats, projectId)
+### importChats(body, preview, chats, projectId, projects)
 
 Import chats from ChatGPT, Claude, or Open WebUI (#1359)
 
@@ -1463,9 +1541,10 @@ The body is the export file itself, ChatGPT's or Claude's .zip (or the conversat
 Parameters:
 
 - `chats`: Comma-separated indices from the preview
+- `projects`: Make the export's projects the caller's, reusing one with the same name; chats the export puts in a project go in it unless project_id names another (#1578, contract 1.155)
 
 ```kotlin
-fun importChats(body: ByteArray, preview: Boolean? = null, chats: String? = null, projectId: String? = null): JsonElement?
+fun importChats(body: ByteArray, preview: Boolean? = null, chats: String? = null, projectId: String? = null, projects: Boolean? = null): JsonElement?
 ```
 
 ### importModel(body, filename, displayName, id)
@@ -1666,6 +1745,22 @@ Parameters:
 fun listConversations(projectId: String? = null, swarmId: String? = null): List<Conversation>
 ```
 
+### listDataMeanings(id)
+
+What words mean in a data source, as Toskar saved them
+
+```kotlin
+fun listDataMeanings(id: String): List<DataMeaning>
+```
+
+### listDataMeaningVersions(id, term)
+
+What a word in a data source meant before, newest first
+
+```kotlin
+fun listDataMeaningVersions(id: String, term: String? = null): List<DataMeaningVersion>
+```
+
 ### listDevices(kind)
 
 The connected services' devices, by kind (#586)
@@ -1702,6 +1797,20 @@ One-step setup's check: every feature (voice, the door, pictures, clips, seeing 
 
 ```kotlin
 fun listFeatures(): List<Feature>
+```
+
+### listFolders(path)
+
+The folders in a folder on this computer, for choosing one (#1581, contract 1.154)
+
+Admin only. Lists folders, never files; hidden folders are left out. With no path, the home folder.
+
+Parameters:
+
+- `path`: A full path, or one starting with ~
+
+```kotlin
+fun listFolders(path: String? = null): FolderList
 ```
 
 ### listJoinTokens()
@@ -2479,6 +2588,14 @@ Read an OpenAPI description and list the operations it would make into tools
 fun previewWebAPI(body: PreviewWebAPIRequest): WebAPISpec
 ```
 
+### putDataMeaning(id, body)
+
+Save what a word means in a data source, replacing what it meant
+
+```kotlin
+fun putDataMeaning(id: String, body: DataMeaningInput): DataMeaning
+```
+
 ### putLicense(xToskarShell, body)
 
 Set Toskar Pro's trial or Unlock (the desktop app only)
@@ -2683,6 +2800,16 @@ Put a built-in profile back to how Toskar ships it
 fun resetProfile(id: String): JsonObject
 ```
 
+### restoreBackup(body)
+
+Restore a backup (Admin)
+
+Unpacks and checks the backup while Toskar runs. It takes the place of this computer's data at the next start, which is right away with restart_now. What it replaces is kept in a pre-restore folder in the data folder.
+
+```kotlin
+fun restoreBackup(body: RestoreInput): RestoreStatus
+```
+
 ### restoreMemory(body)
 
 Undo every learned change kept after a time
@@ -2769,7 +2896,7 @@ fun runAutomation(id: String): AutomationRunInfo
 
 Start a backup now (Admin)
 
-Returns at once with running true; GET /backup shows when it is done. Restoring is toskarctl restore while Toskar is stopped.
+Returns at once with running true; GET /backup shows when it is done. To restore, POST /backup/restore, or toskarctl restore while Toskar is stopped.
 
 ```kotlin
 fun runBackup(): BackupStatus
@@ -2799,7 +2926,7 @@ fun saveComfyWorkflow(body: SaveComfyWorkflowRequest): ComfyWorkflow
 
 Find your chats by what was said in them
 
-Matches the words in q, in any case, against the messages of the caller's chats, and answers each chat once, with its newest matching message and the text around the match, newest first (#1365, contract 1.146). A q shorter than 2 characters answers an empty list.
+Matches the words in q, in any case, against the messages of the caller's chats, and answers each chat once, with its newest matching message and the text around the match, newest first (#1365, contract 1.146). A q shorter than 2 characters answers an empty list. With an embedding model installed, chats about the same thing in other words follow, marked by_meaning (#1585, contract 1.151).
 
 ```kotlin
 fun searchConversations(q: String? = null, limit: Long? = null): List<ChatMatch>
@@ -2859,6 +2986,16 @@ The token is stored in the secrets folder, sent as a Bearer token, and never ret
 
 ```kotlin
 fun setComfyUI(body: SetComfyUIRequest): ComfyUIStatus
+```
+
+### setDependencyUpdates(id, body)
+
+Turn automatic updates on or off for one dependency (#1574)
+
+For llama.cpp and reolink-cli, which Toskar updates by itself as it starts and weekly. off keeps the installed version until Update now or automatic again; the dependency_updates setting still turns them all off. Admins only (contract 1.149).
+
+```kotlin
+fun setDependencyUpdates(id: String, body: DependencyPatch): Dependency
 ```
 
 ### setExternalServer(body)
@@ -3047,6 +3184,16 @@ Parameters:
 fun setTestPrompts(id: String, body: SetTestPromptsRequest): List<EvalPrompt>
 ```
 
+### setToolAccess(body)
+
+Set who gets one source's tools (Admin)
+
+who is everyone (removes the rule), admins, or chosen (Admins and the people and profiles listed).
+
+```kotlin
+fun setToolAccess(body: ToolAccessInput): ToolAccessList
+```
+
 ### setToolEnabled(id, body)
 
 Turn a tool on or off
@@ -3063,6 +3210,16 @@ Starts installing every missing need that this computer, or a paired one, can in
 
 ```kotlin
 fun setUpFeature(id: String): Feature
+```
+
+### shareChat(id)
+
+Share a chat as a read-only page on the network, or get the link it has (#1585)
+
+Members and Visitors need the share_chats capability, off until an Admin allows it.
+
+```kotlin
+fun shareChat(id: String): ChatShare
 ```
 
 ### showMessageVersion(id, mid)
@@ -3151,6 +3308,14 @@ Install stable-diffusion.cpp and an image model in the background
 fun startImageSetup(body: StartImageSetupRequest): ImageSetup
 ```
 
+### startImportSuggestions()
+
+Look through the person's imported chats with the main model for things to remember; nothing is saved (#1578)
+
+```kotlin
+fun startImportSuggestions(): MemorySuggestions
+```
+
 ### startModel(id, body)
 
 Load a model
@@ -3209,6 +3374,14 @@ Install stable-diffusion.cpp and a video model in the background
 fun startVideoSetup(body: StartVideoSetupRequest): ImageSetup
 ```
 
+### startWebAPISignIn(id)
+
+Start signing in to a web API that uses OAuth's authorization code grant (#1593); Admin
+
+```kotlin
+fun startWebAPISignIn(id: String): WebAPISignIn
+```
+
 ### stopChat(body)
 
 Stop a conversation's running turn
@@ -3223,6 +3396,14 @@ Unload a model instance
 
 ```kotlin
 fun stopModel(id: String, body: StopModelRequest? = null): OK
+```
+
+### stopSharingChat(id)
+
+Switch a chat's share link off
+
+```kotlin
+fun stopSharingChat(id: String): Unit
 ```
 
 ### stopSwarm(id)
@@ -3421,7 +3602,7 @@ fun updateKnowledgeSource(id: String, body: UpdateKnowledgeSourceRequest): Knowl
 
 ### updateMCPServer(id, body)
 
-Change enabled, allow_sampling, always_offer, keywords, or per-tool policies (allow, ask, default)
+Change enabled, allow_sampling, always_offer, share_paired, keywords, or per-tool policies (allow, ask, default)
 
 ```kotlin
 fun updateMCPServer(id: String, body: JsonObject? = null): Unit
@@ -3489,12 +3670,30 @@ Admins only (contract 1.129).
 fun updateVoicePersona(id: String, body: VoicePersona): VoicePersonas
 ```
 
+### updateWebAPI(id, body)
+
+Change an added web API (name, address, key, which operations only read)
+
+```kotlin
+fun updateWebAPI(id: String, body: WebAPIPatch): WebAPI
+```
+
 ### uploadArtifact(body)
 
 Upload a file to attach to a chat (up to 25 MB)
 
 ```kotlin
 fun uploadArtifact(body: UploadArtifactRequest): Artifact
+```
+
+### uploadBackup(body)
+
+Send a backup file to restore (Admin)
+
+The body is the .toskarbackup file itself. Returns the path to give POST /backup/restore; the copy is removed once it's restored.
+
+```kotlin
+fun uploadBackup(body: ByteArray): UploadedBackup
 ```
 
 ### useImageBuild(body)
@@ -3545,4 +3744,12 @@ Starts loading, in the background, the model a chat on the profile would use, an
 
 ```kotlin
 fun warmModel(body: WarmModelRequest? = null): ModelWarmResponse
+```
+
+### webAPISignInCallback(state, code, error)
+
+Where the provider sends the Admin's browser back after signing in to a web API (#1593); Admin. Redirects to Tools.
+
+```kotlin
+fun webAPISignInCallback(state: String? = null, code: String? = null, error: String? = null): Unit
 ```
