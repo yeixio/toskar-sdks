@@ -61,6 +61,7 @@ The codes Toskar Core and the SDK answer errors with, as `ToskarException.Code`,
 | `ErrorCodes.DELETE_FAILED` | {{detail}} |
 | `ErrorCodes.DEPENDENCY_NOT_UPDATABLE` | This program is updated with Toskar, so it can't be updated on its own. |
 | `ErrorCodes.DEPENDENCY_UNKNOWN` | There's no dependency called {{id}}. |
+| `ErrorCodes.DEPENDENCY_UPDATES_INVALID` | Choose automatic or off for this program's updates. |
 | `ErrorCodes.DESTINATION_NOT_FOUND` | That notification destination was removed. |
 | `ErrorCodes.DEVICES_FAILED` | Couldn't read or change your devices. |
 | `ErrorCodes.DEVICE_LIMIT` | You have {{limit}} connected devices, the most you can. Disconnect one first. |
@@ -168,6 +169,7 @@ The codes Toskar Core and the SDK answer errors with, as `ToskarException.Code`,
 | `ErrorCodes.NOT_A_FOLDER` | There's no folder at that path on this computer. Use its full path. |
 | `ErrorCodes.NOT_FOUND` | {{detail}} |
 | `ErrorCodes.NOT_IMPLEMENTED` | {{detail}} |
+| `ErrorCodes.NO_IMPORTED_CHATS` | There are no imported chats to look through. |
 | `ErrorCodes.NO_MODEL_ASSIGNED` | No model is chosen for this. Install one in Models, or choose one in the profile. |
 | `ErrorCodes.NO_MODEL_INSTALLED` | No model is installed yet. Install one in Models to start chatting. |
 | `ErrorCodes.NO_PASSWORD` | You don't sign in with a password here. |

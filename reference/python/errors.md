@@ -67,6 +67,7 @@ except ToskarError as err:
 | `DELETE_FAILED` |  |
 | `DEPENDENCY_NOT_UPDATABLE` | This program is updated with Toskar, so it can't be updated on its own. |
 | `DEPENDENCY_UNKNOWN` | There's no dependency called {{id}}. |
+| `DEPENDENCY_UPDATES_INVALID` | Choose automatic or off for this program's updates. |
 | `DESTINATION_NOT_FOUND` | That notification destination was removed. |
 | `DEVICES_FAILED` | Couldn't read or change your devices. |
 | `DEVICE_LIMIT` | You have {{limit}} connected devices, the most you can. Disconnect one first. |
@@ -174,6 +175,7 @@ except ToskarError as err:
 | `NOT_A_FOLDER` | There's no folder at that path on this computer. Use its full path. |
 | `NOT_FOUND` |  |
 | `NOT_IMPLEMENTED` |  |
+| `NO_IMPORTED_CHATS` | There are no imported chats to look through. |
 | `NO_MODEL_ASSIGNED` | No model is chosen for this. Install one in Models, or choose one in the profile. |
 | `NO_MODEL_INSTALLED` | No model is installed yet. Install one in Models to start chatting. |
 | `NO_PASSWORD` | You don't sign in with a password here. |
