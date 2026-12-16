@@ -2,7 +2,7 @@
   "openapi": "3.0.3",
   "info": {
     "title": "Toskar Control Plane API",
-    "version": "1.147",
+    "version": "1.159",
     "description": "Local AI control plane API for Toskar, its OpenAI-compatible routes, and its MCP server. On the default loopback bind no key is needed. When the daemon listens on any other address, every /api/v1, /v1, and /mcp route needs Authorization: Bearer YOUR_API_KEY; /about and /source do not. Errors are {\"error\": {\"code\", \"message\", \"details\"}}. docs/api.md describes the behavior of each route."
   },
   "servers": [
@@ -831,7 +831,7 @@
             "application/json": {
               "schema": {
                 "type": "object",
-                "description": "Capability ids (files, pictures_in, make_pictures, make_video, voice, web, knowledge, knowledge_add, automations, changing_tools, choose_model, remote_access) to true (allowed) or false.",
+                "description": "Capability ids (files, pictures_in, make_pictures, make_video, voice, web, knowledge, knowledge_add, automations, changing_tools, choose_model, remote_access, share_chats) to true (allowed) or false.",
                 "additionalProperties": {
                   "type": "boolean"
                 }
@@ -3133,7 +3133,7 @@
     "/api/v1/conversations/search": {
       "get": {
         "summary": "Find your chats by what was said in them",
-        "description": "Matches the words in q, in any case, against the messages of the caller's chats, and answers each chat once, with its newest matching message and the text around the match, newest first (#1365, contract 1.146). A q shorter than 2 characters answers an empty list.",
+        "description": "Matches the words in q, in any case, against the messages of the caller's chats, and answers each chat once, with its newest matching message and the text around the match, newest first (#1365, contract 1.146). A q shorter than 2 characters answers an empty list. With an embedding model installed, chats about the same thing in other words follow, marked by_meaning (#1585, contract 1.151).",
         "operationId": "searchConversations",
         "tags": [
           "Conversations"
@@ -3897,7 +3897,7 @@
         }
       },
       "patch": {
-        "summary": "Change enabled, allow_sampling, always_offer, keywords, or per-tool policies (allow, ask, default)",
+        "summary": "Change enabled, allow_sampling, always_offer, share_paired, keywords, or per-tool policies (allow, ask, default)",
         "operationId": "updateMCPServer",
         "tags": [
           "Tools"
@@ -4746,6 +4746,78 @@
         }
       }
     },
+    "/api/v1/dependencies/{id}": {
+      "patch": {
+        "summary": "Turn automatic updates on or off for one dependency (#1574)",
+        "operationId": "setDependencyUpdates",
+        "tags": [
+          "Settings"
+        ],
+        "description": "For llama.cpp and reolink-cli, which Toskar updates by itself as it starts and weekly. off keeps the installed version until Update now or automatic again; the dependency_updates setting still turns them all off. Admins only (contract 1.149).",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/DependencyPatch"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "The dependency",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Dependency"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "DEPENDENCY_UPDATES_INVALID",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "DEPENDENCY_UNKNOWN",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "DEPENDENCY_NOT_UPDATABLE, for one a Toskar update brings",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/api/v1/dependencies/{id}/update": {
       "post": {
         "summary": "Update one dependency now (#1564)",
@@ -4787,6 +4859,56 @@
           },
           "409": {
             "description": "DEPENDENCY_NOT_UPDATABLE, for one a Toskar update brings",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/imports/chats/suggestions": {
+      "get": {
+        "summary": "The person's latest look through their imported chats for things to remember (#1578)",
+        "operationId": "getImportSuggestions",
+        "tags": [
+          "Conversations"
+        ],
+        "responses": {
+          "200": {
+            "description": "The look, and what it found so far",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/MemorySuggestions"
+                }
+              }
+            }
+          }
+        }
+      },
+      "post": {
+        "summary": "Look through the person's imported chats with the main model for things to remember; nothing is saved (#1578)",
+        "operationId": "startImportSuggestions",
+        "tags": [
+          "Conversations"
+        ],
+        "responses": {
+          "202": {
+            "description": "Started, or already running",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/MemorySuggestions"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "No imported chats, or no main model",
             "content": {
               "application/json": {
                 "schema": {
@@ -4847,6 +4969,14 @@
             "schema": {
               "type": "string"
             }
+          },
+          {
+            "name": "projects",
+            "in": "query",
+            "schema": {
+              "type": "boolean"
+            },
+            "description": "Make the export's projects the caller's, reusing one with the same name; chats the export puts in a project go in it unless project_id names another (#1578, contract 1.155)"
           }
         ],
         "requestBody": {
@@ -6843,7 +6973,7 @@
     "/api/v1/backup/run": {
       "post": {
         "summary": "Start a backup now (Admin)",
-        "description": "Returns at once with running true; GET /backup shows when it is done. Restoring is toskarctl restore while Toskar is stopped.",
+        "description": "Returns at once with running true; GET /backup shows when it is done. To restore, POST /backup/restore, or toskarctl restore while Toskar is stopped.",
         "operationId": "runBackup",
         "tags": [
           "Settings"
@@ -6861,6 +6991,131 @@
           },
           "400": {
             "description": "No passphrase is set"
+          },
+          "403": {
+            "description": "Needs the admin role"
+          }
+        }
+      }
+    },
+    "/api/v1/backup/restore": {
+      "get": {
+        "summary": "The backup waiting to be restored at Toskar's next start (Admin)",
+        "operationId": "getRestoreStatus",
+        "tags": [
+          "Settings"
+        ],
+        "responses": {
+          "200": {
+            "description": "Staged or not",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/RestoreStatus"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Needs the admin role"
+          }
+        }
+      },
+      "post": {
+        "summary": "Restore a backup (Admin)",
+        "description": "Unpacks and checks the backup while Toskar runs. It takes the place of this computer's data at the next start, which is right away with restart_now. What it replaces is kept in a pre-restore folder in the data folder.",
+        "operationId": "restoreBackup",
+        "tags": [
+          "Settings"
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/RestoreInput"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Staged",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/RestoreStatus"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "No such file, a wrong passphrase, or a damaged backup",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Needs the admin role"
+          }
+        }
+      },
+      "delete": {
+        "summary": "Cancel the backup waiting to be restored (Admin)",
+        "operationId": "cancelRestore",
+        "tags": [
+          "Settings"
+        ],
+        "responses": {
+          "200": {
+            "description": "Nothing staged",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/RestoreStatus"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Needs the admin role"
+          }
+        }
+      }
+    },
+    "/api/v1/backup/upload": {
+      "post": {
+        "summary": "Send a backup file to restore (Admin)",
+        "description": "The body is the .toskarbackup file itself. Returns the path to give POST /backup/restore; the copy is removed once it's restored.",
+        "operationId": "uploadBackup",
+        "tags": [
+          "Settings"
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/octet-stream": {
+              "schema": {
+                "type": "string",
+                "format": "binary"
+              }
+            }
+          }
+        },
+        "responses": {
+          "201": {
+            "description": "Kept",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/UploadedBackup"
+                }
+              }
+            }
           },
           "403": {
             "description": "Needs the admin role"
@@ -8363,6 +8618,23 @@
                     "type": "string",
                     "description": "Known values: `auto`, `fast`, `balanced`, `thorough`, `research`; others may be added."
                   },
+                  "research_sources": {
+                    "type": "string",
+                    "description": "Where research effort looks: the web only, or the connected knowledge only; left out, both (#1583, contract 1.156) Known values: `web`, `knowledge`; others may be added."
+                  },
+                  "research_plan_first": {
+                    "type": "boolean",
+                    "description": "With research effort, answer with the planned questions only, in a research-plan block, to edit before the research starts (#1583, contract 1.157)"
+                  },
+                  "research_plan": {
+                    "type": "array",
+                    "maxItems": 8,
+                    "items": {
+                      "type": "string",
+                      "maxLength": 300
+                    },
+                    "description": "With research effort, the questions to research, as the person edited them, instead of the planner's (#1583, contract 1.157)"
+                  },
                   "temperature": {
                     "type": "number",
                     "minimum": 0,
@@ -8794,6 +9066,215 @@
               "application/json": {
                 "schema": {
                   "$ref": "#/components/schemas/Conversation"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/conversations/{id}/share": {
+      "get": {
+        "summary": "A chat's read-only page on the network, empty when it isn't shared (contract 1.153)",
+        "operationId": "getChatShare",
+        "tags": [
+          "Conversations"
+        ],
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "The share link, or an empty object",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ChatShare"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Not the caller's chat",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        }
+      },
+      "post": {
+        "summary": "Share a chat as a read-only page on the network, or get the link it has (#1585)",
+        "description": "Members and Visitors need the share_chats capability, off until an Admin allows it.",
+        "operationId": "shareChat",
+        "tags": [
+          "Conversations"
+        ],
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "The share link",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ChatShare"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "share_chats is off for the caller (CAPABILITY_OFF)",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Not the caller's chat",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        }
+      },
+      "delete": {
+        "summary": "Switch a chat's share link off",
+        "operationId": "stopSharingChat",
+        "tags": [
+          "Conversations"
+        ],
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "204": {
+            "description": "Switched off"
+          },
+          "404": {
+            "description": "Not the caller's chat",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/folders": {
+      "get": {
+        "summary": "The folders in a folder on this computer, for choosing one (#1581, contract 1.154)",
+        "description": "Admin only. Lists folders, never files; hidden folders are left out. With no path, the home folder.",
+        "operationId": "listFolders",
+        "tags": [
+          "Settings"
+        ],
+        "parameters": [
+          {
+            "name": "path",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "string"
+            },
+            "description": "A full path, or one starting with ~"
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "The folders",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/FolderList"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Not a folder on this computer (NOT_A_FOLDER)",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/shared/{token}": {
+      "get": {
+        "summary": "A shared chat's page, for anyone on the network with the link (#1585)",
+        "description": "Needs no sign-in; the link is the proof. Not reachable from outside the home network. Each opening from another computer is recorded in what left this computer (kind shared_chat).",
+        "operationId": "getSharedChat",
+        "tags": [
+          "Conversations"
+        ],
+        "security": [],
+        "parameters": [
+          {
+            "name": "token",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "The chat's title and messages",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SharedChat"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "No such link, or it was switched off",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
                 }
               }
             }
@@ -10404,11 +10885,15 @@
                 "properties": {
                   "openapi": {
                     "type": "string"
+                  },
+                  "openapi_url": {
+                    "type": "string",
+                    "description": "Where to read the description instead"
+                  },
+                  "local_network": {
+                    "type": "boolean"
                   }
-                },
-                "required": [
-                  "openapi"
-                ]
+                }
               }
             }
           }
@@ -10437,7 +10922,154 @@
         }
       }
     },
+    "/api/v1/web-apis/oauth/callback": {
+      "get": {
+        "summary": "Where the provider sends the Admin's browser back after signing in to a web API (#1593); Admin. Redirects to Tools.",
+        "operationId": "webAPISignInCallback",
+        "tags": [
+          "Tools"
+        ],
+        "parameters": [
+          {
+            "name": "state",
+            "in": "query",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "code",
+            "in": "query",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "error",
+            "in": "query",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "303": {
+            "description": "Back to Tools, with signed_in or sign_in_error"
+          }
+        }
+      }
+    },
+    "/api/v1/web-apis/{id}/oauth/start": {
+      "post": {
+        "summary": "Start signing in to a web API that uses OAuth's authorization code grant (#1593); Admin",
+        "operationId": "startWebAPISignIn",
+        "tags": [
+          "Tools"
+        ],
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Where to send the browser",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/WebAPISignIn"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "The API doesn't sign in in the browser",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Not found",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/api/v1/web-apis/{id}": {
+      "patch": {
+        "summary": "Change an added web API (name, address, key, which operations only read)",
+        "operationId": "updateWebAPI",
+        "tags": [
+          "Tools"
+        ],
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/WebAPIPatch"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "The changed API",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/WebAPI"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Not a change Toskar can make",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Not found",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        }
+      },
       "delete": {
         "summary": "Remove a web API, its key, and its tools",
         "operationId": "deleteWebAPI",
@@ -10643,6 +11275,102 @@
           },
           "400": {
             "description": "Not a kept change",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Not found",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/memory/changes/{id}/accept": {
+      "post": {
+        "summary": "Accept a suggested change to a memory you saved",
+        "description": "Learning never changes a memory the person saved on its own; it suggests the change (#1589, contract 1.152). Accepting makes it, and it can then be undone like a learned change.",
+        "operationId": "acceptMemoryChange",
+        "tags": [
+          "Memory"
+        ],
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Made",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/MemoryChange"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Not a suggestion",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Not found",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/memory/changes/{id}/dismiss": {
+      "post": {
+        "summary": "Turn a suggested change down",
+        "operationId": "dismissMemoryChange",
+        "tags": [
+          "Memory"
+        ],
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "204": {
+            "description": "Dismissed"
+          },
+          "400": {
+            "description": "Not a suggestion",
             "content": {
               "application/json": {
                 "schema": {
@@ -11789,6 +12517,213 @@
         }
       }
     },
+    "/api/v1/knowledge/sources/{id}/meanings": {
+      "get": {
+        "summary": "What words mean in a data source, as Toskar saved them",
+        "operationId": "listDataMeanings",
+        "tags": [
+          "Knowledge"
+        ],
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Saved meanings, oldest first",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "array",
+                  "items": {
+                    "$ref": "#/components/schemas/DataMeaning"
+                  }
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Not found",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        }
+      },
+      "put": {
+        "summary": "Save what a word means in a data source, replacing what it meant",
+        "operationId": "putDataMeaning",
+        "tags": [
+          "Knowledge"
+        ],
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/DataMeaningInput"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "The saved meaning",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/DataMeaning"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "No word or meaning, or too long",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Not found",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/knowledge/sources/{id}/meanings/versions": {
+      "get": {
+        "summary": "What a word in a data source meant before, newest first",
+        "operationId": "listDataMeaningVersions",
+        "tags": [
+          "Knowledge"
+        ],
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "term",
+            "in": "query",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Earlier meanings; saving one again brings it back",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "array",
+                  "items": {
+                    "$ref": "#/components/schemas/DataMeaningVersion"
+                  }
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "No word given",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Not found",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/knowledge/sources/{id}/meanings/{mid}": {
+      "delete": {
+        "summary": "Forget a saved meaning",
+        "operationId": "deleteDataMeaning",
+        "tags": [
+          "Knowledge"
+        ],
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "mid",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "204": {
+            "description": "Forgotten"
+          },
+          "404": {
+            "description": "Not found",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/api/v1/knowledge/sources/{id}/refresh": {
       "post": {
         "summary": "Reindex a source; a failure is recorded on the source",
@@ -11960,6 +12895,74 @@
                 }
               }
             }
+          }
+        }
+      }
+    },
+    "/api/v1/tools/access": {
+      "get": {
+        "summary": "Who gets each connected source's tools (Admin)",
+        "description": "A source not listed is everyone's. Sources are webapi:<id> and mcp:<id>.",
+        "operationId": "getToolAccess",
+        "tags": [
+          "Tools"
+        ],
+        "responses": {
+          "200": {
+            "description": "Rules by source",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ToolAccessList"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Needs the admin role"
+          }
+        }
+      },
+      "put": {
+        "summary": "Set who gets one source's tools (Admin)",
+        "description": "who is everyone (removes the rule), admins, or chosen (Admins and the people and profiles listed).",
+        "operationId": "setToolAccess",
+        "tags": [
+          "Tools"
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ToolAccessInput"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Rules by source",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ToolAccessList"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Not a connected source, or an unknown who",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Needs the admin role"
           }
         }
       }
@@ -15856,6 +16859,62 @@
           }
         }
       },
+      "UploadedBackup": {
+        "type": "object",
+        "description": "Where an uploaded backup was kept, for POST /backup/restore.",
+        "required": [
+          "path"
+        ],
+        "properties": {
+          "path": {
+            "type": "string"
+          }
+        }
+      },
+      "RestoreInput": {
+        "type": "object",
+        "required": [
+          "path",
+          "passphrase"
+        ],
+        "properties": {
+          "path": {
+            "type": "string",
+            "description": "A backup file on this computer"
+          },
+          "passphrase": {
+            "type": "string"
+          },
+          "restart_now": {
+            "type": "boolean",
+            "description": "Start Toskar again as soon as the backup is ready"
+          }
+        }
+      },
+      "RestoreStatus": {
+        "type": "object",
+        "required": [
+          "staged"
+        ],
+        "properties": {
+          "staged": {
+            "type": "boolean"
+          },
+          "created_at": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "version": {
+            "type": "string"
+          },
+          "files": {
+            "type": "integer"
+          },
+          "restarting": {
+            "type": "boolean"
+          }
+        }
+      },
       "BackupStatus": {
         "type": "object",
         "required": [
@@ -15902,6 +16961,10 @@
           "next_at": {
             "type": "string",
             "format": "date-time"
+          },
+          "same_disk": {
+            "type": "boolean",
+            "description": "True when the folder is on the disk Toskar's data is on, so a failed disk loses both (#1581)."
           },
           "backups": {
             "type": "array",
@@ -17072,6 +18135,113 @@
         "type": "object",
         "additionalProperties": true
       },
+      "FolderList": {
+        "type": "object",
+        "description": "The folders in a folder on this computer (#1581).",
+        "required": [
+          "path",
+          "folders"
+        ],
+        "properties": {
+          "path": {
+            "type": "string"
+          },
+          "parent": {
+            "type": "string",
+            "description": "Empty at the top"
+          },
+          "home": {
+            "type": "string"
+          },
+          "folders": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "required": [
+                "name",
+                "path"
+              ],
+              "properties": {
+                "name": {
+                  "type": "string"
+                },
+                "path": {
+                  "type": "string"
+                }
+              }
+            }
+          },
+          "more": {
+            "type": "boolean",
+            "description": "There were more than were listed"
+          }
+        }
+      },
+      "ChatShare": {
+        "type": "object",
+        "description": "A chat's read-only page on the network (#1585, contract 1.153); no token when it isn't shared.",
+        "properties": {
+          "token": {
+            "type": "string"
+          },
+          "path": {
+            "type": "string",
+            "description": "Where it opens on this computer, such as /s/<token>"
+          },
+          "created_at": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "url": {
+            "type": "string",
+            "description": "The link others on the network open, such as http://192.168.1.20:7331/s/<token>"
+          },
+          "reachable": {
+            "type": "boolean",
+            "description": "False while this computer answers only itself, so the link opens nowhere else yet"
+          }
+        }
+      },
+      "SharedChat": {
+        "type": "object",
+        "description": "What a share link shows.",
+        "required": [
+          "title",
+          "messages"
+        ],
+        "properties": {
+          "title": {
+            "type": "string"
+          },
+          "messages": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/SharedMessage"
+            }
+          }
+        }
+      },
+      "SharedMessage": {
+        "type": "object",
+        "required": [
+          "role",
+          "content",
+          "created_at"
+        ],
+        "properties": {
+          "role": {
+            "type": "string",
+            "description": "Known values: `user`, `assistant`; others may be added."
+          },
+          "content": {
+            "type": "string"
+          },
+          "created_at": {
+            "type": "string",
+            "format": "date-time"
+          }
+        }
+      },
       "Conversation": {
         "type": "object",
         "description": "A chat thread.",
@@ -17864,6 +19034,80 @@
           }
         }
       },
+      "ToolAccess": {
+        "type": "object",
+        "required": [
+          "who"
+        ],
+        "properties": {
+          "who": {
+            "type": "string",
+            "description": "Known values: `everyone`, `admins`, `chosen`; others may be added."
+          },
+          "people": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          },
+          "profiles": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          },
+          "changed_by": {
+            "type": "string"
+          },
+          "changed_at": {
+            "type": "string",
+            "format": "date-time"
+          }
+        }
+      },
+      "ToolAccessInput": {
+        "type": "object",
+        "required": [
+          "source",
+          "who"
+        ],
+        "properties": {
+          "source": {
+            "type": "string",
+            "description": "webapi:<id> or mcp:<id>"
+          },
+          "who": {
+            "type": "string",
+            "description": "Known values: `everyone`, `admins`, `chosen`; others may be added."
+          },
+          "people": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          },
+          "profiles": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          }
+        }
+      },
+      "ToolAccessList": {
+        "type": "object",
+        "required": [
+          "sources"
+        ],
+        "properties": {
+          "sources": {
+            "type": "object",
+            "additionalProperties": {
+              "$ref": "#/components/schemas/ToolAccess"
+            }
+          }
+        }
+      },
       "WebAPIList": {
         "type": "object",
         "required": [
@@ -17933,12 +19177,16 @@
             "items": {
               "$ref": "#/components/schemas/WebAPIParam"
             }
+          },
+          "risk": {
+            "type": "string",
+            "description": "Overrides what the method says Known values: `read`, `write`; others may be added."
           }
         }
       },
       "WebAPI": {
         "type": "object",
-        "description": "A web API whose operations are tools (#1139). A GET reads; any other method asks first. The key is never returned.",
+        "description": "A web API whose operations are tools (#1139). A GET reads and any other method asks first, unless an operation is marked otherwise. The key is never returned.",
         "required": [
           "id",
           "name",
@@ -17960,6 +19208,10 @@
           },
           "auth_header": {
             "type": "string"
+          },
+          "auth_query": {
+            "type": "string",
+            "description": "The query parameter the key goes in, instead of a header"
           },
           "has_key": {
             "type": "boolean"
@@ -17984,6 +19236,111 @@
           "created_at": {
             "type": "string",
             "format": "date-time"
+          },
+          "version": {
+            "type": "integer",
+            "description": "Changes since it was added, starting at 1"
+          },
+          "updated_by": {
+            "type": "string"
+          },
+          "updated_at": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "oauth": {
+            "$ref": "#/components/schemas/WebAPIOAuth"
+          }
+        }
+      },
+      "WebAPIOAuth": {
+        "type": "object",
+        "description": "OAuth 2.0 for a web API's calls (#1593). The client secret and tokens are never returned.",
+        "required": [
+          "grant",
+          "token_url",
+          "client_id",
+          "connected"
+        ],
+        "properties": {
+          "grant": {
+            "type": "string",
+            "description": "Known values: `client_credentials`, `authorization_code`; others may be added."
+          },
+          "auth_url": {
+            "type": "string",
+            "description": "The provider's sign-in address, for authorization_code"
+          },
+          "token_url": {
+            "type": "string"
+          },
+          "client_id": {
+            "type": "string"
+          },
+          "scopes": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          },
+          "connected": {
+            "type": "boolean",
+            "description": "A token was had: at once for client_credentials, after signing in for authorization_code"
+          },
+          "connected_by": {
+            "type": "string"
+          },
+          "connected_at": {
+            "type": "string",
+            "format": "date-time"
+          }
+        }
+      },
+      "WebAPIOAuthInput": {
+        "type": "object",
+        "required": [
+          "grant",
+          "token_url",
+          "client_id"
+        ],
+        "properties": {
+          "grant": {
+            "type": "string",
+            "description": "Known values: `client_credentials`, `authorization_code`; others may be added."
+          },
+          "auth_url": {
+            "type": "string"
+          },
+          "token_url": {
+            "type": "string"
+          },
+          "client_id": {
+            "type": "string"
+          },
+          "client_secret": {
+            "type": "string",
+            "description": "Stored in the secrets directory; never shown again. Left out on a change, the one kept stays."
+          },
+          "scopes": {
+            "type": "string",
+            "description": "Separated by spaces or commas"
+          }
+        }
+      },
+      "WebAPISignIn": {
+        "type": "object",
+        "required": [
+          "url",
+          "redirect_uri"
+        ],
+        "properties": {
+          "url": {
+            "type": "string",
+            "description": "Where to send the Admin's browser to sign in"
+          },
+          "redirect_uri": {
+            "type": "string",
+            "description": "The address the provider sends the browser back to; register it with the app"
           }
         }
       },
@@ -18002,6 +19359,9 @@
             "type": "string"
           },
           "auth_header": {
+            "type": "string"
+          },
+          "auth_query": {
             "type": "string"
           },
           "operations": {
@@ -18038,12 +19398,68 @@
           "auth_header": {
             "type": "string"
           },
+          "auth_query": {
+            "type": "string"
+          },
           "key": {
             "type": "string",
             "description": "Stored in the secrets directory; never shown again"
           },
           "local_network": {
             "type": "boolean"
+          },
+          "openapi_url": {
+            "type": "string",
+            "description": "Where to read the description, when openapi is empty"
+          },
+          "risks": {
+            "type": "object",
+            "additionalProperties": {
+              "type": "string",
+              "description": "Known values: `read`, `write`; others may be added."
+            },
+            "description": "Operations marked read or write, by id"
+          },
+          "oauth": {
+            "$ref": "#/components/schemas/WebAPIOAuthInput"
+          }
+        }
+      },
+      "WebAPIPatch": {
+        "type": "object",
+        "description": "Fields left out stay as they are. key \"-\" removes the key.",
+        "properties": {
+          "name": {
+            "type": "string"
+          },
+          "base_url": {
+            "type": "string"
+          },
+          "auth_header": {
+            "type": "string"
+          },
+          "auth_query": {
+            "type": "string"
+          },
+          "key": {
+            "type": "string"
+          },
+          "local_network": {
+            "type": "boolean"
+          },
+          "risks": {
+            "type": "object",
+            "additionalProperties": {
+              "type": "string",
+              "description": "Known values: `read`, `write`; others may be added."
+            }
+          },
+          "oauth": {
+            "$ref": "#/components/schemas/WebAPIOAuthInput"
+          },
+          "no_oauth": {
+            "type": "boolean",
+            "description": "Stop using OAuth and drop its secrets"
           }
         }
       },
@@ -18116,7 +19532,7 @@
           },
           "status": {
             "type": "string",
-            "description": "Known values: `kept`, `rejected`, `undone`; others may be added."
+            "description": "suggested is a change to a memory the person saved, made only if they accept it (#1589, contract 1.152); dismissed is one they turned down Known values: `kept`, `rejected`, `undone`, `suggested`, `dismissed`; others may be added."
           },
           "reason": {
             "type": "string"
@@ -23508,6 +24924,7 @@
           "keywords",
           "name",
           "running",
+          "share_paired",
           "status",
           "tools",
           "where"
@@ -23595,6 +25012,10 @@
           },
           "always_offer": {
             "type": "boolean"
+          },
+          "share_paired": {
+            "type": "boolean",
+            "description": "The paired computers offer this source's tools, and their calls run on this computer (#1593)."
           },
           "keywords": {
             "type": "array",
@@ -24230,6 +25651,14 @@
           "error": {
             "type": "string",
             "description": "Why their certificate couldn't be used, so Toskar's own is."
+          },
+          "key_exchange": {
+            "type": "string",
+            "description": "How the asking connection agreed its keys, such as X25519MLKEM768 (#1569). Empty over plain HTTP."
+          },
+          "post_quantum": {
+            "type": "boolean",
+            "description": "The asking connection's key exchange resists a future quantum computer (hybrid ML-KEM)."
           }
         }
       },
@@ -24922,6 +26351,29 @@
                 "updated_at": {
                   "type": "string",
                   "format": "date-time"
+                },
+                "project": {
+                  "type": "string",
+                  "description": "The export's project the chat was in"
+                }
+              }
+            }
+          },
+          "projects": {
+            "type": "array",
+            "description": "The export's projects: Claude's by name (its export doesn't say which chats were in them), ChatGPT's unnamed ones as ChatGPT project 1, 2… with their chats",
+            "items": {
+              "type": "object",
+              "required": [
+                "name",
+                "chats"
+              ],
+              "properties": {
+                "name": {
+                  "type": "string"
+                },
+                "chats": {
+                  "type": "integer"
                 }
               }
             }
@@ -24944,6 +26396,10 @@
           },
           "messages": {
             "type": "integer"
+          },
+          "projects": {
+            "type": "integer",
+            "description": "How many projects the import made"
           }
         }
       },
@@ -24979,6 +26435,10 @@
           "created_at": {
             "type": "string",
             "format": "date-time"
+          },
+          "by_meaning": {
+            "type": "boolean",
+            "description": "A match on what the chat was about, from the installed embedding model, rather than on its words (#1585, contract 1.151)"
           }
         }
       },
@@ -24993,6 +26453,64 @@
           },
           "removed": {
             "type": "integer"
+          }
+        }
+      },
+      "MemorySuggestion": {
+        "type": "object",
+        "description": "Something to remember found in imported chats (#1578, contract 1.150). Only shown; the person saves the ones they choose.",
+        "required": [
+          "content",
+          "evidence",
+          "conversation_id"
+        ],
+        "properties": {
+          "content": {
+            "type": "string"
+          },
+          "category": {
+            "type": "string"
+          },
+          "evidence": {
+            "type": "string",
+            "description": "The person's words it rests on"
+          },
+          "conversation_id": {
+            "type": "string"
+          },
+          "title": {
+            "type": "string"
+          }
+        }
+      },
+      "MemorySuggestions": {
+        "type": "object",
+        "required": [
+          "state",
+          "read",
+          "total",
+          "suggestions"
+        ],
+        "properties": {
+          "state": {
+            "type": "string",
+            "description": "Known values: `idle`, `running`, `done`, `failed`; others may be added."
+          },
+          "read": {
+            "type": "integer",
+            "description": "Imported chats looked through so far"
+          },
+          "total": {
+            "type": "integer"
+          },
+          "suggestions": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/MemorySuggestion"
+            }
+          },
+          "problem": {
+            "type": "string"
           }
         }
       },
@@ -25028,7 +26546,7 @@
           },
           "updates": {
             "type": "string",
-            "description": "Known values: `automatic`, `with_toskar`, `bundled`; others may be added."
+            "description": "off is an automatic one turned off for itself (#1574, contract 1.149). Known values: `automatic`, `off`, `with_toskar`, `bundled`; others may be added."
           },
           "state": {
             "type": "string",
@@ -25047,6 +26565,19 @@
           },
           "problem": {
             "type": "string"
+          }
+        }
+      },
+      "DependencyPatch": {
+        "type": "object",
+        "description": "Turns automatic updates on or off for one dependency (#1574, contract 1.149).",
+        "required": [
+          "updates"
+        ],
+        "properties": {
+          "updates": {
+            "type": "string",
+            "description": "Known values: `automatic`, `off`; others may be added."
           }
         }
       },
@@ -25916,6 +27447,81 @@
           },
           "unread": {
             "type": "integer"
+          }
+        }
+      },
+      "DataMeaning": {
+        "type": "object",
+        "description": "What a word, column or code means in a data source.",
+        "required": [
+          "id",
+          "source_id",
+          "term",
+          "meaning",
+          "created_at"
+        ],
+        "properties": {
+          "id": {
+            "type": "string"
+          },
+          "source_id": {
+            "type": "string"
+          },
+          "term": {
+            "type": "string"
+          },
+          "meaning": {
+            "type": "string"
+          },
+          "created_at": {
+            "type": "string",
+            "format": "date-time"
+          }
+        }
+      },
+      "DataMeaningVersion": {
+        "type": "object",
+        "description": "What a word meant before it was changed or forgotten.",
+        "required": [
+          "id",
+          "term",
+          "meaning",
+          "changed_at"
+        ],
+        "properties": {
+          "id": {
+            "type": "string"
+          },
+          "term": {
+            "type": "string"
+          },
+          "meaning": {
+            "type": "string"
+          },
+          "forgotten": {
+            "type": "boolean",
+            "description": "The word was forgotten, not changed"
+          },
+          "changed_at": {
+            "type": "string",
+            "format": "date-time"
+          }
+        }
+      },
+      "DataMeaningInput": {
+        "type": "object",
+        "required": [
+          "term",
+          "meaning"
+        ],
+        "properties": {
+          "term": {
+            "type": "string",
+            "maxLength": 100
+          },
+          "meaning": {
+            "type": "string",
+            "maxLength": 1000
           }
         }
       },

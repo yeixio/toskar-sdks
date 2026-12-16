@@ -177,6 +177,8 @@ const (
     ErrorCodeDependencyNotUpdatable = "DEPENDENCY_NOT_UPDATABLE"
     // ErrorCodeDependencyUnknown: There's no dependency called {{id}}.
     ErrorCodeDependencyUnknown = "DEPENDENCY_UNKNOWN"
+    // ErrorCodeDependencyUpdatesInvalid: Choose automatic or off for this program's updates.
+    ErrorCodeDependencyUpdatesInvalid = "DEPENDENCY_UPDATES_INVALID"
     // ErrorCodeDestinationNotFound: That notification destination was removed.
     ErrorCodeDestinationNotFound = "DESTINATION_NOT_FOUND"
     // ErrorCodeDevicesFailed: Couldn't read or change your devices.
@@ -391,6 +393,8 @@ const (
     ErrorCodeNotFound = "NOT_FOUND"
     // ErrorCodeNotImplemented: {{detail}}
     ErrorCodeNotImplemented = "NOT_IMPLEMENTED"
+    // ErrorCodeNoImportedChats: There are no imported chats to look through.
+    ErrorCodeNoImportedChats = "NO_IMPORTED_CHATS"
     // ErrorCodeNoModelAssigned: No model is chosen for this. Install one in Models, or choose one in the profile.
     ErrorCodeNoModelAssigned = "NO_MODEL_ASSIGNED"
     // ErrorCodeNoModelInstalled: No model is installed yet. Install one in Models to start chatting.
@@ -721,7 +725,7 @@ const (
 <a name="ContractVersion"></a>ContractVersion is the client contract this SDK was built for.
 
 ```go
-const ContractVersion = "1.147"
+const ContractVersion = "1.159"
 ```
 
 <a name="DefaultURL"></a>DefaultURL is this computer's Toskar Core, which needs no key.

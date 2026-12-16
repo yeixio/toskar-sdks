@@ -4,7 +4,7 @@
 package ai.toskar
 
 /** The client contract this SDK was built for. */
-public const val CONTRACT_VERSION: String = "1.147"
+public const val CONTRACT_VERSION: String = "1.159"
 
 /**
  * The codes Toskar Core answers errors with, for [ToskarException.code]. A
@@ -175,6 +175,9 @@ public object ErrorCodes {
 
     /** There's no dependency called {{id}}. */
     public const val DEPENDENCY_UNKNOWN: String = "DEPENDENCY_UNKNOWN"
+
+    /** Choose automatic or off for this program's updates. */
+    public const val DEPENDENCY_UPDATES_INVALID: String = "DEPENDENCY_UPDATES_INVALID"
 
     /** That notification destination was removed. */
     public const val DESTINATION_NOT_FOUND: String = "DESTINATION_NOT_FOUND"
@@ -496,6 +499,9 @@ public object ErrorCodes {
 
     /** {{detail}} */
     public const val NOT_IMPLEMENTED: String = "NOT_IMPLEMENTED"
+
+    /** There are no imported chats to look through. */
+    public const val NO_IMPORTED_CHATS: String = "NO_IMPORTED_CHATS"
 
     /** No model is chosen for this. Install one in Models, or choose one in the profile. */
     public const val NO_MODEL_ASSIGNED: String = "NO_MODEL_ASSIGNED"
