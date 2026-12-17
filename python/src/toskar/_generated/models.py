@@ -380,6 +380,46 @@ class PersonalStyle(BaseModel):
     """
 
 
+class UploadedBackup(BaseModel):
+    """
+    Where an uploaded backup was kept, for POST /backup/restore.
+    """
+
+    model_config = ConfigDict(
+        extra='allow',
+        populate_by_name=True,
+    )
+    path: str
+
+
+class RestoreInput(BaseModel):
+    model_config = ConfigDict(
+        extra='allow',
+        populate_by_name=True,
+    )
+    path: str
+    """
+    A backup file on this computer
+    """
+    passphrase: str
+    restart_now: bool | None = None
+    """
+    Start Toskar again as soon as the backup is ready
+    """
+
+
+class RestoreStatus(BaseModel):
+    model_config = ConfigDict(
+        extra='allow',
+        populate_by_name=True,
+    )
+    staged: bool
+    created_at: AwareDatetime | None = None
+    version: str | None = None
+    files: int | None = None
+    restarting: bool | None = None
+
+
 class BackupStatusBackup(BaseModel):
     model_config = ConfigDict(
         extra='allow',
@@ -412,6 +452,10 @@ class BackupStatus(BaseModel):
     last_error: str | None = None
     last_error_at: AwareDatetime | None = None
     next_at: AwareDatetime | None = None
+    same_disk: bool | None = None
+    """
+    True when the folder is on the disk Toskar's data is on, so a failed disk loses both (#1581).
+    """
     backups: list[BackupStatusBackup]
 
 
@@ -1032,6 +1076,75 @@ class BenchmarkJob(BaseModel):
     )
 
 
+class FolderListFolder(BaseModel):
+    model_config = ConfigDict(
+        extra='allow',
+        populate_by_name=True,
+    )
+    name: str
+    path: str
+
+
+class FolderList(BaseModel):
+    """
+    The folders in a folder on this computer (#1581).
+    """
+
+    model_config = ConfigDict(
+        extra='allow',
+        populate_by_name=True,
+    )
+    path: str
+    parent: str | None = None
+    """
+    Empty at the top
+    """
+    home: str | None = None
+    folders: list[FolderListFolder]
+    more: bool | None = None
+    """
+    There were more than were listed
+    """
+
+
+class ChatShare(BaseModel):
+    """
+    A chat's read-only page on the network (#1585, contract 1.153); no token when it isn't shared.
+    """
+
+    model_config = ConfigDict(
+        extra='allow',
+        populate_by_name=True,
+    )
+    token: str | None = None
+    path: str | None = None
+    """
+    Where it opens on this computer, such as /s/<token>
+    """
+    created_at: AwareDatetime | None = None
+    url: str | None = None
+    """
+    The link others on the network open, such as http://192.168.1.20:7331/s/<token>
+    """
+    reachable: bool | None = None
+    """
+    False while this computer answers only itself, so the link opens nowhere else yet
+    """
+
+
+class SharedMessage(BaseModel):
+    model_config = ConfigDict(
+        extra='allow',
+        populate_by_name=True,
+    )
+    role: str
+    """
+    Known values: `user`, `assistant`; others may be added.
+    """
+    content: str
+    created_at: AwareDatetime
+
+
 class Conversation(BaseModel):
     """
     A chat thread.
@@ -1439,6 +1552,46 @@ class SwarmPolicy(BaseModel):
     """
 
 
+class ToolAccess(BaseModel):
+    model_config = ConfigDict(
+        extra='allow',
+        populate_by_name=True,
+    )
+    who: str
+    """
+    Known values: `everyone`, `admins`, `chosen`; others may be added.
+    """
+    people: list[str] | None = None
+    profiles: list[str] | None = None
+    changed_by: str | None = None
+    changed_at: AwareDatetime | None = None
+
+
+class ToolAccessInput(BaseModel):
+    model_config = ConfigDict(
+        extra='allow',
+        populate_by_name=True,
+    )
+    source: str
+    """
+    webapi:<id> or mcp:<id>
+    """
+    who: str
+    """
+    Known values: `everyone`, `admins`, `chosen`; others may be added.
+    """
+    people: list[str] | None = None
+    profiles: list[str] | None = None
+
+
+class ToolAccessList(BaseModel):
+    model_config = ConfigDict(
+        extra='allow',
+        populate_by_name=True,
+    )
+    sources: dict[str, ToolAccess]
+
+
 class WebAPIParam(BaseModel):
     model_config = ConfigDict(
         extra='allow',
@@ -1468,33 +1621,75 @@ class WebAPIOperation(BaseModel):
     summary: str
     description: str | None = None
     params: list[WebAPIParam] | None = None
-
-
-class WebAPI(BaseModel):
+    risk: str | None = None
     """
-    A web API whose operations are tools (#1139). A GET reads; any other method asks first. The key is never returned.
+    Overrides what the method says Known values: `read`, `write`; others may be added.
+    """
+
+
+class WebAPIOAuth(BaseModel):
+    """
+    OAuth 2.0 for a web API's calls (#1593). The client secret and tokens are never returned.
     """
 
     model_config = ConfigDict(
         extra='allow',
         populate_by_name=True,
     )
-    id: str
-    name: str
-    base_url: str
-    auth_header: str | None = None
-    has_key: bool
-    local_network: bool | None = None
+    grant: str
     """
-    Calls may go to an address on the local network
+    Known values: `client_credentials`, `authorization_code`; others may be added.
     """
-    operations: list[WebAPIOperation]
-    source: str
+    auth_url: str | None = None
     """
-    Known values: `openapi`, `request`; others may be added.
+    The provider's sign-in address, for authorization_code
     """
-    created_by: str | None = None
-    created_at: AwareDatetime
+    token_url: str
+    client_id: str
+    scopes: list[str] | None = None
+    connected: bool
+    """
+    A token was had: at once for client_credentials, after signing in for authorization_code
+    """
+    connected_by: str | None = None
+    connected_at: AwareDatetime | None = None
+
+
+class WebAPIOAuthInput(BaseModel):
+    model_config = ConfigDict(
+        extra='allow',
+        populate_by_name=True,
+    )
+    grant: str
+    """
+    Known values: `client_credentials`, `authorization_code`; others may be added.
+    """
+    auth_url: str | None = None
+    token_url: str
+    client_id: str
+    client_secret: str | None = None
+    """
+    Stored in the secrets directory; never shown again. Left out on a change, the one kept stays.
+    """
+    scopes: str | None = None
+    """
+    Separated by spaces or commas
+    """
+
+
+class WebAPISignIn(BaseModel):
+    model_config = ConfigDict(
+        extra='allow',
+        populate_by_name=True,
+    )
+    url: str
+    """
+    Where to send the Admin's browser to sign in
+    """
+    redirect_uri: str
+    """
+    The address the provider sends the browser back to; register it with the app
+    """
 
 
 class WebAPISpec(BaseModel):
@@ -1505,6 +1700,7 @@ class WebAPISpec(BaseModel):
     title: str
     base_url: str
     auth_header: str | None = None
+    auth_query: str | None = None
     operations: list[WebAPIOperation]
 
 
@@ -1525,11 +1721,44 @@ class WebAPIInput(BaseModel):
     base_url: str | None = None
     request: WebAPIOperation | None = None
     auth_header: str | None = None
+    auth_query: str | None = None
     key: str | None = None
     """
     Stored in the secrets directory; never shown again
     """
     local_network: bool | None = None
+    openapi_url: str | None = None
+    """
+    Where to read the description, when openapi is empty
+    """
+    risks: dict[str, str] | None = None
+    """
+    Operations marked read or write, by id
+    """
+    oauth: WebAPIOAuthInput | None = None
+
+
+class WebAPIPatch(BaseModel):
+    """
+    Fields left out stay as they are. key "-" removes the key.
+    """
+
+    model_config = ConfigDict(
+        extra='allow',
+        populate_by_name=True,
+    )
+    name: str | None = None
+    base_url: str | None = None
+    auth_header: str | None = None
+    auth_query: str | None = None
+    key: str | None = None
+    local_network: bool | None = None
+    risks: dict[str, str] | None = None
+    oauth: WebAPIOAuthInput | None = None
+    no_oauth: bool | None = None
+    """
+    Stop using OAuth and drop its secrets
+    """
 
 
 class MemoryRestored(BaseModel):
@@ -1563,7 +1792,7 @@ class MemoryChange(BaseModel):
     evidence: str | None = None
     status: str
     """
-    Known values: `kept`, `rejected`, `undone`; others may be added.
+    suggested is a change to a memory the person saved, made only if they accept it (#1589, contract 1.152); dismissed is one they turned down Known values: `kept`, `rejected`, `undone`, `suggested`, `dismissed`; others may be added.
     """
     reason: str | None = None
     created_at: AwareDatetime
@@ -4977,6 +5206,10 @@ class MCPServer(BaseModel):
     enabled: bool
     allow_sampling: bool
     always_offer: bool
+    share_paired: bool
+    """
+    The paired computers offer this source's tools, and their calls run on this computer (#1593).
+    """
     keywords: list[str]
     status: str
     """
@@ -5367,6 +5600,14 @@ class TLSInfo(BaseModel):
     error: str | None = None
     """
     Why their certificate couldn't be used, so Toskar's own is.
+    """
+    key_exchange: str | None = None
+    """
+    How the asking connection agreed its keys, such as X25519MLKEM768 (#1569). Empty over plain HTTP.
+    """
+    post_quantum: bool | None = None
+    """
+    The asking connection's key exchange resists a future quantum computer (hybrid ML-KEM).
     """
 
 
@@ -5764,6 +6005,19 @@ class ChatImportPreviewChat(BaseModel):
     messages: int
     created_at: AwareDatetime
     updated_at: AwareDatetime
+    project: str | None = None
+    """
+    The export's project the chat was in
+    """
+
+
+class ChatImportPreviewProject(BaseModel):
+    model_config = ConfigDict(
+        extra='allow',
+        populate_by_name=True,
+    )
+    name: str
+    chats: int
 
 
 class ChatImportPreview(BaseModel):
@@ -5777,6 +6031,10 @@ class ChatImportPreview(BaseModel):
     """
     messages: int
     chats: list[ChatImportPreviewChat]
+    projects: list[ChatImportPreviewProject] | None = None
+    """
+    The export's projects: Claude's by name (its export doesn't say which chats were in them), ChatGPT's unnamed ones as ChatGPT project 1, 2… with their chats
+    """
 
 
 class ChatImportResult(BaseModel):
@@ -5787,6 +6045,10 @@ class ChatImportResult(BaseModel):
     source: str
     imported: int
     messages: int
+    projects: int | None = None
+    """
+    How many projects the import made
+    """
 
 
 class ChatMatch(BaseModel):
@@ -5806,6 +6068,10 @@ class ChatMatch(BaseModel):
     The matching message's text around the words
     """
     created_at: AwareDatetime
+    by_meaning: bool | None = None
+    """
+    A match on what the chat was about, from the installed embedding model, rather than on its words (#1585, contract 1.151)
+    """
 
 
 class ChatImports(BaseModel):
@@ -5815,6 +6081,43 @@ class ChatImports(BaseModel):
     )
     imported: int
     removed: int | None = None
+
+
+class MemorySuggestion(BaseModel):
+    """
+    Something to remember found in imported chats (#1578, contract 1.150). Only shown; the person saves the ones they choose.
+    """
+
+    model_config = ConfigDict(
+        extra='allow',
+        populate_by_name=True,
+    )
+    content: str
+    category: str | None = None
+    evidence: str
+    """
+    The person's words it rests on
+    """
+    conversation_id: str
+    title: str | None = None
+
+
+class MemorySuggestions(BaseModel):
+    model_config = ConfigDict(
+        extra='allow',
+        populate_by_name=True,
+    )
+    state: str
+    """
+    Known values: `idle`, `running`, `done`, `failed`; others may be added.
+    """
+    read: int
+    """
+    Imported chats looked through so far
+    """
+    total: int
+    suggestions: list[MemorySuggestion]
+    problem: str | None = None
 
 
 class Dependency(BaseModel):
@@ -5839,7 +6142,7 @@ class Dependency(BaseModel):
     """
     updates: str
     """
-    Known values: `automatic`, `with_toskar`, `bundled`; others may be added.
+    off is an automatic one turned off for itself (#1574, contract 1.149). Known values: `automatic`, `off`, `with_toskar`, `bundled`; others may be added.
     """
     state: str
     """
@@ -5849,6 +6152,21 @@ class Dependency(BaseModel):
     checked_at: AwareDatetime | None = None
     updated_at: AwareDatetime | None = None
     problem: str | None = None
+
+
+class DependencyPatch(BaseModel):
+    """
+    Turns automatic updates on or off for one dependency (#1574, contract 1.149).
+    """
+
+    model_config = ConfigDict(
+        extra='allow',
+        populate_by_name=True,
+    )
+    updates: str
+    """
+    Known values: `automatic`, `off`; others may be added.
+    """
 
 
 class Dependencies(BaseModel):
@@ -6443,6 +6761,50 @@ class NotificationList(BaseModel):
     )
     notifications: list[Notification]
     unread: int
+
+
+class DataMeaning(BaseModel):
+    """
+    What a word, column or code means in a data source.
+    """
+
+    model_config = ConfigDict(
+        extra='allow',
+        populate_by_name=True,
+    )
+    id: str
+    source_id: str
+    term: str
+    meaning: str
+    created_at: AwareDatetime
+
+
+class DataMeaningVersion(BaseModel):
+    """
+    What a word meant before it was changed or forgotten.
+    """
+
+    model_config = ConfigDict(
+        extra='allow',
+        populate_by_name=True,
+    )
+    id: str
+    term: str
+    meaning: str
+    forgotten: bool | None = None
+    """
+    The word was forgotten, not changed
+    """
+    changed_at: AwareDatetime
+
+
+class DataMeaningInput(BaseModel):
+    model_config = ConfigDict(
+        extra='allow',
+        populate_by_name=True,
+    )
+    term: Annotated[str, Field(max_length=100)]
+    meaning: Annotated[str, Field(max_length=1000)]
 
 
 class SourceText(BaseModel):
@@ -7139,6 +7501,19 @@ class Model(BaseModel):
     """
 
 
+class SharedChat(BaseModel):
+    """
+    What a share link shows.
+    """
+
+    model_config = ConfigDict(
+        extra='allow',
+        populate_by_name=True,
+    )
+    title: str
+    messages: list[SharedMessage]
+
+
 class Error(BaseModel):
     """
     Wraps ErrorBody for JSON responses.
@@ -7265,12 +7640,42 @@ class Swarm(BaseModel):
     finished_at: AwareDatetime | None = None
 
 
-class WebAPIList(BaseModel):
+class WebAPI(BaseModel):
+    """
+    A web API whose operations are tools (#1139). A GET reads and any other method asks first, unless an operation is marked otherwise. The key is never returned.
+    """
+
     model_config = ConfigDict(
         extra='allow',
         populate_by_name=True,
     )
-    apis: list[WebAPI]
+    id: str
+    name: str
+    base_url: str
+    auth_header: str | None = None
+    auth_query: str | None = None
+    """
+    The query parameter the key goes in, instead of a header
+    """
+    has_key: bool
+    local_network: bool | None = None
+    """
+    Calls may go to an address on the local network
+    """
+    operations: list[WebAPIOperation]
+    source: str
+    """
+    Known values: `openapi`, `request`; others may be added.
+    """
+    created_by: str | None = None
+    created_at: AwareDatetime
+    version: int | None = None
+    """
+    Changes since it was added, starting at 1
+    """
+    updated_by: str | None = None
+    updated_at: AwareDatetime | None = None
+    oauth: WebAPIOAuth | None = None
 
 
 class MemoryLearning(BaseModel):
@@ -7923,6 +8328,14 @@ class Message(BaseModel):
     """
     The versions of this point in the chat, when a retry or an edit made more than one.
     """
+
+
+class WebAPIList(BaseModel):
+    model_config = ConfigDict(
+        extra='allow',
+        populate_by_name=True,
+    )
+    apis: list[WebAPI]
 
 
 class StoreShelf(BaseModel):

@@ -250,13 +250,37 @@ public class Api internal constructor(private val toskar: Toskar) {
     public fun setBackup(body: SetBackupRequest): BackupStatus =
         toskar.call("PUT", "/api/v1/backup", listOf(), body = toskar.json(body))
 
+    /** The backup waiting to be restored at Toskar's next start (Admin) */
+    public fun getRestoreStatus(): RestoreStatus =
+        toskar.call("GET", "/api/v1/backup/restore", listOf())
+
+    /**
+     * Restore a backup (Admin)
+     *
+     * Unpacks and checks the backup while Toskar runs. It takes the place of this computer's data at the next start, which is right away with restart_now. What it replaces is kept in a pre-restore folder in the data folder.
+     */
+    public fun restoreBackup(body: RestoreInput): RestoreStatus =
+        toskar.call("POST", "/api/v1/backup/restore", listOf(), body = toskar.json(body))
+
+    /** Cancel the backup waiting to be restored (Admin) */
+    public fun cancelRestore(): RestoreStatus =
+        toskar.call("DELETE", "/api/v1/backup/restore", listOf())
+
     /**
      * Start a backup now (Admin)
      *
-     * Returns at once with running true; GET /backup shows when it is done. Restoring is toskarctl restore while Toskar is stopped.
+     * Returns at once with running true; GET /backup shows when it is done. To restore, POST /backup/restore, or toskarctl restore while Toskar is stopped.
      */
     public fun runBackup(): BackupStatus =
         toskar.call("POST", "/api/v1/backup/run", listOf())
+
+    /**
+     * Send a backup file to restore (Admin)
+     *
+     * The body is the .toskarbackup file itself. Returns the path to give POST /backup/restore; the copy is removed once it's restored.
+     */
+    public fun uploadBackup(body: ByteArray): UploadedBackup =
+        toskar.call("POST", "/api/v1/backup/upload", listOf(), body = toskar.raw(body, "application/octet-stream"))
 
     /** List recent benchmark jobs */
     public fun listBenchmarks(): List<JsonObject> =
@@ -409,7 +433,7 @@ public class Api internal constructor(private val toskar: Toskar) {
     /**
      * Find your chats by what was said in them
      *
-     * Matches the words in q, in any case, against the messages of the caller's chats, and answers each chat once, with its newest matching message and the text around the match, newest first (#1365, contract 1.146). A q shorter than 2 characters answers an empty list.
+     * Matches the words in q, in any case, against the messages of the caller's chats, and answers each chat once, with its newest matching message and the text around the match, newest first (#1365, contract 1.146). A q shorter than 2 characters answers an empty list. With an embedding model installed, chats about the same thing in other words follow, marked by_meaning (#1585, contract 1.151).
      */
     @JvmOverloads
     public fun searchConversations(q: String? = null, limit: Long? = null): List<ChatMatch> =
@@ -448,6 +472,22 @@ public class Api internal constructor(private val toskar: Toskar) {
     public fun showMessageVersion(id: String, mid: String): List<Message> =
         toskar.call("PUT", "/api/v1/conversations/{id}/messages/{mid}/shown", listOf(id, mid))
 
+    /** A chat's read-only page on the network, empty when it isn't shared (contract 1.153) */
+    public fun getChatShare(id: String): ChatShare =
+        toskar.call("GET", "/api/v1/conversations/{id}/share", listOf(id))
+
+    /**
+     * Share a chat as a read-only page on the network, or get the link it has (#1585)
+     *
+     * Members and Visitors need the share_chats capability, off until an Admin allows it.
+     */
+    public fun shareChat(id: String): ChatShare =
+        toskar.call("POST", "/api/v1/conversations/{id}/share", listOf(id))
+
+    /** Switch a chat's share link off */
+    public fun stopSharingChat(id: String): Unit =
+        toskar.call("DELETE", "/api/v1/conversations/{id}/share", listOf(id))
+
     /**
      * A chat's auto-compact summary (#342)
      *
@@ -475,6 +515,14 @@ public class Api internal constructor(private val toskar: Toskar) {
      */
     public fun getDependencies(): Dependencies =
         toskar.call("GET", "/api/v1/dependencies", listOf())
+
+    /**
+     * Turn automatic updates on or off for one dependency (#1574)
+     *
+     * For llama.cpp and reolink-cli, which Toskar updates by itself as it starts and weekly. off keeps the installed version until Update now or automatic again; the dependency_updates setting still turns them all off. Admins only (contract 1.149).
+     */
+    public fun setDependencyUpdates(id: String, body: DependencyPatch): Dependency =
+        toskar.call("PATCH", "/api/v1/dependencies/{id}", listOf(id), body = toskar.json(body))
 
     /**
      * Update one dependency now (#1564)
@@ -603,6 +651,17 @@ public class Api internal constructor(private val toskar: Toskar) {
     public fun setUpFeature(id: String): Feature =
         toskar.call("POST", "/api/v1/features/{id}/setup", listOf(id))
 
+    /**
+     * The folders in a folder on this computer, for choosing one (#1581, contract 1.154)
+     *
+     * Admin only. Lists folders, never files; hidden folders are left out. With no path, the home folder.
+     *
+     * @param path A full path, or one starting with ~
+     */
+    @JvmOverloads
+    public fun listFolders(path: String? = null): FolderList =
+        toskar.call("GET", "/api/v1/folders", listOf(), query = listOf("path" to path))
+
     /** Local hardware inventory */
     public fun getHardware(): JsonObject =
         toskar.call("GET", "/api/v1/hardware", listOf())
@@ -645,10 +704,11 @@ public class Api internal constructor(private val toskar: Toskar) {
      * The body is the export file itself, ChatGPT's or Claude's .zip (or the conversations.json in it) or Open WebUI's .json, up to 4 GB. It's read on this computer. With preview=true it answers with what's in it and saves nothing. Otherwise it saves the chats at the indices the preview gave (chats, comma-separated; all when empty) as the caller's own, with their dates, marked with imported_from, in project_id when given (contract 1.145).
      *
      * @param chats Comma-separated indices from the preview
+     * @param projects Make the export's projects the caller's, reusing one with the same name; chats the export puts in a project go in it unless project_id names another (#1578, contract 1.155)
      */
     @JvmOverloads
-    public fun importChats(body: ByteArray, preview: Boolean? = null, chats: String? = null, projectId: String? = null): JsonElement? =
-        toskar.call("POST", "/api/v1/imports/chats", listOf(), query = listOf("preview" to preview, "chats" to chats, "project_id" to projectId), body = toskar.raw(body, "application/octet-stream"))
+    public fun importChats(body: ByteArray, preview: Boolean? = null, chats: String? = null, projectId: String? = null, projects: Boolean? = null): JsonElement? =
+        toskar.call("POST", "/api/v1/imports/chats", listOf(), query = listOf("preview" to preview, "chats" to chats, "project_id" to projectId, "projects" to projects), body = toskar.raw(body, "application/octet-stream"))
 
     /**
      * Remove your imported chats (#1359)
@@ -658,6 +718,14 @@ public class Api internal constructor(private val toskar: Toskar) {
     @JvmOverloads
     public fun removeImportedChats(source: String? = null): ChatImports =
         toskar.call("DELETE", "/api/v1/imports/chats", listOf(), query = listOf("source" to source))
+
+    /** The person's latest look through their imported chats for things to remember (#1578) */
+    public fun getImportSuggestions(): MemorySuggestions =
+        toskar.call("GET", "/api/v1/imports/chats/suggestions", listOf())
+
+    /** Look through the person's imported chats with the main model for things to remember; nothing is saved (#1578) */
+    public fun startImportSuggestions(): MemorySuggestions =
+        toskar.call("POST", "/api/v1/imports/chats/suggestions", listOf())
 
     /** What a one-time sign-in link is for (#206) */
     public fun peekInvite(token: String): Invite =
@@ -711,6 +779,23 @@ public class Api internal constructor(private val toskar: Toskar) {
     /** The text of a pasted or uploaded source */
     public fun getKnowledgeContent(id: String): SourceText =
         toskar.call("GET", "/api/v1/knowledge/sources/{id}/content", listOf(id))
+
+    /** What words mean in a data source, as Toskar saved them */
+    public fun listDataMeanings(id: String): List<DataMeaning> =
+        toskar.call("GET", "/api/v1/knowledge/sources/{id}/meanings", listOf(id))
+
+    /** Save what a word means in a data source, replacing what it meant */
+    public fun putDataMeaning(id: String, body: DataMeaningInput): DataMeaning =
+        toskar.call("PUT", "/api/v1/knowledge/sources/{id}/meanings", listOf(id), body = toskar.json(body))
+
+    /** What a word in a data source meant before, newest first */
+    @JvmOverloads
+    public fun listDataMeaningVersions(id: String, term: String? = null): List<DataMeaningVersion> =
+        toskar.call("GET", "/api/v1/knowledge/sources/{id}/meanings/versions", listOf(id), query = listOf("term" to term))
+
+    /** Forget a saved meaning */
+    public fun deleteDataMeaning(id: String, mid: String): Unit =
+        toskar.call("DELETE", "/api/v1/knowledge/sources/{id}/meanings/{mid}", listOf(id, mid))
 
     /** Reindex a source; a failure is recorded on the source */
     public fun refreshKnowledgeSource(id: String): KnowledgeSource =
@@ -776,7 +861,7 @@ public class Api internal constructor(private val toskar: Toskar) {
     public fun replaceMCPServer(id: String, body: ReplaceMCPServerRequest? = null): Unit =
         toskar.call("PUT", "/api/v1/mcp/servers/{id}", listOf(id), body = toskar.json(body))
 
-    /** Change enabled, allow_sampling, always_offer, keywords, or per-tool policies (allow, ask, default) */
+    /** Change enabled, allow_sampling, always_offer, share_paired, keywords, or per-tool policies (allow, ask, default) */
     @JvmOverloads
     public fun updateMCPServer(id: String, body: JsonObject? = null): Unit =
         toskar.call("PATCH", "/api/v1/mcp/servers/{id}", listOf(id), body = toskar.json(body))
@@ -946,6 +1031,18 @@ public class Api internal constructor(private val toskar: Toskar) {
     /** Add a memory; an existing equal memory is returned instead */
     public fun addMemory(body: AddMemoryRequest): Memory =
         toskar.call("POST", "/api/v1/memory", listOf(), body = toskar.json(body))
+
+    /**
+     * Accept a suggested change to a memory you saved
+     *
+     * Learning never changes a memory the person saved on its own; it suggests the change (#1589, contract 1.152). Accepting makes it, and it can then be undone like a learned change.
+     */
+    public fun acceptMemoryChange(id: String): MemoryChange =
+        toskar.call("POST", "/api/v1/memory/changes/{id}/accept", listOf(id))
+
+    /** Turn a suggested change down */
+    public fun dismissMemoryChange(id: String): Unit =
+        toskar.call("POST", "/api/v1/memory/changes/{id}/dismiss", listOf(id))
 
     /** Undo one learned change */
     public fun undoMemoryChange(id: String): Unit =
@@ -1774,6 +1871,14 @@ public class Api internal constructor(private val toskar: Toskar) {
     public fun resetApp(body: ResetAppRequest? = null, deleteModels: String? = null): JsonObject =
         toskar.call("POST", "/api/v1/settings/reset", listOf(), query = listOf("delete_models" to deleteModels), body = toskar.json(body))
 
+    /**
+     * A shared chat's page, for anyone on the network with the link (#1585)
+     *
+     * Needs no sign-in; the link is the proof. Not reachable from outside the home network. Each opening from another computer is recorded in what left this computer (kind shared_chat).
+     */
+    public fun getSharedChat(token: String): SharedChat =
+        toskar.call("GET", "/api/v1/shared/{token}", listOf(token))
+
     /** Read text aloud on this computer; the audio is kept as a file in the chat */
     public fun readAloud(body: ReadAloudRequest): SpokenText =
         toskar.call("POST", "/api/v1/speech", listOf(), body = toskar.json(body))
@@ -1898,6 +2003,22 @@ public class Api internal constructor(private val toskar: Toskar) {
     /** Every tool's descriptor, with whether it is on, its health, and the profiles that allow it */
     public fun listTools(): List<ToolDescriptor> =
         toskar.call("GET", "/api/v1/tools", listOf())
+
+    /**
+     * Who gets each connected source's tools (Admin)
+     *
+     * A source not listed is everyone's. Sources are webapi:<id> and mcp:<id>.
+     */
+    public fun getToolAccess(): ToolAccessList =
+        toskar.call("GET", "/api/v1/tools/access", listOf())
+
+    /**
+     * Set who gets one source's tools (Admin)
+     *
+     * who is everyone (removes the rule), admins, or chosen (Admins and the people and profiles listed).
+     */
+    public fun setToolAccess(body: ToolAccessInput): ToolAccessList =
+        toskar.call("PUT", "/api/v1/tools/access", listOf(), body = toskar.json(body))
 
     /** Recent tool calls and pending approvals */
     public fun toolActivity(): List<ToolActivity> =
@@ -2233,13 +2354,26 @@ public class Api internal constructor(private val toskar: Toskar) {
     public fun addWebAPI(body: WebAPIInput): WebAPI =
         toskar.call("POST", "/api/v1/web-apis", listOf(), body = toskar.json(body))
 
+    /** Where the provider sends the Admin's browser back after signing in to a web API (#1593); Admin. Redirects to Tools. */
+    @JvmOverloads
+    public fun webAPISignInCallback(state: String? = null, code: String? = null, error: String? = null): Unit =
+        toskar.call("GET", "/api/v1/web-apis/oauth/callback", listOf(), query = listOf("state" to state, "code" to code, "error" to error))
+
     /** Read an OpenAPI description and list the operations it would make into tools */
     public fun previewWebAPI(body: PreviewWebAPIRequest): WebAPISpec =
         toskar.call("POST", "/api/v1/web-apis/preview", listOf(), body = toskar.json(body))
 
+    /** Change an added web API (name, address, key, which operations only read) */
+    public fun updateWebAPI(id: String, body: WebAPIPatch): WebAPI =
+        toskar.call("PATCH", "/api/v1/web-apis/{id}", listOf(id), body = toskar.json(body))
+
     /** Remove a web API, its key, and its tools */
     public fun deleteWebAPI(id: String): Unit =
         toskar.call("DELETE", "/api/v1/web-apis/{id}", listOf(id))
+
+    /** Start signing in to a web API that uses OAuth's authorization code grant (#1593); Admin */
+    public fun startWebAPISignIn(id: String): WebAPISignIn =
+        toskar.call("POST", "/api/v1/web-apis/{id}/oauth/start", listOf(id))
 
     /**
      * Ollama API version
