@@ -115,6 +115,8 @@ export const ErrorCodes = {
   DEPENDENCY_NOT_UPDATABLE: 'DEPENDENCY_NOT_UPDATABLE',
   /** There's no dependency called {{id}}. */
   DEPENDENCY_UNKNOWN: 'DEPENDENCY_UNKNOWN',
+  /** Choose automatic or off for this program's updates. */
+  DEPENDENCY_UPDATES_INVALID: 'DEPENDENCY_UPDATES_INVALID',
   /** That notification destination was removed. */
   DESTINATION_NOT_FOUND: 'DESTINATION_NOT_FOUND',
   /** Couldn't read or change your devices. */
@@ -329,6 +331,8 @@ export const ErrorCodes = {
   NOT_FOUND: 'NOT_FOUND',
   /** {{detail}} */
   NOT_IMPLEMENTED: 'NOT_IMPLEMENTED',
+  /** There are no imported chats to look through. */
+  NO_IMPORTED_CHATS: 'NO_IMPORTED_CHATS',
   /** No model is chosen for this. Install one in Models, or choose one in the profile. */
   NO_MODEL_ASSIGNED: 'NO_MODEL_ASSIGNED',
   /** No model is installed yet. Install one in Models to start chatting. */

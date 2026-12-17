@@ -61,6 +61,7 @@ The codes Toskar Core and the SDK answer errors with, as `ToskarError.Code`, wit
 | `.deleteFailed` | `DELETE_FAILED` | {{detail}} |
 | `.dependencyNotUpdatable` | `DEPENDENCY_NOT_UPDATABLE` | This program is updated with Toskar, so it can't be updated on its own. |
 | `.dependencyUnknown` | `DEPENDENCY_UNKNOWN` | There's no dependency called {{id}}. |
+| `.dependencyUpdatesInvalid` | `DEPENDENCY_UPDATES_INVALID` | Choose automatic or off for this program's updates. |
 | `.destinationNotFound` | `DESTINATION_NOT_FOUND` | That notification destination was removed. |
 | `.deviceLimit` | `DEVICE_LIMIT` | You have {{limit}} connected devices, the most you can. Disconnect one first. |
 | `.deviceNotAllowed` | `DEVICE_NOT_ALLOWED` | A device's key can't do this. Use a key from Settings › API keys. |
@@ -158,6 +159,7 @@ The codes Toskar Core and the SDK answer errors with, as `ToskarError.Code`, wit
 | `.nameInvalid` | `NAME_INVALID` | A name is 1 to 80 characters. |
 | `.needsApproval` | `NEEDS_APPROVAL` | This needs your approval before the automation can go on. |
 | `.newsUnavailable` | `NEWS_UNAVAILABLE` | The AI news couldn't be read from toskar.ai. Check the internet connection and try again. |
+| `.noImportedChats` | `NO_IMPORTED_CHATS` | There are no imported chats to look through. |
 | `.noModelAssigned` | `NO_MODEL_ASSIGNED` | No model is chosen for this. Install one in Models, or choose one in the profile. |
 | `.noModelInstalled` | `NO_MODEL_INSTALLED` | No model is installed yet. Install one in Models to start chatting. |
 | `.noPassword` | `NO_PASSWORD` | You don't sign in with a password here. |

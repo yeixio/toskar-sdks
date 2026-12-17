@@ -354,13 +354,47 @@ public sealed partial class ToskarApi
         client.CallAsync<M.BackupStatus>("PUT", "/api/v1/backup", NoParams, NoPairs, NoPairs, Json(body), cancellationToken);
 
     /// <summary>
+    /// The backup waiting to be restored at Toskar's next start (Admin)
+    /// </summary>
+    /// <param name="cancellationToken">Cancels the request.</param>
+    public System.Threading.Tasks.Task<M.RestoreStatus> GetRestoreStatusAsync(CancellationToken cancellationToken = default) =>
+        client.CallAsync<M.RestoreStatus>("GET", "/api/v1/backup/restore", NoParams, NoPairs, NoPairs, null, cancellationToken);
+
+    /// <summary>
+    /// Restore a backup (Admin)
+    ///
+    /// Unpacks and checks the backup while Toskar runs. It takes the place of this computer's data at the next start, which is right away with restart_now. What it replaces is kept in a pre-restore folder in the data folder.
+    /// </summary>
+    /// <param name="body">The request.</param>
+    /// <param name="cancellationToken">Cancels the request.</param>
+    public System.Threading.Tasks.Task<M.RestoreStatus> RestoreBackupAsync(M.RestoreInput body, CancellationToken cancellationToken = default) =>
+        client.CallAsync<M.RestoreStatus>("POST", "/api/v1/backup/restore", NoParams, NoPairs, NoPairs, Json(body), cancellationToken);
+
+    /// <summary>
+    /// Cancel the backup waiting to be restored (Admin)
+    /// </summary>
+    /// <param name="cancellationToken">Cancels the request.</param>
+    public System.Threading.Tasks.Task<M.RestoreStatus> CancelRestoreAsync(CancellationToken cancellationToken = default) =>
+        client.CallAsync<M.RestoreStatus>("DELETE", "/api/v1/backup/restore", NoParams, NoPairs, NoPairs, null, cancellationToken);
+
+    /// <summary>
     /// Start a backup now (Admin)
     ///
-    /// Returns at once with running true; GET /backup shows when it is done. Restoring is toskarctl restore while Toskar is stopped.
+    /// Returns at once with running true; GET /backup shows when it is done. To restore, POST /backup/restore, or toskarctl restore while Toskar is stopped.
     /// </summary>
     /// <param name="cancellationToken">Cancels the request.</param>
     public System.Threading.Tasks.Task<M.BackupStatus> RunBackupAsync(CancellationToken cancellationToken = default) =>
         client.CallAsync<M.BackupStatus>("POST", "/api/v1/backup/run", NoParams, NoPairs, NoPairs, null, cancellationToken);
+
+    /// <summary>
+    /// Send a backup file to restore (Admin)
+    ///
+    /// The body is the .toskarbackup file itself. Returns the path to give POST /backup/restore; the copy is removed once it's restored.
+    /// </summary>
+    /// <param name="body">The request.</param>
+    /// <param name="cancellationToken">Cancels the request.</param>
+    public System.Threading.Tasks.Task<M.UploadedBackup> UploadBackupAsync(byte[] body, CancellationToken cancellationToken = default) =>
+        client.CallAsync<M.UploadedBackup>("POST", "/api/v1/backup/upload", NoParams, NoPairs, NoPairs, Raw(body, "application/octet-stream"), cancellationToken);
 
     /// <summary>
     /// List recent benchmark jobs
@@ -584,7 +618,7 @@ public sealed partial class ToskarApi
     /// <summary>
     /// Find your chats by what was said in them
     ///
-    /// Matches the words in q, in any case, against the messages of the caller's chats, and answers each chat once, with its newest matching message and the text around the match, newest first (#1365, contract 1.146). A q shorter than 2 characters answers an empty list.
+    /// Matches the words in q, in any case, against the messages of the caller's chats, and answers each chat once, with its newest matching message and the text around the match, newest first (#1365, contract 1.146). A q shorter than 2 characters answers an empty list. With an embedding model installed, chats about the same thing in other words follow, marked by_meaning (#1585, contract 1.151).
     /// </summary>
     /// <param name="q">The q.</param>
     /// <param name="limit">The limit.</param>
@@ -653,6 +687,32 @@ public sealed partial class ToskarApi
         client.CallAsync<List<M.Message>>("PUT", "/api/v1/conversations/{id}/messages/{mid}/shown", new[] { id, mid }, NoPairs, NoPairs, null, cancellationToken);
 
     /// <summary>
+    /// A chat's read-only page on the network, empty when it isn't shared (contract 1.153)
+    /// </summary>
+    /// <param name="id">The id.</param>
+    /// <param name="cancellationToken">Cancels the request.</param>
+    public System.Threading.Tasks.Task<M.ChatShare> GetChatShareAsync(string id, CancellationToken cancellationToken = default) =>
+        client.CallAsync<M.ChatShare>("GET", "/api/v1/conversations/{id}/share", new[] { id }, NoPairs, NoPairs, null, cancellationToken);
+
+    /// <summary>
+    /// Share a chat as a read-only page on the network, or get the link it has (#1585)
+    ///
+    /// Members and Visitors need the share_chats capability, off until an Admin allows it.
+    /// </summary>
+    /// <param name="id">The id.</param>
+    /// <param name="cancellationToken">Cancels the request.</param>
+    public System.Threading.Tasks.Task<M.ChatShare> ShareChatAsync(string id, CancellationToken cancellationToken = default) =>
+        client.CallAsync<M.ChatShare>("POST", "/api/v1/conversations/{id}/share", new[] { id }, NoPairs, NoPairs, null, cancellationToken);
+
+    /// <summary>
+    /// Switch a chat's share link off
+    /// </summary>
+    /// <param name="id">The id.</param>
+    /// <param name="cancellationToken">Cancels the request.</param>
+    public Task StopSharingChatAsync(string id, CancellationToken cancellationToken = default) =>
+        client.SendAsync("DELETE", "/api/v1/conversations/{id}/share", new[] { id }, NoPairs, NoPairs, null, cancellationToken);
+
+    /// <summary>
     /// A chat's auto-compact summary (#342)
     ///
     /// What the model sees in place of the chat's older messages, through which message. Every message stays saved.
@@ -689,6 +749,17 @@ public sealed partial class ToskarApi
     /// <param name="cancellationToken">Cancels the request.</param>
     public System.Threading.Tasks.Task<M.Dependencies> GetDependenciesAsync(CancellationToken cancellationToken = default) =>
         client.CallAsync<M.Dependencies>("GET", "/api/v1/dependencies", NoParams, NoPairs, NoPairs, null, cancellationToken);
+
+    /// <summary>
+    /// Turn automatic updates on or off for one dependency (#1574)
+    ///
+    /// For llama.cpp and reolink-cli, which Toskar updates by itself as it starts and weekly. off keeps the installed version until Update now or automatic again; the dependency_updates setting still turns them all off. Admins only (contract 1.149).
+    /// </summary>
+    /// <param name="id">The id.</param>
+    /// <param name="body">The request.</param>
+    /// <param name="cancellationToken">Cancels the request.</param>
+    public System.Threading.Tasks.Task<M.Dependency> SetDependencyUpdatesAsync(string id, M.DependencyPatch body, CancellationToken cancellationToken = default) =>
+        client.CallAsync<M.Dependency>("PATCH", "/api/v1/dependencies/{id}", new[] { id }, NoPairs, NoPairs, Json(body), cancellationToken);
 
     /// <summary>
     /// Update one dependency now (#1564)
@@ -856,6 +927,16 @@ public sealed partial class ToskarApi
         client.CallAsync<M.Feature>("POST", "/api/v1/features/{id}/setup", new[] { id }, NoPairs, NoPairs, null, cancellationToken);
 
     /// <summary>
+    /// The folders in a folder on this computer, for choosing one (#1581, contract 1.154)
+    ///
+    /// Admin only. Lists folders, never files; hidden folders are left out. With no path, the home folder.
+    /// </summary>
+    /// <param name="path">A full path, or one starting with ~</param>
+    /// <param name="cancellationToken">Cancels the request.</param>
+    public System.Threading.Tasks.Task<M.FolderList> ListFoldersAsync(string? path = null, CancellationToken cancellationToken = default) =>
+        client.CallAsync<M.FolderList>("GET", "/api/v1/folders", NoParams, new (string, object?)[] { ("path", path) }, NoPairs, null, cancellationToken);
+
+    /// <summary>
     /// Local hardware inventory
     /// </summary>
     /// <param name="cancellationToken">Cancels the request.</param>
@@ -925,9 +1006,10 @@ public sealed partial class ToskarApi
     /// <param name="preview">The preview.</param>
     /// <param name="chats">Comma-separated indices from the preview</param>
     /// <param name="projectId">The projectId.</param>
+    /// <param name="projects">Make the export's projects the caller's, reusing one with the same name; chats the export puts in a project go in it unless project_id names another (#1578, contract 1.155)</param>
     /// <param name="cancellationToken">Cancels the request.</param>
-    public System.Threading.Tasks.Task<JsonNode?> ImportChatsAsync(byte[] body, bool? preview = null, string? chats = null, string? projectId = null, CancellationToken cancellationToken = default) =>
-        client.CallAsync<JsonNode?>("POST", "/api/v1/imports/chats", NoParams, new (string, object?)[] { ("preview", preview), ("chats", chats), ("project_id", projectId) }, NoPairs, Raw(body, "application/octet-stream"), cancellationToken);
+    public System.Threading.Tasks.Task<JsonNode?> ImportChatsAsync(byte[] body, bool? preview = null, string? chats = null, string? projectId = null, bool? projects = null, CancellationToken cancellationToken = default) =>
+        client.CallAsync<JsonNode?>("POST", "/api/v1/imports/chats", NoParams, new (string, object?)[] { ("preview", preview), ("chats", chats), ("project_id", projectId), ("projects", projects) }, NoPairs, Raw(body, "application/octet-stream"), cancellationToken);
 
     /// <summary>
     /// Remove your imported chats (#1359)
@@ -938,6 +1020,20 @@ public sealed partial class ToskarApi
     /// <param name="cancellationToken">Cancels the request.</param>
     public System.Threading.Tasks.Task<M.ChatImports> RemoveImportedChatsAsync(string? source = null, CancellationToken cancellationToken = default) =>
         client.CallAsync<M.ChatImports>("DELETE", "/api/v1/imports/chats", NoParams, new (string, object?)[] { ("source", source) }, NoPairs, null, cancellationToken);
+
+    /// <summary>
+    /// The person's latest look through their imported chats for things to remember (#1578)
+    /// </summary>
+    /// <param name="cancellationToken">Cancels the request.</param>
+    public System.Threading.Tasks.Task<M.MemorySuggestions> GetImportSuggestionsAsync(CancellationToken cancellationToken = default) =>
+        client.CallAsync<M.MemorySuggestions>("GET", "/api/v1/imports/chats/suggestions", NoParams, NoPairs, NoPairs, null, cancellationToken);
+
+    /// <summary>
+    /// Look through the person's imported chats with the main model for things to remember; nothing is saved (#1578)
+    /// </summary>
+    /// <param name="cancellationToken">Cancels the request.</param>
+    public System.Threading.Tasks.Task<M.MemorySuggestions> StartImportSuggestionsAsync(CancellationToken cancellationToken = default) =>
+        client.CallAsync<M.MemorySuggestions>("POST", "/api/v1/imports/chats/suggestions", NoParams, NoPairs, NoPairs, null, cancellationToken);
 
     /// <summary>
     /// What a one-time sign-in link is for (#206)
@@ -1036,6 +1132,41 @@ public sealed partial class ToskarApi
     /// <param name="cancellationToken">Cancels the request.</param>
     public System.Threading.Tasks.Task<M.SourceText> GetKnowledgeContentAsync(string id, CancellationToken cancellationToken = default) =>
         client.CallAsync<M.SourceText>("GET", "/api/v1/knowledge/sources/{id}/content", new[] { id }, NoPairs, NoPairs, null, cancellationToken);
+
+    /// <summary>
+    /// What words mean in a data source, as Toskar saved them
+    /// </summary>
+    /// <param name="id">The id.</param>
+    /// <param name="cancellationToken">Cancels the request.</param>
+    public System.Threading.Tasks.Task<List<M.DataMeaning>> ListDataMeaningsAsync(string id, CancellationToken cancellationToken = default) =>
+        client.CallAsync<List<M.DataMeaning>>("GET", "/api/v1/knowledge/sources/{id}/meanings", new[] { id }, NoPairs, NoPairs, null, cancellationToken);
+
+    /// <summary>
+    /// Save what a word means in a data source, replacing what it meant
+    /// </summary>
+    /// <param name="id">The id.</param>
+    /// <param name="body">The request.</param>
+    /// <param name="cancellationToken">Cancels the request.</param>
+    public System.Threading.Tasks.Task<M.DataMeaning> PutDataMeaningAsync(string id, M.DataMeaningInput body, CancellationToken cancellationToken = default) =>
+        client.CallAsync<M.DataMeaning>("PUT", "/api/v1/knowledge/sources/{id}/meanings", new[] { id }, NoPairs, NoPairs, Json(body), cancellationToken);
+
+    /// <summary>
+    /// What a word in a data source meant before, newest first
+    /// </summary>
+    /// <param name="id">The id.</param>
+    /// <param name="term">The term.</param>
+    /// <param name="cancellationToken">Cancels the request.</param>
+    public System.Threading.Tasks.Task<List<M.DataMeaningVersion>> ListDataMeaningVersionsAsync(string id, string? term = null, CancellationToken cancellationToken = default) =>
+        client.CallAsync<List<M.DataMeaningVersion>>("GET", "/api/v1/knowledge/sources/{id}/meanings/versions", new[] { id }, new (string, object?)[] { ("term", term) }, NoPairs, null, cancellationToken);
+
+    /// <summary>
+    /// Forget a saved meaning
+    /// </summary>
+    /// <param name="id">The id.</param>
+    /// <param name="mid">The mid.</param>
+    /// <param name="cancellationToken">Cancels the request.</param>
+    public Task DeleteDataMeaningAsync(string id, string mid, CancellationToken cancellationToken = default) =>
+        client.SendAsync("DELETE", "/api/v1/knowledge/sources/{id}/meanings/{mid}", new[] { id, mid }, NoPairs, NoPairs, null, cancellationToken);
 
     /// <summary>
     /// Reindex a source; a failure is recorded on the source
@@ -1138,7 +1269,7 @@ public sealed partial class ToskarApi
         client.SendAsync("PUT", "/api/v1/mcp/servers/{id}", new[] { id }, NoPairs, NoPairs, Json(body), cancellationToken);
 
     /// <summary>
-    /// Change enabled, allow_sampling, always_offer, keywords, or per-tool policies (allow, ask, default)
+    /// Change enabled, allow_sampling, always_offer, share_paired, keywords, or per-tool policies (allow, ask, default)
     /// </summary>
     /// <param name="id">The id.</param>
     /// <param name="body">The request.</param>
@@ -1386,6 +1517,24 @@ public sealed partial class ToskarApi
     /// <param name="cancellationToken">Cancels the request.</param>
     public System.Threading.Tasks.Task<M.Memory> AddMemoryAsync(M.AddMemoryRequest body, CancellationToken cancellationToken = default) =>
         client.CallAsync<M.Memory>("POST", "/api/v1/memory", NoParams, NoPairs, NoPairs, Json(body), cancellationToken);
+
+    /// <summary>
+    /// Accept a suggested change to a memory you saved
+    ///
+    /// Learning never changes a memory the person saved on its own; it suggests the change (#1589, contract 1.152). Accepting makes it, and it can then be undone like a learned change.
+    /// </summary>
+    /// <param name="id">The id.</param>
+    /// <param name="cancellationToken">Cancels the request.</param>
+    public System.Threading.Tasks.Task<M.MemoryChange> AcceptMemoryChangeAsync(string id, CancellationToken cancellationToken = default) =>
+        client.CallAsync<M.MemoryChange>("POST", "/api/v1/memory/changes/{id}/accept", new[] { id }, NoPairs, NoPairs, null, cancellationToken);
+
+    /// <summary>
+    /// Turn a suggested change down
+    /// </summary>
+    /// <param name="id">The id.</param>
+    /// <param name="cancellationToken">Cancels the request.</param>
+    public Task DismissMemoryChangeAsync(string id, CancellationToken cancellationToken = default) =>
+        client.SendAsync("POST", "/api/v1/memory/changes/{id}/dismiss", new[] { id }, NoPairs, NoPairs, null, cancellationToken);
 
     /// <summary>
     /// Undo one learned change
@@ -2612,6 +2761,16 @@ public sealed partial class ToskarApi
         client.CallAsync<JsonObject>("POST", "/api/v1/settings/reset", NoParams, new (string, object?)[] { ("delete_models", deleteModels) }, NoPairs, Json(body), cancellationToken);
 
     /// <summary>
+    /// A shared chat's page, for anyone on the network with the link (#1585)
+    ///
+    /// Needs no sign-in; the link is the proof. Not reachable from outside the home network. Each opening from another computer is recorded in what left this computer (kind shared_chat).
+    /// </summary>
+    /// <param name="token">The token.</param>
+    /// <param name="cancellationToken">Cancels the request.</param>
+    public System.Threading.Tasks.Task<M.SharedChat> GetSharedChatAsync(string token, CancellationToken cancellationToken = default) =>
+        client.CallAsync<M.SharedChat>("GET", "/api/v1/shared/{token}", new[] { token }, NoPairs, NoPairs, null, cancellationToken);
+
+    /// <summary>
     /// Read text aloud on this computer; the audio is kept as a file in the chat
     /// </summary>
     /// <param name="body">The request.</param>
@@ -2772,6 +2931,25 @@ public sealed partial class ToskarApi
     /// <param name="cancellationToken">Cancels the request.</param>
     public System.Threading.Tasks.Task<List<M.ToolDescriptor>> ListToolsAsync(CancellationToken cancellationToken = default) =>
         client.CallAsync<List<M.ToolDescriptor>>("GET", "/api/v1/tools", NoParams, NoPairs, NoPairs, null, cancellationToken);
+
+    /// <summary>
+    /// Who gets each connected source's tools (Admin)
+    ///
+    /// A source not listed is everyone's. Sources are webapi:&lt;id&gt; and mcp:&lt;id&gt;.
+    /// </summary>
+    /// <param name="cancellationToken">Cancels the request.</param>
+    public System.Threading.Tasks.Task<M.ToolAccessList> GetToolAccessAsync(CancellationToken cancellationToken = default) =>
+        client.CallAsync<M.ToolAccessList>("GET", "/api/v1/tools/access", NoParams, NoPairs, NoPairs, null, cancellationToken);
+
+    /// <summary>
+    /// Set who gets one source's tools (Admin)
+    ///
+    /// who is everyone (removes the rule), admins, or chosen (Admins and the people and profiles listed).
+    /// </summary>
+    /// <param name="body">The request.</param>
+    /// <param name="cancellationToken">Cancels the request.</param>
+    public System.Threading.Tasks.Task<M.ToolAccessList> SetToolAccessAsync(M.ToolAccessInput body, CancellationToken cancellationToken = default) =>
+        client.CallAsync<M.ToolAccessList>("PUT", "/api/v1/tools/access", NoParams, NoPairs, NoPairs, Json(body), cancellationToken);
 
     /// <summary>
     /// Recent tool calls and pending approvals
@@ -3221,6 +3399,16 @@ public sealed partial class ToskarApi
         client.CallAsync<M.WebAPI>("POST", "/api/v1/web-apis", NoParams, NoPairs, NoPairs, Json(body), cancellationToken);
 
     /// <summary>
+    /// Where the provider sends the Admin's browser back after signing in to a web API (#1593); Admin. Redirects to Tools.
+    /// </summary>
+    /// <param name="state">The state.</param>
+    /// <param name="code">The code.</param>
+    /// <param name="error">The error.</param>
+    /// <param name="cancellationToken">Cancels the request.</param>
+    public Task WebAPISignInCallbackAsync(string? state = null, string? code = null, string? error = null, CancellationToken cancellationToken = default) =>
+        client.SendAsync("GET", "/api/v1/web-apis/oauth/callback", NoParams, new (string, object?)[] { ("state", state), ("code", code), ("error", error) }, NoPairs, null, cancellationToken);
+
+    /// <summary>
     /// Read an OpenAPI description and list the operations it would make into tools
     /// </summary>
     /// <param name="body">The request.</param>
@@ -3229,12 +3417,29 @@ public sealed partial class ToskarApi
         client.CallAsync<M.WebAPISpec>("POST", "/api/v1/web-apis/preview", NoParams, NoPairs, NoPairs, Json(body), cancellationToken);
 
     /// <summary>
+    /// Change an added web API (name, address, key, which operations only read)
+    /// </summary>
+    /// <param name="id">The id.</param>
+    /// <param name="body">The request.</param>
+    /// <param name="cancellationToken">Cancels the request.</param>
+    public System.Threading.Tasks.Task<M.WebAPI> UpdateWebAPIAsync(string id, M.WebAPIPatch body, CancellationToken cancellationToken = default) =>
+        client.CallAsync<M.WebAPI>("PATCH", "/api/v1/web-apis/{id}", new[] { id }, NoPairs, NoPairs, Json(body), cancellationToken);
+
+    /// <summary>
     /// Remove a web API, its key, and its tools
     /// </summary>
     /// <param name="id">The id.</param>
     /// <param name="cancellationToken">Cancels the request.</param>
     public Task DeleteWebAPIAsync(string id, CancellationToken cancellationToken = default) =>
         client.SendAsync("DELETE", "/api/v1/web-apis/{id}", new[] { id }, NoPairs, NoPairs, null, cancellationToken);
+
+    /// <summary>
+    /// Start signing in to a web API that uses OAuth's authorization code grant (#1593); Admin
+    /// </summary>
+    /// <param name="id">The id.</param>
+    /// <param name="cancellationToken">Cancels the request.</param>
+    public System.Threading.Tasks.Task<M.WebAPISignIn> StartWebAPISignInAsync(string id, CancellationToken cancellationToken = default) =>
+        client.CallAsync<M.WebAPISignIn>("POST", "/api/v1/web-apis/{id}/oauth/start", new[] { id }, NoPairs, NoPairs, null, cancellationToken);
 
     /// <summary>
     /// Ollama API version
