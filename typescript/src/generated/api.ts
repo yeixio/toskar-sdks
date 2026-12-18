@@ -1378,7 +1378,7 @@ export interface paths {
         };
         /**
          * Find your chats by what was said in them
-         * @description Matches the words in q, in any case, against the messages of the caller's chats, and answers each chat once, with its newest matching message and the text around the match, newest first (#1365, contract 1.146). A q shorter than 2 characters answers an empty list.
+         * @description Matches the words in q, in any case, against the messages of the caller's chats, and answers each chat once, with its newest matching message and the text around the match, newest first (#1365, contract 1.146). A q shorter than 2 characters answers an empty list. With an embedding model installed, chats about the same thing in other words follow, marked by_meaning (#1585, contract 1.151).
          */
         get: operations["searchConversations"];
         put?: never;
@@ -1673,7 +1673,7 @@ export interface paths {
         delete: operations["removeMCPServer"];
         options?: never;
         head?: never;
-        /** Change enabled, allow_sampling, always_offer, keywords, or per-tool policies (allow, ask, default) */
+        /** Change enabled, allow_sampling, always_offer, share_paired, keywords, or per-tool policies (allow, ask, default) */
         patch: operations["updateMCPServer"];
         trace?: never;
     };
@@ -2055,6 +2055,26 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/dependencies/{id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        /**
+         * Turn automatic updates on or off for one dependency (#1574)
+         * @description For llama.cpp and reolink-cli, which Toskar updates by itself as it starts and weekly. off keeps the installed version until Update now or automatic again; the dependency_updates setting still turns them all off. Admins only (contract 1.149).
+         */
+        patch: operations["setDependencyUpdates"];
+        trace?: never;
+    };
     "/api/v1/dependencies/{id}/update": {
         parameters: {
             query?: never;
@@ -2069,6 +2089,24 @@ export interface paths {
          * @description Starts installing a newer release of llama.cpp, or the reolink-cli this Toskar was built with, and returns at once with the dependency in state updating; GET /api/v1/dependencies shows how it went. Admins only (contract 1.144).
          */
         post: operations["updateDependency"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/imports/chats/suggestions": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** The person's latest look through their imported chats for things to remember (#1578) */
+        get: operations["getImportSuggestions"];
+        put?: never;
+        /** Look through the person's imported chats with the main model for things to remember; nothing is saved (#1578) */
+        post: operations["startImportSuggestions"];
         delete?: never;
         options?: never;
         head?: never;
@@ -3033,9 +3071,51 @@ export interface paths {
         put?: never;
         /**
          * Start a backup now (Admin)
-         * @description Returns at once with running true; GET /backup shows when it is done. Restoring is toskarctl restore while Toskar is stopped.
+         * @description Returns at once with running true; GET /backup shows when it is done. To restore, POST /backup/restore, or toskarctl restore while Toskar is stopped.
          */
         post: operations["runBackup"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/backup/restore": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** The backup waiting to be restored at Toskar's next start (Admin) */
+        get: operations["getRestoreStatus"];
+        put?: never;
+        /**
+         * Restore a backup (Admin)
+         * @description Unpacks and checks the backup while Toskar runs. It takes the place of this computer's data at the next start, which is right away with restart_now. What it replaces is kept in a pre-restore folder in the data folder.
+         */
+        post: operations["restoreBackup"];
+        /** Cancel the backup waiting to be restored (Admin) */
+        delete: operations["cancelRestore"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/backup/upload": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Send a backup file to restore (Admin)
+         * @description The body is the .toskarbackup file itself. Returns the path to give POST /backup/restore; the copy is removed once it's restored.
+         */
+        post: operations["uploadBackup"];
         delete?: never;
         options?: never;
         head?: never;
@@ -3676,6 +3756,68 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/conversations/{id}/share": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** A chat's read-only page on the network, empty when it isn't shared (contract 1.153) */
+        get: operations["getChatShare"];
+        put?: never;
+        /**
+         * Share a chat as a read-only page on the network, or get the link it has (#1585)
+         * @description Members and Visitors need the share_chats capability, off until an Admin allows it.
+         */
+        post: operations["shareChat"];
+        /** Switch a chat's share link off */
+        delete: operations["stopSharingChat"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/folders": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * The folders in a folder on this computer, for choosing one (#1581, contract 1.154)
+         * @description Admin only. Lists folders, never files; hidden folders are left out. With no path, the home folder.
+         */
+        get: operations["listFolders"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/shared/{token}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * A shared chat's page, for anyone on the network with the link (#1585)
+         * @description Needs no sign-in; the link is the proof. Not reachable from outside the home network. Each opening from another computer is recorded in what left this computer (kind shared_chat).
+         */
+        get: operations["getSharedChat"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/conversations/{id}/messages": {
         parameters: {
             query?: never;
@@ -3947,6 +4089,70 @@ export interface paths {
          */
         post: operations["setUpFeature"];
         delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/speech/cloning": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Install voice cloning (#1319)
+         * @description Starts installing VoxCPM2 (Apache-2.0) in the background: its program, then the model, about 3 GB; MLX on Apple silicon, PyTorch elsewhere. GET /api/v1/speech/voices shows how it's going. Admins only (contract 1.160).
+         */
+        post: operations["installCloning"];
+        /**
+         * Remove voice cloning (#1319)
+         * @description Deletes its program and model; the voices made are kept and read in their languages' automatic voices until it's installed again. Admins only (contract 1.160).
+         */
+        delete: operations["removeCloning"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/speech/cloned-voices": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Make a voice from a recording (#1319)
+         * @description audio is a 16-bit PCM WAV of one person speaking, 3 to 60 seconds, as base64; the first 20 seconds are kept, in mono at 24 kHz. The voice is then a choice for every language cloning speaks. Admins only (contract 1.160).
+         */
+        post: operations["addClonedVoice"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/speech/cloned-voices/{id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post?: never;
+        /**
+         * Delete a voice made from a recording (#1319)
+         * @description Deletes the voice and its recording; a language set to it goes back to automatic. Admins only (contract 1.160).
+         */
+        delete: operations["removeClonedVoice"];
         options?: never;
         head?: never;
         patch?: never;
@@ -4230,6 +4436,40 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/web-apis/oauth/callback": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Where the provider sends the Admin's browser back after signing in to a web API (#1593); Admin. Redirects to Tools. */
+        get: operations["webAPISignInCallback"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/web-apis/{id}/oauth/start": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Start signing in to a web API that uses OAuth's authorization code grant (#1593); Admin */
+        post: operations["startWebAPISignIn"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/web-apis/{id}": {
         parameters: {
             query?: never;
@@ -4244,7 +4484,8 @@ export interface paths {
         delete: operations["deleteWebAPI"];
         options?: never;
         head?: never;
-        patch?: never;
+        /** Change an added web API (name, address, key, which operations only read) */
+        patch: operations["updateWebAPI"];
         trace?: never;
     };
     "/api/v1/memory": {
@@ -4294,6 +4535,43 @@ export interface paths {
         put?: never;
         /** Undo one learned change */
         post: operations["undoMemoryChange"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/memory/changes/{id}/accept": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Accept a suggested change to a memory you saved
+         * @description Learning never changes a memory the person saved on its own; it suggests the change (#1589, contract 1.152). Accepting makes it, and it can then be undone like a learned change.
+         */
+        post: operations["acceptMemoryChange"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/memory/changes/{id}/dismiss": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Turn a suggested change down */
+        post: operations["dismissMemoryChange"];
         delete?: never;
         options?: never;
         head?: never;
@@ -4540,6 +4818,58 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/knowledge/sources/{id}/meanings": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** What words mean in a data source, as Toskar saved them */
+        get: operations["listDataMeanings"];
+        /** Save what a word means in a data source, replacing what it meant */
+        put: operations["putDataMeaning"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/knowledge/sources/{id}/meanings/versions": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** What a word in a data source meant before, newest first */
+        get: operations["listDataMeaningVersions"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/knowledge/sources/{id}/meanings/{mid}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post?: never;
+        /** Forget a saved meaning */
+        delete: operations["deleteDataMeaning"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/knowledge/sources/{id}/refresh": {
         parameters: {
             query?: never;
@@ -4618,6 +4948,30 @@ export interface paths {
         /** Each computer's providers for tools that can run on any paired computer, and their state */
         get: operations["toolProviders"];
         put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/tools/access": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Who gets each connected source's tools (Admin)
+         * @description A source not listed is everyone's. Sources are webapi:<id> and mcp:<id>.
+         */
+        get: operations["getToolAccess"];
+        /**
+         * Set who gets one source's tools (Admin)
+         * @description who is everyone (removes the rule), admins, or chosen (Admins and the people and profiles listed).
+         */
+        put: operations["setToolAccess"];
         post?: never;
         delete?: never;
         options?: never;
@@ -5725,6 +6079,31 @@ export interface components {
                 license: string;
                 languages: string[];
             };
+            /** @description Making voices from recordings, with VoxCPM2 (#1319, contract 1.160) */
+            cloning?: {
+                /** @description Known values: `not_installed`, `installing`, `installed`, `failed`; others may be added. */
+                state: string;
+                /** @description While installing: program, model, or warming */
+                stage?: string;
+                error?: string;
+                /** @description Why it can't be installed on this computer */
+                unavailable?: string;
+                /** @description The Hugging Face model it downloads here */
+                model: string;
+                url: string;
+                license: string;
+                /** @description The languages a cloned voice reads */
+                languages: string[];
+                voices: {
+                    /** @description Such as clone:3f9a1c2b4d5e; chosen like any other voice */
+                    id: string;
+                    name: string;
+                    /** Format: date-time */
+                    created: string;
+                    /** @description How long the recording it was made from is */
+                    seconds: number;
+                }[];
+            };
             languages: {
                 language: string;
                 /** @description The chosen voice; empty is automatic */
@@ -5735,7 +6114,7 @@ export interface components {
                     id: string;
                     name: string;
                     description?: string;
-                    /** @description Known values: `kitten`, `kokoro`, `piper`; others may be added. */
+                    /** @description clone is a voice made from a recording (#1319, contract 1.160) Known values: `clone`, `kitten`, `kokoro`, `piper`; others may be added. */
                     engine: string;
                     /** @description A voice named only for the recordings it was made from: name is then Standard, which the apps say in their language (#1342, contract 1.116) */
                     standard?: boolean;
@@ -5813,6 +6192,25 @@ export interface components {
             /** @description Where the person is, such as a town. Used only for questions about nearby places, weather, and directions, and as the start of the places tools when no place is named. */
             location?: string;
         };
+        /** @description Where an uploaded backup was kept, for POST /backup/restore. */
+        UploadedBackup: {
+            path: string;
+        };
+        RestoreInput: {
+            /** @description A backup file on this computer */
+            path: string;
+            passphrase: string;
+            /** @description Start Toskar again as soon as the backup is ready */
+            restart_now?: boolean;
+        };
+        RestoreStatus: {
+            staged: boolean;
+            /** Format: date-time */
+            created_at?: string;
+            version?: string;
+            files?: number;
+            restarting?: boolean;
+        };
         BackupStatus: {
             folder: string;
             default_folder: string;
@@ -5829,6 +6227,8 @@ export interface components {
             last_error_at?: string;
             /** Format: date-time */
             next_at?: string;
+            /** @description True when the folder is on the disk Toskar's data is on, so a failed disk loses both (#1581). */
+            same_disk?: boolean;
             backups: {
                 name: string;
                 path: string;
@@ -6261,6 +6661,43 @@ export interface components {
         BenchmarkJob: {
             [key: string]: unknown;
         };
+        /** @description The folders in a folder on this computer (#1581). */
+        FolderList: {
+            path: string;
+            /** @description Empty at the top */
+            parent?: string;
+            home?: string;
+            folders: {
+                name: string;
+                path: string;
+            }[];
+            /** @description There were more than were listed */
+            more?: boolean;
+        };
+        /** @description A chat's read-only page on the network (#1585, contract 1.153); no token when it isn't shared. */
+        ChatShare: {
+            token?: string;
+            /** @description Where it opens on this computer, such as /s/<token> */
+            path?: string;
+            /** Format: date-time */
+            created_at?: string;
+            /** @description The link others on the network open, such as http://192.168.1.20:7331/s/<token> */
+            url?: string;
+            /** @description False while this computer answers only itself, so the link opens nowhere else yet */
+            reachable?: boolean;
+        };
+        /** @description What a share link shows. */
+        SharedChat: {
+            title: string;
+            messages: components["schemas"]["SharedMessage"][];
+        };
+        SharedMessage: {
+            /** @description Known values: `user`, `assistant`; others may be added. */
+            role: string;
+            content: string;
+            /** Format: date-time */
+            created_at: string;
+        };
         /** @description A chat thread. */
         Conversation: {
             id: string;
@@ -6559,6 +6996,28 @@ export interface components {
             /** @description The most a swarm may run. Empty is 5 for a question and 30 for a task. */
             minutes?: number;
         };
+        ToolAccess: {
+            /** @description Known values: `everyone`, `admins`, `chosen`; others may be added. */
+            who: string;
+            people?: string[];
+            profiles?: string[];
+            changed_by?: string;
+            /** Format: date-time */
+            changed_at?: string;
+        };
+        ToolAccessInput: {
+            /** @description webapi:<id> or mcp:<id> */
+            source: string;
+            /** @description Known values: `everyone`, `admins`, `chosen`; others may be added. */
+            who: string;
+            people?: string[];
+            profiles?: string[];
+        };
+        ToolAccessList: {
+            sources: {
+                [key: string]: components["schemas"]["ToolAccess"];
+            };
+        };
         WebAPIList: {
             apis: components["schemas"]["WebAPI"][];
         };
@@ -6578,13 +7037,17 @@ export interface components {
             summary: string;
             description?: string;
             params?: components["schemas"]["WebAPIParam"][];
+            /** @description Overrides what the method says Known values: `read`, `write`; others may be added. */
+            risk?: string;
         };
-        /** @description A web API whose operations are tools (#1139). A GET reads; any other method asks first. The key is never returned. */
+        /** @description A web API whose operations are tools (#1139). A GET reads and any other method asks first, unless an operation is marked otherwise. The key is never returned. */
         WebAPI: {
             id: string;
             name: string;
             base_url: string;
             auth_header?: string;
+            /** @description The query parameter the key goes in, instead of a header */
+            auth_query?: string;
             has_key: boolean;
             /** @description Calls may go to an address on the local network */
             local_network?: boolean;
@@ -6594,11 +7057,50 @@ export interface components {
             created_by?: string;
             /** Format: date-time */
             created_at: string;
+            /** @description Changes since it was added, starting at 1 */
+            version?: number;
+            updated_by?: string;
+            /** Format: date-time */
+            updated_at?: string;
+            oauth?: components["schemas"]["WebAPIOAuth"];
+        };
+        /** @description OAuth 2.0 for a web API's calls (#1593). The client secret and tokens are never returned. */
+        WebAPIOAuth: {
+            /** @description Known values: `client_credentials`, `authorization_code`; others may be added. */
+            grant: string;
+            /** @description The provider's sign-in address, for authorization_code */
+            auth_url?: string;
+            token_url: string;
+            client_id: string;
+            scopes?: string[];
+            /** @description A token was had: at once for client_credentials, after signing in for authorization_code */
+            connected: boolean;
+            connected_by?: string;
+            /** Format: date-time */
+            connected_at?: string;
+        };
+        WebAPIOAuthInput: {
+            /** @description Known values: `client_credentials`, `authorization_code`; others may be added. */
+            grant: string;
+            auth_url?: string;
+            token_url: string;
+            client_id: string;
+            /** @description Stored in the secrets directory; never shown again. Left out on a change, the one kept stays. */
+            client_secret?: string;
+            /** @description Separated by spaces or commas */
+            scopes?: string;
+        };
+        WebAPISignIn: {
+            /** @description Where to send the Admin's browser to sign in */
+            url: string;
+            /** @description The address the provider sends the browser back to; register it with the app */
+            redirect_uri: string;
         };
         WebAPISpec: {
             title: string;
             base_url: string;
             auth_header?: string;
+            auth_query?: string;
             operations: components["schemas"]["WebAPIOperation"][];
         };
         WebAPIInput: {
@@ -6610,9 +7112,32 @@ export interface components {
             base_url?: string;
             request?: components["schemas"]["WebAPIOperation"];
             auth_header?: string;
+            auth_query?: string;
             /** @description Stored in the secrets directory; never shown again */
             key?: string;
             local_network?: boolean;
+            /** @description Where to read the description, when openapi is empty */
+            openapi_url?: string;
+            /** @description Operations marked read or write, by id */
+            risks?: {
+                [key: string]: string;
+            };
+            oauth?: components["schemas"]["WebAPIOAuthInput"];
+        };
+        /** @description Fields left out stay as they are. key "-" removes the key. */
+        WebAPIPatch: {
+            name?: string;
+            base_url?: string;
+            auth_header?: string;
+            auth_query?: string;
+            key?: string;
+            local_network?: boolean;
+            risks?: {
+                [key: string]: string;
+            };
+            oauth?: components["schemas"]["WebAPIOAuthInput"];
+            /** @description Stop using OAuth and drop its secrets */
+            no_oauth?: boolean;
         };
         MemoryLearning: {
             enabled: boolean;
@@ -6633,7 +7158,7 @@ export interface components {
             project_id?: string;
             conversation_id?: string;
             evidence?: string;
-            /** @description Known values: `kept`, `rejected`, `undone`; others may be added. */
+            /** @description suggested is a change to a memory the person saved, made only if they accept it (#1589, contract 1.152); dismissed is one they turned down Known values: `kept`, `rejected`, `undone`, `suggested`, `dismissed`; others may be added. */
             status: string;
             reason?: string;
             /** Format: date-time */
@@ -8628,6 +9153,8 @@ export interface components {
             enabled: boolean;
             allow_sampling: boolean;
             always_offer: boolean;
+            /** @description The paired computers offer this source's tools, and their calls run on this computer (#1593). */
+            share_paired: boolean;
             keywords: string[];
             /** @description Ready, sign_in, error, or off. */
             status: string;
@@ -8847,6 +9374,10 @@ export interface components {
             custom?: boolean;
             /** @description Why their certificate couldn't be used, so Toskar's own is. */
             error?: string;
+            /** @description How the asking connection agreed its keys, such as X25519MLKEM768 (#1569). Empty over plain HTTP. */
+            key_exchange?: string;
+            /** @description The asking connection's key exchange resists a future quantum computer (hybrid ML-KEM). */
+            post_quantum?: boolean;
         };
         /** @description An orchestration unit of work. */
         Task: {
@@ -9085,12 +9616,21 @@ export interface components {
                 created_at: string;
                 /** Format: date-time */
                 updated_at: string;
+                /** @description The export's project the chat was in */
+                project?: string;
+            }[];
+            /** @description The export's projects: Claude's by name (its export doesn't say which chats were in them), ChatGPT's unnamed ones as ChatGPT project 1, 2… with their chats */
+            projects?: {
+                name: string;
+                chats: number;
             }[];
         };
         ChatImportResult: {
             source: string;
             imported: number;
             messages: number;
+            /** @description How many projects the import made */
+            projects?: number;
         };
         ChatMatch: {
             conversation_id: string;
@@ -9102,10 +9642,30 @@ export interface components {
             snippet: string;
             /** Format: date-time */
             created_at: string;
+            /** @description A match on what the chat was about, from the installed embedding model, rather than on its words (#1585, contract 1.151) */
+            by_meaning?: boolean;
         };
         ChatImports: {
             imported: number;
             removed?: number;
+        };
+        /** @description Something to remember found in imported chats (#1578, contract 1.150). Only shown; the person saves the ones they choose. */
+        MemorySuggestion: {
+            content: string;
+            category?: string;
+            /** @description The person's words it rests on */
+            evidence: string;
+            conversation_id: string;
+            title?: string;
+        };
+        MemorySuggestions: {
+            /** @description Known values: `idle`, `running`, `done`, `failed`; others may be added. */
+            state: string;
+            /** @description Imported chats looked through so far */
+            read: number;
+            total: number;
+            suggestions: components["schemas"]["MemorySuggestion"][];
+            problem?: string;
         };
         /** @description A program Toskar installs for a feature (#1564, contract 1.144). */
         Dependency: {
@@ -9116,7 +9676,7 @@ export interface components {
             version?: string;
             /** @description The version this Toskar installs */
             wanted?: string;
-            /** @description Known values: `automatic`, `with_toskar`, `bundled`; others may be added. */
+            /** @description off is an automatic one turned off for itself (#1574, contract 1.149). Known values: `automatic`, `off`, `with_toskar`, `bundled`; others may be added. */
             updates: string;
             /** @description Known values: `current`, `update_ready`, `updating`, `not_installed`, `failed`; others may be added. */
             state: string;
@@ -9126,6 +9686,11 @@ export interface components {
             /** Format: date-time */
             updated_at?: string;
             problem?: string;
+        };
+        /** @description Turns automatic updates on or off for one dependency (#1574, contract 1.149). */
+        DependencyPatch: {
+            /** @description Known values: `automatic`, `off`; others may be added. */
+            updates: string;
         };
         Dependencies: {
             automatic_updates: boolean;
@@ -9400,6 +9965,29 @@ export interface components {
         NotificationList: {
             notifications: components["schemas"]["Notification"][];
             unread: number;
+        };
+        /** @description What a word, column or code means in a data source. */
+        DataMeaning: {
+            id: string;
+            source_id: string;
+            term: string;
+            meaning: string;
+            /** Format: date-time */
+            created_at: string;
+        };
+        /** @description What a word meant before it was changed or forgotten. */
+        DataMeaningVersion: {
+            id: string;
+            term: string;
+            meaning: string;
+            /** @description The word was forgotten, not changed */
+            forgotten?: boolean;
+            /** Format: date-time */
+            changed_at: string;
+        };
+        DataMeaningInput: {
+            term: string;
+            meaning: string;
         };
         /** @description A source's text, as Toskar reads it. */
         SourceText: {
@@ -13516,6 +14104,59 @@ export interface operations {
             };
         };
     };
+    setDependencyUpdates: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["DependencyPatch"];
+            };
+        };
+        responses: {
+            /** @description The dependency */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Dependency"];
+                };
+            };
+            /** @description DEPENDENCY_UPDATES_INVALID */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description DEPENDENCY_UNKNOWN */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description DEPENDENCY_NOT_UPDATABLE, for one a Toskar update brings */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+        };
+    };
     updateDependency: {
         parameters: {
             query?: never;
@@ -13556,6 +14197,55 @@ export interface operations {
             };
         };
     };
+    getImportSuggestions: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The look, and what it found so far */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["MemorySuggestions"];
+                };
+            };
+        };
+    };
+    startImportSuggestions: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Started, or already running */
+            202: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["MemorySuggestions"];
+                };
+            };
+            /** @description No imported chats, or no main model */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+        };
+    };
     getChatImports: {
         parameters: {
             query?: never;
@@ -13583,6 +14273,8 @@ export interface operations {
                 /** @description Comma-separated indices from the preview */
                 chats?: string;
                 project_id?: string;
+                /** @description Make the export's projects the caller's, reusing one with the same name; chats the export puts in a project go in it unless project_id names another (#1578, contract 1.155) */
+                projects?: boolean;
             };
             header?: never;
             path?: never;
@@ -15185,6 +15877,131 @@ export interface operations {
             };
         };
     };
+    getRestoreStatus: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Staged or not */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["RestoreStatus"];
+                };
+            };
+            /** @description Needs the admin role */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    restoreBackup: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["RestoreInput"];
+            };
+        };
+        responses: {
+            /** @description Staged */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["RestoreStatus"];
+                };
+            };
+            /** @description No such file, a wrong passphrase, or a damaged backup */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Needs the admin role */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    cancelRestore: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Nothing staged */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["RestoreStatus"];
+                };
+            };
+            /** @description Needs the admin role */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    uploadBackup: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/octet-stream": string;
+            };
+        };
+        responses: {
+            /** @description Kept */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["UploadedBackup"];
+                };
+            };
+            /** @description Needs the admin role */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
     getComfyUI: {
         parameters: {
             query?: never;
@@ -16356,6 +17173,12 @@ export interface operations {
                     model_id?: string;
                     /** @description Known values: `auto`, `fast`, `balanced`, `thorough`, `research`; others may be added. */
                     effort?: string;
+                    /** @description Where research effort looks: the web only, or the connected knowledge only; left out, both (#1583, contract 1.156) Known values: `web`, `knowledge`; others may be added. */
+                    research_sources?: string;
+                    /** @description With research effort, answer with the planned questions only, in a research-plan block, to edit before the research starts (#1583, contract 1.157) */
+                    research_plan_first?: boolean;
+                    /** @description With research effort, the questions to research, as the person edited them, instead of the planner's (#1583, contract 1.157) */
+                    research_plan?: string[];
                     /** @description For the answer; 0 gives the same most likely answer every time (#839, contract 1.93) */
                     temperature?: number;
                     /** @description As on /v1/chat/completions (#839, contract 1.93) */
@@ -16608,6 +17431,169 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["Conversation"];
+                };
+            };
+        };
+    };
+    getChatShare: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The share link, or an empty object */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ChatShare"];
+                };
+            };
+            /** @description Not the caller's chat */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+        };
+    };
+    shareChat: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The share link */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ChatShare"];
+                };
+            };
+            /** @description share_chats is off for the caller (CAPABILITY_OFF) */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Not the caller's chat */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+        };
+    };
+    stopSharingChat: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Switched off */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Not the caller's chat */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+        };
+    };
+    listFolders: {
+        parameters: {
+            query?: {
+                /** @description A full path, or one starting with ~ */
+                path?: string;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The folders */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["FolderList"];
+                };
+            };
+            /** @description Not a folder on this computer (NOT_A_FOLDER) */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+        };
+    };
+    getSharedChat: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                token: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The chat's title and messages */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SharedChat"];
+                };
+            };
+            /** @description No such link, or it was switched off */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
                 };
             };
         };
@@ -17163,6 +18149,114 @@ export interface operations {
             };
             /** @description FEATURE_SETUP_FAILED, when a part couldn't start; the rest keeps going */
             409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+        };
+    };
+    installCloning: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The Voice settings */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["VoiceSettings"];
+                };
+            };
+        };
+    };
+    removeCloning: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The Voice settings */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["VoiceSettings"];
+                };
+            };
+        };
+    };
+    addClonedVoice: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": {
+                    name: string;
+                    /** Format: byte */
+                    audio: string;
+                };
+            };
+        };
+        responses: {
+            /** @description The Voice settings */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["VoiceSettings"];
+                };
+            };
+            /** @description INVALID_AUDIO or INVALID_CLONED_VOICE */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+        };
+    };
+    removeClonedVoice: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The Voice settings */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["VoiceSettings"];
+                };
+            };
+            /** @description NOT_FOUND */
+            404: {
                 headers: {
                     [name: string]: unknown;
                 };
@@ -17834,7 +18928,10 @@ export interface operations {
         requestBody: {
             content: {
                 "application/json": {
-                    openapi: string;
+                    openapi?: string;
+                    /** @description Where to read the description instead */
+                    openapi_url?: string;
+                    local_network?: boolean;
                 };
             };
         };
@@ -17850,6 +18947,68 @@ export interface operations {
             };
             /** @description Not a description Toskar can read */
             400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+        };
+    };
+    webAPISignInCallback: {
+        parameters: {
+            query?: {
+                state?: string;
+                code?: string;
+                error?: string;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Back to Tools, with signed_in or sign_in_error */
+            303: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    startWebAPISignIn: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Where to send the browser */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["WebAPISignIn"];
+                };
+            };
+            /** @description The API doesn't sign in in the browser */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Not found */
+            404: {
                 headers: {
                     [name: string]: unknown;
                 };
@@ -17876,6 +19035,50 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content?: never;
+            };
+            /** @description Not found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+        };
+    };
+    updateWebAPI: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["WebAPIPatch"];
+            };
+        };
+        responses: {
+            /** @description The changed API */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["WebAPI"];
+                };
+            };
+            /** @description Not a change Toskar can make */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
             };
             /** @description Not found */
             404: {
@@ -18027,6 +19230,84 @@ export interface operations {
                 content?: never;
             };
             /** @description Not a kept change */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Not found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+        };
+    };
+    acceptMemoryChange: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Made */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["MemoryChange"];
+                };
+            };
+            /** @description Not a suggestion */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Not found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+        };
+    };
+    dismissMemoryChange: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Dismissed */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Not a suggestion */
             400: {
                 headers: {
                     [name: string]: unknown;
@@ -18856,6 +20137,153 @@ export interface operations {
             };
         };
     };
+    listDataMeanings: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Saved meanings, oldest first */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["DataMeaning"][];
+                };
+            };
+            /** @description Not found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+        };
+    };
+    putDataMeaning: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["DataMeaningInput"];
+            };
+        };
+        responses: {
+            /** @description The saved meaning */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["DataMeaning"];
+                };
+            };
+            /** @description No word or meaning, or too long */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Not found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+        };
+    };
+    listDataMeaningVersions: {
+        parameters: {
+            query: {
+                term: string;
+            };
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Earlier meanings; saving one again brings it back */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["DataMeaningVersion"][];
+                };
+            };
+            /** @description No word given */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Not found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+        };
+    };
+    deleteDataMeaning: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+                mid: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Forgotten */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Not found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+        };
+    };
     refreshKnowledgeSource: {
         parameters: {
             query?: never;
@@ -18982,6 +20410,73 @@ export interface operations {
                 content: {
                     "application/json": components["schemas"]["NodeToolProviders"][];
                 };
+            };
+        };
+    };
+    getToolAccess: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Rules by source */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ToolAccessList"];
+                };
+            };
+            /** @description Needs the admin role */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    setToolAccess: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ToolAccessInput"];
+            };
+        };
+        responses: {
+            /** @description Rules by source */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ToolAccessList"];
+                };
+            };
+            /** @description Not a connected source, or an unknown who */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Needs the admin role */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
             };
         };
     };

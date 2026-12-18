@@ -531,7 +531,7 @@ Milliseconds to wait for an answer to start. Default 60000; 0 waits as long as i
 ### CONTRACT\_VERSION
 
 ```ts
-const CONTRACT_VERSION: "1.147" = '1.147';
+const CONTRACT_VERSION: "1.160" = '1.160';
 ```
 
 The client contract this SDK was built for.
@@ -989,6 +989,14 @@ readonly DEPENDENCY_UNKNOWN: "DEPENDENCY_UNKNOWN" = 'DEPENDENCY_UNKNOWN';
 
 There's no dependency called {{id}}.
 
+##### DEPENDENCY\_UPDATES\_INVALID
+
+```ts
+readonly DEPENDENCY_UPDATES_INVALID: "DEPENDENCY_UPDATES_INVALID" = 'DEPENDENCY_UPDATES_INVALID';
+```
+
+Choose automatic or off for this program's updates.
+
 ##### DESTINATION\_NOT\_FOUND
 
 ```ts
@@ -1229,6 +1237,14 @@ readonly INTERNAL_ERROR: "INTERNAL_ERROR" = 'INTERNAL_ERROR';
 
 {{detail}}
 
+##### INVALID\_AUDIO
+
+```ts
+readonly INVALID_AUDIO: "INVALID_AUDIO" = 'INVALID_AUDIO';
+```
+
+The recording must be a WAV file of 3 seconds to a minute.
+
 ##### INVALID\_AVATAR
 
 ```ts
@@ -1252,6 +1268,14 @@ readonly INVALID_BRANCH: "INVALID_BRANCH" = 'INVALID_BRANCH';
 ```
 
 Send one of parent_id, retry_of, or edit_of, with the chat's conversation_id.
+
+##### INVALID\_CLONED\_VOICE
+
+```ts
+readonly INVALID_CLONED_VOICE: "INVALID_CLONED_VOICE" = 'INVALID_CLONED_VOICE';
+```
+
+{{detail}}
 
 ##### INVALID\_CONVERSATION\_IDS
 
@@ -1764,6 +1788,14 @@ readonly NEWS_UNAVAILABLE: "NEWS_UNAVAILABLE" = 'NEWS_UNAVAILABLE';
 ```
 
 The AI news couldn't be read from toskar.ai. Check the internet connection and try again.
+
+##### NO\_IMPORTED\_CHATS
+
+```ts
+readonly NO_IMPORTED_CHATS: "NO_IMPORTED_CHATS" = 'NO_IMPORTED_CHATS';
+```
+
+There are no imported chats to look through.
 
 ##### NO\_MODEL\_ASSIGNED
 

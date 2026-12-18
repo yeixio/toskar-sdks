@@ -3,7 +3,7 @@
 package toskar
 
 // ContractVersion is the client contract this SDK was built for.
-const ContractVersion = "1.147"
+const ContractVersion = "1.160"
 
 // The codes Toskar Core answers errors with, as APIError.Code. A newer
 // Core may answer with one this list doesn't have yet.
@@ -118,6 +118,8 @@ const (
 	ErrorCodeDependencyNotUpdatable = "DEPENDENCY_NOT_UPDATABLE"
 	// ErrorCodeDependencyUnknown: There's no dependency called {{id}}.
 	ErrorCodeDependencyUnknown = "DEPENDENCY_UNKNOWN"
+	// ErrorCodeDependencyUpdatesInvalid: Choose automatic or off for this program's updates.
+	ErrorCodeDependencyUpdatesInvalid = "DEPENDENCY_UPDATES_INVALID"
 	// ErrorCodeDestinationNotFound: That notification destination was removed.
 	ErrorCodeDestinationNotFound = "DESTINATION_NOT_FOUND"
 	// ErrorCodeDevicesFailed: Couldn't read or change your devices.
@@ -178,12 +180,16 @@ const (
 	ErrorCodeInstallFailed = "INSTALL_FAILED"
 	// ErrorCodeInternalError: {{detail}}
 	ErrorCodeInternalError = "INTERNAL_ERROR"
+	// ErrorCodeInvalidAudio: The recording must be a WAV file of 3 seconds to a minute.
+	ErrorCodeInvalidAudio = "INVALID_AUDIO"
 	// ErrorCodeInvalidAvatar: {{detail}}
 	ErrorCodeInvalidAvatar = "INVALID_AVATAR"
 	// ErrorCodeInvalidBody: {{detail}}
 	ErrorCodeInvalidBody = "INVALID_BODY"
 	// ErrorCodeInvalidBranch: Send one of parent_id, retry_of, or edit_of, with the chat's conversation_id.
 	ErrorCodeInvalidBranch = "INVALID_BRANCH"
+	// ErrorCodeInvalidClonedVoice: {{detail}}
+	ErrorCodeInvalidClonedVoice = "INVALID_CLONED_VOICE"
 	// ErrorCodeInvalidConversationIds: Name 1 to {{max}} chats to delete.
 	ErrorCodeInvalidConversationIds = "INVALID_CONVERSATION_IDS"
 	// ErrorCodeInvalidJson: {{detail}}
@@ -332,6 +338,8 @@ const (
 	ErrorCodeNotFound = "NOT_FOUND"
 	// ErrorCodeNotImplemented: {{detail}}
 	ErrorCodeNotImplemented = "NOT_IMPLEMENTED"
+	// ErrorCodeNoImportedChats: There are no imported chats to look through.
+	ErrorCodeNoImportedChats = "NO_IMPORTED_CHATS"
 	// ErrorCodeNoModelAssigned: No model is chosen for this. Install one in Models, or choose one in the profile.
 	ErrorCodeNoModelAssigned = "NO_MODEL_ASSIGNED"
 	// ErrorCodeNoModelInstalled: No model is installed yet. Install one in Models to start chatting.
