@@ -17,6 +17,34 @@ Parameters:
 Task<M.Principal> AcceptInviteAsync(string token, M.AcceptInviteRequest body, CancellationToken cancellationToken = default)
 ```
 
+### AcceptMemoryChangeAsync(id)
+
+Accept a suggested change to a memory you saved
+
+Learning never changes a memory the person saved on its own; it suggests the change (#1589, contract 1.152). Accepting makes it, and it can then be undone like a learned change.
+
+Parameters:
+
+- `id`: The id.
+
+```csharp
+Task<M.MemoryChange> AcceptMemoryChangeAsync(string id, CancellationToken cancellationToken = default)
+```
+
+### AddClonedVoiceAsync(body)
+
+Make a voice from a recording (#1319)
+
+audio is a 16-bit PCM WAV of one person speaking, 3 to 60 seconds, as base64; the first 20 seconds are kept, in mono at 24 kHz. The voice is then a choice for every language cloning speaks. Admins only (contract 1.160).
+
+Parameters:
+
+- `body`: The request.
+
+```csharp
+Task<M.VoiceSettings> AddClonedVoiceAsync(M.AddClonedVoiceRequest body, CancellationToken cancellationToken = default)
+```
+
 ### AddCompanionDeviceAsync(body)
 
 Connect a companion device, such as a watch with its phone
@@ -211,6 +239,14 @@ Stop the setup in progress; what was downloaded is kept and resumed next time
 
 ```csharp
 Task<M.ImageSetup> CancelImageSetupAsync(CancellationToken cancellationToken = default)
+```
+
+### CancelRestoreAsync()
+
+Cancel the backup waiting to be restored (Admin)
+
+```csharp
+Task<M.RestoreStatus> CancelRestoreAsync(CancellationToken cancellationToken = default)
 ```
 
 ### CancelSubscriptionCheckoutAsync()
@@ -709,6 +745,19 @@ Parameters:
 Task<M.ConversationsDeleted> DeleteConversationsAsync(M.DeleteConversationsRequest body, CancellationToken cancellationToken = default)
 ```
 
+### DeleteDataMeaningAsync(id, mid)
+
+Forget a saved meaning
+
+Parameters:
+
+- `id`: The id.
+- `mid`: The mid.
+
+```csharp
+Task DeleteDataMeaningAsync(string id, string mid, CancellationToken cancellationToken = default)
+```
+
 ### DeleteExampleAsync(id, eid)
 
 Delete an example
@@ -978,6 +1027,18 @@ A device's own key disconnects it, as the apps do when the person removes this c
 Task DisconnectThisDeviceAsync(CancellationToken cancellationToken = default)
 ```
 
+### DismissMemoryChangeAsync(id)
+
+Turn a suggested change down
+
+Parameters:
+
+- `id`: The id.
+
+```csharp
+Task DismissMemoryChangeAsync(string id, CancellationToken cancellationToken = default)
+```
+
 ### DismissModelRatingAsync(id)
 
 Stop asking for a rating of a model
@@ -1226,6 +1287,18 @@ How many of your chats were imported (#1359)
 Task<M.ChatImports> GetChatImportsAsync(CancellationToken cancellationToken = default)
 ```
 
+### GetChatShareAsync(id)
+
+A chat's read-only page on the network, empty when it isn't shared (contract 1.153)
+
+Parameters:
+
+- `id`: The id.
+
+```csharp
+Task<M.ChatShare> GetChatShareAsync(string id, CancellationToken cancellationToken = default)
+```
+
 ### GetChatTurnAsync(id)
 
 What the chat's running turn has done so far
@@ -1354,6 +1427,14 @@ What image generation has installed, the models on offer, and any setup in progr
 
 ```csharp
 Task<M.ImageSetup> GetImageSetupAsync(CancellationToken cancellationToken = default)
+```
+
+### GetImportSuggestionsAsync()
+
+The person's latest look through their imported chats for things to remember (#1578)
+
+```csharp
+Task<M.MemorySuggestions> GetImportSuggestionsAsync(CancellationToken cancellationToken = default)
 ```
 
 ### GetKnowledgeContentAsync(id)
@@ -1703,6 +1784,14 @@ Versions and the kind of computer, and for an Admin Core's last 40 warnings and 
 Task<M.DiagnosticsReport> GetReportAsync(CancellationToken cancellationToken = default)
 ```
 
+### GetRestoreStatusAsync()
+
+The backup waiting to be restored at Toskar's next start (Admin)
+
+```csharp
+Task<M.RestoreStatus> GetRestoreStatusAsync(CancellationToken cancellationToken = default)
+```
+
 ### GetRouteSecretAsync()
 
 The route secret, for a paired device on the home network (#456)
@@ -1743,6 +1832,20 @@ Get settings
 Task<JsonObject> GetSettingsAsync(CancellationToken cancellationToken = default)
 ```
 
+### GetSharedChatAsync(token)
+
+A shared chat's page, for anyone on the network with the link (#1585)
+
+Needs no sign-in; the link is the proof. Not reachable from outside the home network. Each opening from another computer is recorded in what left this computer (kind shared_chat).
+
+Parameters:
+
+- `token`: The token.
+
+```csharp
+Task<M.SharedChat> GetSharedChatAsync(string token, CancellationToken cancellationToken = default)
+```
+
 ### GetSourceAsync()
 
 AGPL corresponding-source offer
@@ -1775,6 +1878,16 @@ Parameters:
 
 ```csharp
 Task<M.ToskarTask> GetTaskAsync(string id, CancellationToken cancellationToken = default)
+```
+
+### GetToolAccessAsync()
+
+Who gets each connected source's tools (Admin)
+
+A source not listed is everyone's. Sources are webapi:<id> and mcp:<id>.
+
+```csharp
+Task<M.ToolAccessList> GetToolAccessAsync(CancellationToken cancellationToken = default)
 ```
 
 ### GetTopicAttemptsAsync(id, days)
@@ -1830,7 +1943,7 @@ What video generation has installed, the models on offer, and any setup in progr
 Task<M.ImageSetup> GetVideoSetupAsync(CancellationToken cancellationToken = default)
 ```
 
-### ImportChatsAsync(body, preview, chats, projectId)
+### ImportChatsAsync(body, preview, chats, projectId, projects)
 
 Import chats from ChatGPT, Claude, or Open WebUI (#1359)
 
@@ -1842,9 +1955,10 @@ Parameters:
 - `preview`: The preview.
 - `chats`: Comma-separated indices from the preview
 - `projectId`: The projectId.
+- `projects`: Make the export's projects the caller's, reusing one with the same name; chats the export puts in a project go in it unless project_id names another (#1578, contract 1.155)
 
 ```csharp
-Task<JsonNode?> ImportChatsAsync(byte[] body, bool? preview = null, string? chats = null, string? projectId = null, CancellationToken cancellationToken = default)
+Task<JsonNode?> ImportChatsAsync(byte[] body, bool? preview = null, string? chats = null, string? projectId = null, bool? projects = null, CancellationToken cancellationToken = default)
 ```
 
 ### ImportModelAsync(body, filename, displayName, id)
@@ -1862,6 +1976,16 @@ Parameters:
 
 ```csharp
 Task<M.ImportedModel> ImportModelAsync(M.ImportModelRequest body, string? filename = null, string? displayName = null, string? id = null, CancellationToken cancellationToken = default)
+```
+
+### InstallCloningAsync()
+
+Install voice cloning (#1319)
+
+Starts installing VoxCPM2 (Apache-2.0) in the background: its program, then the model, about 3 GB; MLX on Apple silicon, PyTorch elsewhere. GET /api/v1/speech/voices shows how it's going. Admins only (contract 1.160).
+
+```csharp
+Task<M.VoiceSettings> InstallCloningAsync(CancellationToken cancellationToken = default)
 ```
 
 ### InstallConnectorHelperAsync(id)
@@ -2082,6 +2206,31 @@ Parameters:
 Task<List<M.Conversation>> ListConversationsAsync(string? projectId = null, string? swarmId = null, CancellationToken cancellationToken = default)
 ```
 
+### ListDataMeaningsAsync(id)
+
+What words mean in a data source, as Toskar saved them
+
+Parameters:
+
+- `id`: The id.
+
+```csharp
+Task<List<M.DataMeaning>> ListDataMeaningsAsync(string id, CancellationToken cancellationToken = default)
+```
+
+### ListDataMeaningVersionsAsync(id, term)
+
+What a word in a data source meant before, newest first
+
+Parameters:
+
+- `id`: The id.
+- `term`: The term.
+
+```csharp
+Task<List<M.DataMeaningVersion>> ListDataMeaningVersionsAsync(string id, string? term = null, CancellationToken cancellationToken = default)
+```
+
 ### ListDevicesAsync(kind)
 
 The connected services' devices, by kind (#586)
@@ -2127,6 +2276,20 @@ One-step setup's check: every feature (voice, the door, pictures, clips, seeing 
 
 ```csharp
 Task<List<M.Feature>> ListFeaturesAsync(CancellationToken cancellationToken = default)
+```
+
+### ListFoldersAsync(path)
+
+The folders in a folder on this computer, for choosing one (#1581, contract 1.154)
+
+Admin only. Lists folders, never files; hidden folders are left out. With no path, the home folder.
+
+Parameters:
+
+- `path`: A full path, or one starting with ~
+
+```csharp
+Task<M.FolderList> ListFoldersAsync(string? path = null, CancellationToken cancellationToken = default)
 ```
 
 ### ListJoinTokensAsync()
@@ -3058,6 +3221,19 @@ Parameters:
 Task<M.WebAPISpec> PreviewWebAPIAsync(M.PreviewWebAPIRequest body, CancellationToken cancellationToken = default)
 ```
 
+### PutDataMeaningAsync(id, body)
+
+Save what a word means in a data source, replacing what it meant
+
+Parameters:
+
+- `id`: The id.
+- `body`: The request.
+
+```csharp
+Task<M.DataMeaning> PutDataMeaningAsync(string id, M.DataMeaningInput body, CancellationToken cancellationToken = default)
+```
+
 ### PutLicenseAsync(xToskarShell, body)
 
 Set Toskar Pro's trial or Unlock (the desktop app only)
@@ -3188,6 +3364,30 @@ Parameters:
 
 ```csharp
 Task<M.PushStatus> RegisterPushAsync(M.RegisterPushRequest body, CancellationToken cancellationToken = default)
+```
+
+### RemoveClonedVoiceAsync(id)
+
+Delete a voice made from a recording (#1319)
+
+Deletes the voice and its recording; a language set to it goes back to automatic. Admins only (contract 1.160).
+
+Parameters:
+
+- `id`: The id.
+
+```csharp
+Task<M.VoiceSettings> RemoveClonedVoiceAsync(string id, CancellationToken cancellationToken = default)
+```
+
+### RemoveCloningAsync()
+
+Remove voice cloning (#1319)
+
+Deletes its program and model; the voices made are kept and read in their languages' automatic voices until it's installed again. Admins only (contract 1.160).
+
+```csharp
+Task<M.VoiceSettings> RemoveCloningAsync(CancellationToken cancellationToken = default)
 ```
 
 ### RemoveImageModelAsync(id)
@@ -3334,6 +3534,20 @@ Parameters:
 Task<JsonObject> ResetProfileAsync(string id, CancellationToken cancellationToken = default)
 ```
 
+### RestoreBackupAsync(body)
+
+Restore a backup (Admin)
+
+Unpacks and checks the backup while Toskar runs. It takes the place of this computer's data at the next start, which is right away with restart_now. What it replaces is kept in a pre-restore folder in the data folder.
+
+Parameters:
+
+- `body`: The request.
+
+```csharp
+Task<M.RestoreStatus> RestoreBackupAsync(M.RestoreInput body, CancellationToken cancellationToken = default)
+```
+
 ### RestoreMemoryAsync(body)
 
 Undo every learned change kept after a time
@@ -3458,7 +3672,7 @@ Task<M.AutomationRunInfo> RunAutomationAsync(string id, CancellationToken cancel
 
 Start a backup now (Admin)
 
-Returns at once with running true; GET /backup shows when it is done. Restoring is toskarctl restore while Toskar is stopped.
+Returns at once with running true; GET /backup shows when it is done. To restore, POST /backup/restore, or toskarctl restore while Toskar is stopped.
 
 ```csharp
 Task<M.BackupStatus> RunBackupAsync(CancellationToken cancellationToken = default)
@@ -3497,7 +3711,7 @@ Task<M.ComfyWorkflow> SaveComfyWorkflowAsync(M.SaveComfyWorkflowRequest body, Ca
 
 Find your chats by what was said in them
 
-Matches the words in q, in any case, against the messages of the caller's chats, and answers each chat once, with its newest matching message and the text around the match, newest first (#1365, contract 1.146). A q shorter than 2 characters answers an empty list.
+Matches the words in q, in any case, against the messages of the caller's chats, and answers each chat once, with its newest matching message and the text around the match, newest first (#1365, contract 1.146). A q shorter than 2 characters answers an empty list. With an embedding model installed, chats about the same thing in other words follow, marked by_meaning (#1585, contract 1.151).
 
 Parameters:
 
@@ -3583,6 +3797,21 @@ Parameters:
 
 ```csharp
 Task<M.ComfyUIStatus> SetComfyUIAsync(M.SetComfyUIRequest body, CancellationToken cancellationToken = default)
+```
+
+### SetDependencyUpdatesAsync(id, body)
+
+Turn automatic updates on or off for one dependency (#1574)
+
+For llama.cpp and reolink-cli, which Toskar updates by itself as it starts and weekly. off keeps the installed version until Update now or automatic again; the dependency_updates setting still turns them all off. Admins only (contract 1.149).
+
+Parameters:
+
+- `id`: The id.
+- `body`: The request.
+
+```csharp
+Task<M.Dependency> SetDependencyUpdatesAsync(string id, M.DependencyPatch body, CancellationToken cancellationToken = default)
 ```
 
 ### SetExternalServerAsync(body)
@@ -3850,6 +4079,20 @@ Parameters:
 Task<List<M.EvalPrompt>> SetTestPromptsAsync(string id, M.SetTestPromptsRequest body, CancellationToken cancellationToken = default)
 ```
 
+### SetToolAccessAsync(body)
+
+Set who gets one source's tools (Admin)
+
+who is everyone (removes the rule), admins, or chosen (Admins and the people and profiles listed).
+
+Parameters:
+
+- `body`: The request.
+
+```csharp
+Task<M.ToolAccessList> SetToolAccessAsync(M.ToolAccessInput body, CancellationToken cancellationToken = default)
+```
+
 ### SetToolEnabledAsync(id, body)
 
 Turn a tool on or off
@@ -3875,6 +4118,20 @@ Parameters:
 
 ```csharp
 Task<M.Feature> SetUpFeatureAsync(string id, CancellationToken cancellationToken = default)
+```
+
+### ShareChatAsync(id)
+
+Share a chat as a read-only page on the network, or get the link it has (#1585)
+
+Members and Visitors need the share_chats capability, off until an Admin allows it.
+
+Parameters:
+
+- `id`: The id.
+
+```csharp
+Task<M.ChatShare> ShareChatAsync(string id, CancellationToken cancellationToken = default)
 ```
 
 ### ShowMessageVersionAsync(id, mid)
@@ -3997,6 +4254,14 @@ Parameters:
 Task<M.ImageSetup> StartImageSetupAsync(M.StartImageSetupRequest body, CancellationToken cancellationToken = default)
 ```
 
+### StartImportSuggestionsAsync()
+
+Look through the person's imported chats with the main model for things to remember; nothing is saved (#1578)
+
+```csharp
+Task<M.MemorySuggestions> StartImportSuggestionsAsync(CancellationToken cancellationToken = default)
+```
+
 ### StartModelAsync(id, body)
 
 Load a model
@@ -4073,6 +4338,18 @@ Parameters:
 Task<M.ImageSetup> StartVideoSetupAsync(M.StartVideoSetupRequest body, CancellationToken cancellationToken = default)
 ```
 
+### StartWebAPISignInAsync(id)
+
+Start signing in to a web API that uses OAuth's authorization code grant (#1593); Admin
+
+Parameters:
+
+- `id`: The id.
+
+```csharp
+Task<M.WebAPISignIn> StartWebAPISignInAsync(string id, CancellationToken cancellationToken = default)
+```
+
 ### StopChatAsync(body)
 
 Stop a conversation's running turn
@@ -4096,6 +4373,18 @@ Parameters:
 
 ```csharp
 Task<M.OK> StopModelAsync(string id, M.StopModelRequest? body = null, CancellationToken cancellationToken = default)
+```
+
+### StopSharingChatAsync(id)
+
+Switch a chat's share link off
+
+Parameters:
+
+- `id`: The id.
+
+```csharp
+Task StopSharingChatAsync(string id, CancellationToken cancellationToken = default)
 ```
 
 ### StopSwarmAsync(id)
@@ -4351,7 +4640,7 @@ Task<M.KnowledgeSource> UpdateKnowledgeSourceAsync(string id, M.UpdateKnowledgeS
 
 ### UpdateMCPServerAsync(id, body)
 
-Change enabled, allow_sampling, always_offer, keywords, or per-tool policies (allow, ask, default)
+Change enabled, allow_sampling, always_offer, share_paired, keywords, or per-tool policies (allow, ask, default)
 
 Parameters:
 
@@ -4458,6 +4747,19 @@ Parameters:
 Task<M.VoicePersonas> UpdateVoicePersonaAsync(string id, M.VoicePersona body, CancellationToken cancellationToken = default)
 ```
 
+### UpdateWebAPIAsync(id, body)
+
+Change an added web API (name, address, key, which operations only read)
+
+Parameters:
+
+- `id`: The id.
+- `body`: The request.
+
+```csharp
+Task<M.WebAPI> UpdateWebAPIAsync(string id, M.WebAPIPatch body, CancellationToken cancellationToken = default)
+```
+
 ### UploadArtifactAsync(body)
 
 Upload a file to attach to a chat (up to 25 MB)
@@ -4468,6 +4770,20 @@ Parameters:
 
 ```csharp
 Task<M.Artifact> UploadArtifactAsync(M.UploadArtifactRequest body, CancellationToken cancellationToken = default)
+```
+
+### UploadBackupAsync(body)
+
+Send a backup file to restore (Admin)
+
+The body is the .toskarbackup file itself. Returns the path to give POST /backup/restore; the copy is removed once it's restored.
+
+Parameters:
+
+- `body`: The request.
+
+```csharp
+Task<M.UploadedBackup> UploadBackupAsync(byte[] body, CancellationToken cancellationToken = default)
 ```
 
 ### UseImageBuildAsync(body)
@@ -4530,4 +4846,18 @@ Parameters:
 
 ```csharp
 Task<M.ModelWarmResponse> WarmModelAsync(M.WarmModelRequest? body = null, CancellationToken cancellationToken = default)
+```
+
+### WebAPISignInCallbackAsync(state, code, error)
+
+Where the provider sends the Admin's browser back after signing in to a web API (#1593); Admin. Redirects to Tools.
+
+Parameters:
+
+- `state`: The state.
+- `code`: The code.
+- `error`: The error.
+
+```csharp
+Task WebAPISignInCallbackAsync(string? state = null, string? code = null, string? error = null, CancellationToken cancellationToken = default)
 ```

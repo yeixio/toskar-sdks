@@ -115,6 +115,8 @@ export const ErrorCodes = {
   DEPENDENCY_NOT_UPDATABLE: 'DEPENDENCY_NOT_UPDATABLE',
   /** There's no dependency called {{id}}. */
   DEPENDENCY_UNKNOWN: 'DEPENDENCY_UNKNOWN',
+  /** Choose automatic or off for this program's updates. */
+  DEPENDENCY_UPDATES_INVALID: 'DEPENDENCY_UPDATES_INVALID',
   /** That notification destination was removed. */
   DESTINATION_NOT_FOUND: 'DESTINATION_NOT_FOUND',
   /** Couldn't read or change your devices. */
@@ -175,12 +177,16 @@ export const ErrorCodes = {
   INSTALL_FAILED: 'INSTALL_FAILED',
   /** {{detail}} */
   INTERNAL_ERROR: 'INTERNAL_ERROR',
+  /** The recording must be a WAV file of 3 seconds to a minute. */
+  INVALID_AUDIO: 'INVALID_AUDIO',
   /** {{detail}} */
   INVALID_AVATAR: 'INVALID_AVATAR',
   /** {{detail}} */
   INVALID_BODY: 'INVALID_BODY',
   /** Send one of parent_id, retry_of, or edit_of, with the chat's conversation_id. */
   INVALID_BRANCH: 'INVALID_BRANCH',
+  /** {{detail}} */
+  INVALID_CLONED_VOICE: 'INVALID_CLONED_VOICE',
   /** Name 1 to {{max}} chats to delete. */
   INVALID_CONVERSATION_IDS: 'INVALID_CONVERSATION_IDS',
   /** {{detail}} */
@@ -329,6 +335,8 @@ export const ErrorCodes = {
   NOT_FOUND: 'NOT_FOUND',
   /** {{detail}} */
   NOT_IMPLEMENTED: 'NOT_IMPLEMENTED',
+  /** There are no imported chats to look through. */
+  NO_IMPORTED_CHATS: 'NO_IMPORTED_CHATS',
   /** No model is chosen for this. Install one in Models, or choose one in the profile. */
   NO_MODEL_ASSIGNED: 'NO_MODEL_ASSIGNED',
   /** No model is installed yet. Install one in Models to start chatting. */
