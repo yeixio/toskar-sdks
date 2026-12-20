@@ -67,6 +67,7 @@ except ToskarError as err:
 | `DELETE_FAILED` |  |
 | `DEPENDENCY_NOT_UPDATABLE` | This program is updated with Toskar, so it can't be updated on its own. |
 | `DEPENDENCY_UNKNOWN` | There's no dependency called {{id}}. |
+| `DEPENDENCY_UPDATES_INVALID` | Choose automatic or off for this program's updates. |
 | `DESTINATION_NOT_FOUND` | That notification destination was removed. |
 | `DEVICES_FAILED` | Couldn't read or change your devices. |
 | `DEVICE_LIMIT` | You have {{limit}} connected devices, the most you can. Disconnect one first. |
@@ -97,9 +98,11 @@ except ToskarError as err:
 | `IMPORT_UNKNOWN_FORMAT` | This isn't a ChatGPT, Claude, or Open WebUI chat export. Choose the .zip ChatGPT or Claude emailed you, or Open WebUI's exported .json. |
 | `INSTALL_FAILED` |  |
 | `INTERNAL_ERROR` |  |
+| `INVALID_AUDIO` | The recording must be a WAV file of 3 seconds to a minute. |
 | `INVALID_AVATAR` |  |
 | `INVALID_BODY` |  |
 | `INVALID_BRANCH` | Send one of parent_id, retry_of, or edit_of, with the chat's conversation_id. |
+| `INVALID_CLONED_VOICE` |  |
 | `INVALID_CONVERSATION_IDS` | Name 1 to {{max}} chats to delete. |
 | `INVALID_JSON` |  |
 | `INVALID_LOCALE` | That isn't a language Toskar recognizes. |
@@ -174,6 +177,7 @@ except ToskarError as err:
 | `NOT_A_FOLDER` | There's no folder at that path on this computer. Use its full path. |
 | `NOT_FOUND` |  |
 | `NOT_IMPLEMENTED` |  |
+| `NO_IMPORTED_CHATS` | There are no imported chats to look through. |
 | `NO_MODEL_ASSIGNED` | No model is chosen for this. Install one in Models, or choose one in the profile. |
 | `NO_MODEL_INSTALLED` | No model is installed yet. Install one in Models to start chatting. |
 | `NO_PASSWORD` | You don't sign in with a password here. |

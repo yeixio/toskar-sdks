@@ -322,13 +322,43 @@ class Api:
             "PUT", f"/api/v1/backup", query={}, body=body, answer=models.BackupStatus, read="json"
         )
 
+    def get_restore_status(self) -> models.RestoreStatus:
+        """The backup waiting to be restored at Toskar's next start (Admin)"""
+        return self._client._request(
+            "GET", f"/api/v1/backup/restore", query={}, body=None, answer=models.RestoreStatus, read="json"
+        )
+
+    def restore_backup(self, *, body: models.RestoreInput | dict[str, Any]) -> models.RestoreStatus:
+        """Restore a backup (Admin)
+
+        Unpacks and checks the backup while Toskar runs. It takes the place of this computer's data at the next start, which is right away with restart_now. What it replaces is kept in a pre-restore folder in the data folder.
+        """
+        return self._client._request(
+            "POST", f"/api/v1/backup/restore", query={}, body=body, answer=models.RestoreStatus, read="json"
+        )
+
+    def cancel_restore(self) -> models.RestoreStatus:
+        """Cancel the backup waiting to be restored (Admin)"""
+        return self._client._request(
+            "DELETE", f"/api/v1/backup/restore", query={}, body=None, answer=models.RestoreStatus, read="json"
+        )
+
     def run_backup(self) -> models.BackupStatus:
         """Start a backup now (Admin)
 
-        Returns at once with running true; GET /backup shows when it is done. Restoring is toskarctl restore while Toskar is stopped.
+        Returns at once with running true; GET /backup shows when it is done. To restore, POST /backup/restore, or toskarctl restore while Toskar is stopped.
         """
         return self._client._request(
             "POST", f"/api/v1/backup/run", query={}, body=None, answer=models.BackupStatus, read="json"
+        )
+
+    def upload_backup(self) -> models.UploadedBackup:
+        """Send a backup file to restore (Admin)
+
+        The body is the .toskarbackup file itself. Returns the path to give POST /backup/restore; the copy is removed once it's restored.
+        """
+        return self._client._request(
+            "POST", f"/api/v1/backup/upload", query={}, body=None, answer=models.UploadedBackup, read="json"
         )
 
     def list_benchmarks(self) -> list[models.BenchmarkJob]:
@@ -406,6 +436,9 @@ class Api:
             profile_id
             model_id: A model id, auto, or sai:<slug>
             effort: Known values: `auto`, `fast`, `balanced`, `thorough`, `research`; others may be added.
+            research_sources: Where research effort looks: the web only, or the connected knowledge only; left out, both (#1583, contract 1.156) Known values: `web`, `knowledge`; others may be added.
+            research_plan_first: With research effort, answer with the planned questions only, in a research-plan block, to edit before the research starts (#1583, contract 1.157)
+            research_plan: With research effort, the questions to research, as the person edited them, instead of the planner's (#1583, contract 1.157)
             temperature: For the answer; 0 gives the same most likely answer every time (#839, contract 1.93)
             seed: As on /v1/chat/completions (#839, contract 1.93)
             top_p
@@ -587,7 +620,7 @@ class Api:
     def search_conversations(self, *, q: str | None = None, limit: int | None = None) -> list[models.ChatMatch]:
         """Find your chats by what was said in them
 
-        Matches the words in q, in any case, against the messages of the caller's chats, and answers each chat once, with its newest matching message and the text around the match, newest first (#1365, contract 1.146). A q shorter than 2 characters answers an empty list.
+        Matches the words in q, in any case, against the messages of the caller's chats, and answers each chat once, with its newest matching message and the text around the match, newest first (#1365, contract 1.146). A q shorter than 2 characters answers an empty list. With an embedding model installed, chats about the same thing in other words follow, marked by_meaning (#1585, contract 1.151).
         """
         return self._client._request(
             "GET",
@@ -672,6 +705,26 @@ class Api:
             read="json",
         )
 
+    def get_chat_share(self, id: str) -> models.ChatShare:
+        """A chat's read-only page on the network, empty when it isn't shared (contract 1.153)"""
+        return self._client._request(
+            "GET", f"/api/v1/conversations/{id}/share", query={}, body=None, answer=models.ChatShare, read="json"
+        )
+
+    def share_chat(self, id: str) -> models.ChatShare:
+        """Share a chat as a read-only page on the network, or get the link it has (#1585)
+
+        Members and Visitors need the share_chats capability, off until an Admin allows it."""
+        return self._client._request(
+            "POST", f"/api/v1/conversations/{id}/share", query={}, body=None, answer=models.ChatShare, read="json"
+        )
+
+    def stop_sharing_chat(self, id: str) -> None:
+        """Switch a chat's share link off"""
+        return self._client._request(
+            "DELETE", f"/api/v1/conversations/{id}/share", query={}, body=None, answer=None, read="none"
+        )
+
     def get_conversation_summary(self, id: str) -> models.ConversationSummary:
         """A chat's auto-compact summary (#342)
 
@@ -714,6 +767,15 @@ class Api:
         """
         return self._client._request(
             "GET", f"/api/v1/dependencies", query={}, body=None, answer=models.Dependencies, read="json"
+        )
+
+    def set_dependency_updates(self, id: str, *, body: models.DependencyPatch | dict[str, Any]) -> models.Dependency:
+        """Turn automatic updates on or off for one dependency (#1574)
+
+        For llama.cpp and reolink-cli, which Toskar updates by itself as it starts and weekly. off keeps the installed version until Update now or automatic again; the dependency_updates setting still turns them all off. Admins only (contract 1.149).
+        """
+        return self._client._request(
+            "PATCH", f"/api/v1/dependencies/{id}", query={}, body=body, answer=models.Dependency, read="json"
         )
 
     def update_dependency(self, id: str) -> models.Dependency:
@@ -896,6 +958,14 @@ class Api:
             "POST", f"/api/v1/features/{id}/setup", query={}, body=None, answer=models.Feature, read="json"
         )
 
+    def list_folders(self, *, path: str | None = None) -> models.FolderList:
+        """The folders in a folder on this computer, for choosing one (#1581, contract 1.154)
+
+        Admin only. Lists folders, never files; hidden folders are left out. With no path, the home folder."""
+        return self._client._request(
+            "GET", f"/api/v1/folders", query={"path": path}, body=None, answer=models.FolderList, read="json"
+        )
+
     def get_hardware(self) -> models.HardwareInventory:
         """Local hardware inventory"""
         return self._client._request(
@@ -953,7 +1023,12 @@ class Api:
         )
 
     def import_chats(
-        self, *, preview: bool | None = None, chats: str | None = None, project_id: str | None = None
+        self,
+        *,
+        preview: bool | None = None,
+        chats: str | None = None,
+        project_id: str | None = None,
+        projects: bool | None = None,
     ) -> models.ChatImportPreview | models.ChatImportResult:
         """Import chats from ChatGPT, Claude, or Open WebUI (#1359)
 
@@ -962,7 +1037,7 @@ class Api:
         return self._client._request(
             "POST",
             f"/api/v1/imports/chats",
-            query={"preview": preview, "chats": chats, "project_id": project_id},
+            query={"preview": preview, "chats": chats, "project_id": project_id, "projects": projects},
             body=None,
             answer=models.ChatImportPreview | models.ChatImportResult,
             read="json",
@@ -979,6 +1054,28 @@ class Api:
             query={"source": source},
             body=None,
             answer=models.ChatImports,
+            read="json",
+        )
+
+    def get_import_suggestions(self) -> models.MemorySuggestions:
+        """The person's latest look through their imported chats for things to remember (#1578)"""
+        return self._client._request(
+            "GET",
+            f"/api/v1/imports/chats/suggestions",
+            query={},
+            body=None,
+            answer=models.MemorySuggestions,
+            read="json",
+        )
+
+    def start_import_suggestions(self) -> models.MemorySuggestions:
+        """Look through the person's imported chats with the main model for things to remember; nothing is saved (#1578)"""
+        return self._client._request(
+            "POST",
+            f"/api/v1/imports/chats/suggestions",
+            query={},
+            body=None,
+            answer=models.MemorySuggestions,
             read="json",
         )
 
@@ -1084,6 +1181,45 @@ class Api:
             "GET", f"/api/v1/knowledge/sources/{id}/content", query={}, body=None, answer=models.SourceText, read="json"
         )
 
+    def list_data_meanings(self, id: str) -> list[models.DataMeaning]:
+        """What words mean in a data source, as Toskar saved them"""
+        return self._client._request(
+            "GET",
+            f"/api/v1/knowledge/sources/{id}/meanings",
+            query={},
+            body=None,
+            answer=list[models.DataMeaning],
+            read="json",
+        )
+
+    def put_data_meaning(self, id: str, *, body: models.DataMeaningInput | dict[str, Any]) -> models.DataMeaning:
+        """Save what a word means in a data source, replacing what it meant"""
+        return self._client._request(
+            "PUT",
+            f"/api/v1/knowledge/sources/{id}/meanings",
+            query={},
+            body=body,
+            answer=models.DataMeaning,
+            read="json",
+        )
+
+    def list_data_meaning_versions(self, id: str, *, term: str | None = None) -> list[models.DataMeaningVersion]:
+        """What a word in a data source meant before, newest first"""
+        return self._client._request(
+            "GET",
+            f"/api/v1/knowledge/sources/{id}/meanings/versions",
+            query={"term": term},
+            body=None,
+            answer=list[models.DataMeaningVersion],
+            read="json",
+        )
+
+    def delete_data_meaning(self, id: str, mid: str) -> None:
+        """Forget a saved meaning"""
+        return self._client._request(
+            "DELETE", f"/api/v1/knowledge/sources/{id}/meanings/{mid}", query={}, body=None, answer=None, read="none"
+        )
+
     def refresh_knowledge_source(self, id: str) -> models.KnowledgeSource:
         """Reindex a source; a failure is recorded on the source"""
         return self._client._request(
@@ -1177,7 +1313,7 @@ class Api:
         return self._client._request("PUT", f"/api/v1/mcp/servers/{id}", query={}, body=body, answer=None, read="none")
 
     def update_mcpserver(self, id: str, *, body: dict[str, Any] | None = None) -> None:
-        """Change enabled, allow_sampling, always_offer, keywords, or per-tool policies (allow, ask, default)"""
+        """Change enabled, allow_sampling, always_offer, share_paired, keywords, or per-tool policies (allow, ask, default)"""
         return self._client._request(
             "PATCH", f"/api/v1/mcp/servers/{id}", query={}, body=body, answer=None, read="none"
         )
@@ -1399,6 +1535,21 @@ class Api:
             content (required)
             category"""
         return self._client._request("POST", f"/api/v1/memory", query={}, body=body, answer=models.Memory, read="json")
+
+    def accept_memory_change(self, id: str) -> models.MemoryChange:
+        """Accept a suggested change to a memory you saved
+
+        Learning never changes a memory the person saved on its own; it suggests the change (#1589, contract 1.152). Accepting makes it, and it can then be undone like a learned change.
+        """
+        return self._client._request(
+            "POST", f"/api/v1/memory/changes/{id}/accept", query={}, body=None, answer=models.MemoryChange, read="json"
+        )
+
+    def dismiss_memory_change(self, id: str) -> None:
+        """Turn a suggested change down"""
+        return self._client._request(
+            "POST", f"/api/v1/memory/changes/{id}/dismiss", query={}, body=None, answer=None, read="none"
+        )
 
     def undo_memory_change(self, id: str) -> None:
         """Undo one learned change"""
@@ -2621,6 +2772,15 @@ class Api:
             read="json",
         )
 
+    def get_shared_chat(self, token: str) -> models.SharedChat:
+        """A shared chat's page, for anyone on the network with the link (#1585)
+
+        Needs no sign-in; the link is the proof. Not reachable from outside the home network. Each opening from another computer is recorded in what left this computer (kind shared_chat).
+        """
+        return self._client._request(
+            "GET", f"/api/v1/shared/{token}", query={}, body=None, answer=models.SharedChat, read="json"
+        )
+
     def read_aloud(self, *, body: dict[str, Any]) -> models.SpokenText:
         """Read text aloud on this computer; the audio is kept as a file in the chat
 
@@ -2630,6 +2790,50 @@ class Api:
             conversation_id"""
         return self._client._request(
             "POST", f"/api/v1/speech", query={}, body=body, answer=models.SpokenText, read="json"
+        )
+
+    def add_cloned_voice(self, *, body: dict[str, Any]) -> models.VoiceSettings:
+        """Make a voice from a recording (#1319)
+
+        audio is a 16-bit PCM WAV of one person speaking, 3 to 60 seconds, as base64; the first 20 seconds are kept, in mono at 24 kHz. The voice is then a choice for every language cloning speaks. Admins only (contract 1.160).
+
+        Body fields:
+            name (required)
+            audio (required)"""
+        return self._client._request(
+            "POST", f"/api/v1/speech/cloned-voices", query={}, body=body, answer=models.VoiceSettings, read="json"
+        )
+
+    def remove_cloned_voice(self, id: str) -> models.VoiceSettings:
+        """Delete a voice made from a recording (#1319)
+
+        Deletes the voice and its recording; a language set to it goes back to automatic. Admins only (contract 1.160).
+        """
+        return self._client._request(
+            "DELETE",
+            f"/api/v1/speech/cloned-voices/{id}",
+            query={},
+            body=None,
+            answer=models.VoiceSettings,
+            read="json",
+        )
+
+    def install_cloning(self) -> models.VoiceSettings:
+        """Install voice cloning (#1319)
+
+        Starts installing VoxCPM2 (Apache-2.0) in the background: its program, then the model, about 3 GB; MLX on Apple silicon, PyTorch elsewhere. GET /api/v1/speech/voices shows how it's going. Admins only (contract 1.160).
+        """
+        return self._client._request(
+            "POST", f"/api/v1/speech/cloning", query={}, body=None, answer=models.VoiceSettings, read="json"
+        )
+
+    def remove_cloning(self) -> models.VoiceSettings:
+        """Remove voice cloning (#1319)
+
+        Deletes its program and model; the voices made are kept and read in their languages' automatic voices until it's installed again. Admins only (contract 1.160).
+        """
+        return self._client._request(
+            "DELETE", f"/api/v1/speech/cloning", query={}, body=None, answer=models.VoiceSettings, read="json"
         )
 
     def install_kitten(self) -> models.VoiceSettings:
@@ -2782,6 +2986,22 @@ class Api:
         """Every tool's descriptor, with whether it is on, its health, and the profiles that allow it"""
         return self._client._request(
             "GET", f"/api/v1/tools", query={}, body=None, answer=list[models.ToolDescriptor], read="json"
+        )
+
+    def get_tool_access(self) -> models.ToolAccessList:
+        """Who gets each connected source's tools (Admin)
+
+        A source not listed is everyone's. Sources are webapi:<id> and mcp:<id>."""
+        return self._client._request(
+            "GET", f"/api/v1/tools/access", query={}, body=None, answer=models.ToolAccessList, read="json"
+        )
+
+    def set_tool_access(self, *, body: models.ToolAccessInput | dict[str, Any]) -> models.ToolAccessList:
+        """Set who gets one source's tools (Admin)
+
+        who is everyone (removes the rule), admins, or chosen (Admins and the people and profiles listed)."""
+        return self._client._request(
+            "PUT", f"/api/v1/tools/access", query={}, body=body, answer=models.ToolAccessList, read="json"
         )
 
     def tool_activity(self) -> list[models.ToolActivity]:
@@ -3249,18 +3469,45 @@ class Api:
             "POST", f"/api/v1/web-apis", query={}, body=body, answer=models.WebAPI, read="json"
         )
 
+    def web_apisign_in_callback(
+        self, *, state: str | None = None, code: str | None = None, error: str | None = None
+    ) -> None:
+        """Where the provider sends the Admin's browser back after signing in to a web API (#1593); Admin. Redirects to Tools."""
+        return self._client._request(
+            "GET",
+            f"/api/v1/web-apis/oauth/callback",
+            query={"state": state, "code": code, "error": error},
+            body=None,
+            answer=None,
+            read="none",
+        )
+
     def preview_web_api(self, *, body: dict[str, Any]) -> models.WebAPISpec:
         """Read an OpenAPI description and list the operations it would make into tools
 
         Body fields:
-            openapi (required)"""
+            openapi
+            openapi_url: Where to read the description instead
+            local_network"""
         return self._client._request(
             "POST", f"/api/v1/web-apis/preview", query={}, body=body, answer=models.WebAPISpec, read="json"
+        )
+
+    def update_web_api(self, id: str, *, body: models.WebAPIPatch | dict[str, Any]) -> models.WebAPI:
+        """Change an added web API (name, address, key, which operations only read)"""
+        return self._client._request(
+            "PATCH", f"/api/v1/web-apis/{id}", query={}, body=body, answer=models.WebAPI, read="json"
         )
 
     def delete_web_api(self, id: str) -> None:
         """Remove a web API, its key, and its tools"""
         return self._client._request("DELETE", f"/api/v1/web-apis/{id}", query={}, body=None, answer=None, read="none")
+
+    def start_web_apisign_in(self, id: str) -> models.WebAPISignIn:
+        """Start signing in to a web API that uses OAuth's authorization code grant (#1593); Admin"""
+        return self._client._request(
+            "POST", f"/api/v1/web-apis/{id}/oauth/start", query={}, body=None, answer=models.WebAPISignIn, read="json"
+        )
 
     def ollama_version(self) -> models.OllamaAnswer:
         """Ollama API version
@@ -3743,13 +3990,43 @@ class AsyncApi:
             "PUT", f"/api/v1/backup", query={}, body=body, answer=models.BackupStatus, read="json"
         )
 
+    async def get_restore_status(self) -> models.RestoreStatus:
+        """The backup waiting to be restored at Toskar's next start (Admin)"""
+        return await self._client._request(
+            "GET", f"/api/v1/backup/restore", query={}, body=None, answer=models.RestoreStatus, read="json"
+        )
+
+    async def restore_backup(self, *, body: models.RestoreInput | dict[str, Any]) -> models.RestoreStatus:
+        """Restore a backup (Admin)
+
+        Unpacks and checks the backup while Toskar runs. It takes the place of this computer's data at the next start, which is right away with restart_now. What it replaces is kept in a pre-restore folder in the data folder.
+        """
+        return await self._client._request(
+            "POST", f"/api/v1/backup/restore", query={}, body=body, answer=models.RestoreStatus, read="json"
+        )
+
+    async def cancel_restore(self) -> models.RestoreStatus:
+        """Cancel the backup waiting to be restored (Admin)"""
+        return await self._client._request(
+            "DELETE", f"/api/v1/backup/restore", query={}, body=None, answer=models.RestoreStatus, read="json"
+        )
+
     async def run_backup(self) -> models.BackupStatus:
         """Start a backup now (Admin)
 
-        Returns at once with running true; GET /backup shows when it is done. Restoring is toskarctl restore while Toskar is stopped.
+        Returns at once with running true; GET /backup shows when it is done. To restore, POST /backup/restore, or toskarctl restore while Toskar is stopped.
         """
         return await self._client._request(
             "POST", f"/api/v1/backup/run", query={}, body=None, answer=models.BackupStatus, read="json"
+        )
+
+    async def upload_backup(self) -> models.UploadedBackup:
+        """Send a backup file to restore (Admin)
+
+        The body is the .toskarbackup file itself. Returns the path to give POST /backup/restore; the copy is removed once it's restored.
+        """
+        return await self._client._request(
+            "POST", f"/api/v1/backup/upload", query={}, body=None, answer=models.UploadedBackup, read="json"
         )
 
     async def list_benchmarks(self) -> list[models.BenchmarkJob]:
@@ -3827,6 +4104,9 @@ class AsyncApi:
             profile_id
             model_id: A model id, auto, or sai:<slug>
             effort: Known values: `auto`, `fast`, `balanced`, `thorough`, `research`; others may be added.
+            research_sources: Where research effort looks: the web only, or the connected knowledge only; left out, both (#1583, contract 1.156) Known values: `web`, `knowledge`; others may be added.
+            research_plan_first: With research effort, answer with the planned questions only, in a research-plan block, to edit before the research starts (#1583, contract 1.157)
+            research_plan: With research effort, the questions to research, as the person edited them, instead of the planner's (#1583, contract 1.157)
             temperature: For the answer; 0 gives the same most likely answer every time (#839, contract 1.93)
             seed: As on /v1/chat/completions (#839, contract 1.93)
             top_p
@@ -4012,7 +4292,7 @@ class AsyncApi:
     async def search_conversations(self, *, q: str | None = None, limit: int | None = None) -> list[models.ChatMatch]:
         """Find your chats by what was said in them
 
-        Matches the words in q, in any case, against the messages of the caller's chats, and answers each chat once, with its newest matching message and the text around the match, newest first (#1365, contract 1.146). A q shorter than 2 characters answers an empty list.
+        Matches the words in q, in any case, against the messages of the caller's chats, and answers each chat once, with its newest matching message and the text around the match, newest first (#1365, contract 1.146). A q shorter than 2 characters answers an empty list. With an embedding model installed, chats about the same thing in other words follow, marked by_meaning (#1585, contract 1.151).
         """
         return await self._client._request(
             "GET",
@@ -4097,6 +4377,26 @@ class AsyncApi:
             read="json",
         )
 
+    async def get_chat_share(self, id: str) -> models.ChatShare:
+        """A chat's read-only page on the network, empty when it isn't shared (contract 1.153)"""
+        return await self._client._request(
+            "GET", f"/api/v1/conversations/{id}/share", query={}, body=None, answer=models.ChatShare, read="json"
+        )
+
+    async def share_chat(self, id: str) -> models.ChatShare:
+        """Share a chat as a read-only page on the network, or get the link it has (#1585)
+
+        Members and Visitors need the share_chats capability, off until an Admin allows it."""
+        return await self._client._request(
+            "POST", f"/api/v1/conversations/{id}/share", query={}, body=None, answer=models.ChatShare, read="json"
+        )
+
+    async def stop_sharing_chat(self, id: str) -> None:
+        """Switch a chat's share link off"""
+        return await self._client._request(
+            "DELETE", f"/api/v1/conversations/{id}/share", query={}, body=None, answer=None, read="none"
+        )
+
     async def get_conversation_summary(self, id: str) -> models.ConversationSummary:
         """A chat's auto-compact summary (#342)
 
@@ -4139,6 +4439,17 @@ class AsyncApi:
         """
         return await self._client._request(
             "GET", f"/api/v1/dependencies", query={}, body=None, answer=models.Dependencies, read="json"
+        )
+
+    async def set_dependency_updates(
+        self, id: str, *, body: models.DependencyPatch | dict[str, Any]
+    ) -> models.Dependency:
+        """Turn automatic updates on or off for one dependency (#1574)
+
+        For llama.cpp and reolink-cli, which Toskar updates by itself as it starts and weekly. off keeps the installed version until Update now or automatic again; the dependency_updates setting still turns them all off. Admins only (contract 1.149).
+        """
+        return await self._client._request(
+            "PATCH", f"/api/v1/dependencies/{id}", query={}, body=body, answer=models.Dependency, read="json"
         )
 
     async def update_dependency(self, id: str) -> models.Dependency:
@@ -4323,6 +4634,14 @@ class AsyncApi:
             "POST", f"/api/v1/features/{id}/setup", query={}, body=None, answer=models.Feature, read="json"
         )
 
+    async def list_folders(self, *, path: str | None = None) -> models.FolderList:
+        """The folders in a folder on this computer, for choosing one (#1581, contract 1.154)
+
+        Admin only. Lists folders, never files; hidden folders are left out. With no path, the home folder."""
+        return await self._client._request(
+            "GET", f"/api/v1/folders", query={"path": path}, body=None, answer=models.FolderList, read="json"
+        )
+
     async def get_hardware(self) -> models.HardwareInventory:
         """Local hardware inventory"""
         return await self._client._request(
@@ -4380,7 +4699,12 @@ class AsyncApi:
         )
 
     async def import_chats(
-        self, *, preview: bool | None = None, chats: str | None = None, project_id: str | None = None
+        self,
+        *,
+        preview: bool | None = None,
+        chats: str | None = None,
+        project_id: str | None = None,
+        projects: bool | None = None,
     ) -> models.ChatImportPreview | models.ChatImportResult:
         """Import chats from ChatGPT, Claude, or Open WebUI (#1359)
 
@@ -4389,7 +4713,7 @@ class AsyncApi:
         return await self._client._request(
             "POST",
             f"/api/v1/imports/chats",
-            query={"preview": preview, "chats": chats, "project_id": project_id},
+            query={"preview": preview, "chats": chats, "project_id": project_id, "projects": projects},
             body=None,
             answer=models.ChatImportPreview | models.ChatImportResult,
             read="json",
@@ -4406,6 +4730,28 @@ class AsyncApi:
             query={"source": source},
             body=None,
             answer=models.ChatImports,
+            read="json",
+        )
+
+    async def get_import_suggestions(self) -> models.MemorySuggestions:
+        """The person's latest look through their imported chats for things to remember (#1578)"""
+        return await self._client._request(
+            "GET",
+            f"/api/v1/imports/chats/suggestions",
+            query={},
+            body=None,
+            answer=models.MemorySuggestions,
+            read="json",
+        )
+
+    async def start_import_suggestions(self) -> models.MemorySuggestions:
+        """Look through the person's imported chats with the main model for things to remember; nothing is saved (#1578)"""
+        return await self._client._request(
+            "POST",
+            f"/api/v1/imports/chats/suggestions",
+            query={},
+            body=None,
+            answer=models.MemorySuggestions,
             read="json",
         )
 
@@ -4511,6 +4857,45 @@ class AsyncApi:
             "GET", f"/api/v1/knowledge/sources/{id}/content", query={}, body=None, answer=models.SourceText, read="json"
         )
 
+    async def list_data_meanings(self, id: str) -> list[models.DataMeaning]:
+        """What words mean in a data source, as Toskar saved them"""
+        return await self._client._request(
+            "GET",
+            f"/api/v1/knowledge/sources/{id}/meanings",
+            query={},
+            body=None,
+            answer=list[models.DataMeaning],
+            read="json",
+        )
+
+    async def put_data_meaning(self, id: str, *, body: models.DataMeaningInput | dict[str, Any]) -> models.DataMeaning:
+        """Save what a word means in a data source, replacing what it meant"""
+        return await self._client._request(
+            "PUT",
+            f"/api/v1/knowledge/sources/{id}/meanings",
+            query={},
+            body=body,
+            answer=models.DataMeaning,
+            read="json",
+        )
+
+    async def list_data_meaning_versions(self, id: str, *, term: str | None = None) -> list[models.DataMeaningVersion]:
+        """What a word in a data source meant before, newest first"""
+        return await self._client._request(
+            "GET",
+            f"/api/v1/knowledge/sources/{id}/meanings/versions",
+            query={"term": term},
+            body=None,
+            answer=list[models.DataMeaningVersion],
+            read="json",
+        )
+
+    async def delete_data_meaning(self, id: str, mid: str) -> None:
+        """Forget a saved meaning"""
+        return await self._client._request(
+            "DELETE", f"/api/v1/knowledge/sources/{id}/meanings/{mid}", query={}, body=None, answer=None, read="none"
+        )
+
     async def refresh_knowledge_source(self, id: str) -> models.KnowledgeSource:
         """Reindex a source; a failure is recorded on the source"""
         return await self._client._request(
@@ -4614,7 +4999,7 @@ class AsyncApi:
         )
 
     async def update_mcpserver(self, id: str, *, body: dict[str, Any] | None = None) -> None:
-        """Change enabled, allow_sampling, always_offer, keywords, or per-tool policies (allow, ask, default)"""
+        """Change enabled, allow_sampling, always_offer, share_paired, keywords, or per-tool policies (allow, ask, default)"""
         return await self._client._request(
             "PATCH", f"/api/v1/mcp/servers/{id}", query={}, body=body, answer=None, read="none"
         )
@@ -4843,6 +5228,21 @@ class AsyncApi:
             category"""
         return await self._client._request(
             "POST", f"/api/v1/memory", query={}, body=body, answer=models.Memory, read="json"
+        )
+
+    async def accept_memory_change(self, id: str) -> models.MemoryChange:
+        """Accept a suggested change to a memory you saved
+
+        Learning never changes a memory the person saved on its own; it suggests the change (#1589, contract 1.152). Accepting makes it, and it can then be undone like a learned change.
+        """
+        return await self._client._request(
+            "POST", f"/api/v1/memory/changes/{id}/accept", query={}, body=None, answer=models.MemoryChange, read="json"
+        )
+
+    async def dismiss_memory_change(self, id: str) -> None:
+        """Turn a suggested change down"""
+        return await self._client._request(
+            "POST", f"/api/v1/memory/changes/{id}/dismiss", query={}, body=None, answer=None, read="none"
         )
 
     async def undo_memory_change(self, id: str) -> None:
@@ -6084,6 +6484,15 @@ class AsyncApi:
             read="json",
         )
 
+    async def get_shared_chat(self, token: str) -> models.SharedChat:
+        """A shared chat's page, for anyone on the network with the link (#1585)
+
+        Needs no sign-in; the link is the proof. Not reachable from outside the home network. Each opening from another computer is recorded in what left this computer (kind shared_chat).
+        """
+        return await self._client._request(
+            "GET", f"/api/v1/shared/{token}", query={}, body=None, answer=models.SharedChat, read="json"
+        )
+
     async def read_aloud(self, *, body: dict[str, Any]) -> models.SpokenText:
         """Read text aloud on this computer; the audio is kept as a file in the chat
 
@@ -6093,6 +6502,50 @@ class AsyncApi:
             conversation_id"""
         return await self._client._request(
             "POST", f"/api/v1/speech", query={}, body=body, answer=models.SpokenText, read="json"
+        )
+
+    async def add_cloned_voice(self, *, body: dict[str, Any]) -> models.VoiceSettings:
+        """Make a voice from a recording (#1319)
+
+        audio is a 16-bit PCM WAV of one person speaking, 3 to 60 seconds, as base64; the first 20 seconds are kept, in mono at 24 kHz. The voice is then a choice for every language cloning speaks. Admins only (contract 1.160).
+
+        Body fields:
+            name (required)
+            audio (required)"""
+        return await self._client._request(
+            "POST", f"/api/v1/speech/cloned-voices", query={}, body=body, answer=models.VoiceSettings, read="json"
+        )
+
+    async def remove_cloned_voice(self, id: str) -> models.VoiceSettings:
+        """Delete a voice made from a recording (#1319)
+
+        Deletes the voice and its recording; a language set to it goes back to automatic. Admins only (contract 1.160).
+        """
+        return await self._client._request(
+            "DELETE",
+            f"/api/v1/speech/cloned-voices/{id}",
+            query={},
+            body=None,
+            answer=models.VoiceSettings,
+            read="json",
+        )
+
+    async def install_cloning(self) -> models.VoiceSettings:
+        """Install voice cloning (#1319)
+
+        Starts installing VoxCPM2 (Apache-2.0) in the background: its program, then the model, about 3 GB; MLX on Apple silicon, PyTorch elsewhere. GET /api/v1/speech/voices shows how it's going. Admins only (contract 1.160).
+        """
+        return await self._client._request(
+            "POST", f"/api/v1/speech/cloning", query={}, body=None, answer=models.VoiceSettings, read="json"
+        )
+
+    async def remove_cloning(self) -> models.VoiceSettings:
+        """Remove voice cloning (#1319)
+
+        Deletes its program and model; the voices made are kept and read in their languages' automatic voices until it's installed again. Admins only (contract 1.160).
+        """
+        return await self._client._request(
+            "DELETE", f"/api/v1/speech/cloning", query={}, body=None, answer=models.VoiceSettings, read="json"
         )
 
     async def install_kitten(self) -> models.VoiceSettings:
@@ -6257,6 +6710,22 @@ class AsyncApi:
         """Every tool's descriptor, with whether it is on, its health, and the profiles that allow it"""
         return await self._client._request(
             "GET", f"/api/v1/tools", query={}, body=None, answer=list[models.ToolDescriptor], read="json"
+        )
+
+    async def get_tool_access(self) -> models.ToolAccessList:
+        """Who gets each connected source's tools (Admin)
+
+        A source not listed is everyone's. Sources are webapi:<id> and mcp:<id>."""
+        return await self._client._request(
+            "GET", f"/api/v1/tools/access", query={}, body=None, answer=models.ToolAccessList, read="json"
+        )
+
+    async def set_tool_access(self, *, body: models.ToolAccessInput | dict[str, Any]) -> models.ToolAccessList:
+        """Set who gets one source's tools (Admin)
+
+        who is everyone (removes the rule), admins, or chosen (Admins and the people and profiles listed)."""
+        return await self._client._request(
+            "PUT", f"/api/v1/tools/access", query={}, body=body, answer=models.ToolAccessList, read="json"
         )
 
     async def tool_activity(self) -> list[models.ToolActivity]:
@@ -6728,19 +7197,46 @@ class AsyncApi:
             "POST", f"/api/v1/web-apis", query={}, body=body, answer=models.WebAPI, read="json"
         )
 
+    async def web_apisign_in_callback(
+        self, *, state: str | None = None, code: str | None = None, error: str | None = None
+    ) -> None:
+        """Where the provider sends the Admin's browser back after signing in to a web API (#1593); Admin. Redirects to Tools."""
+        return await self._client._request(
+            "GET",
+            f"/api/v1/web-apis/oauth/callback",
+            query={"state": state, "code": code, "error": error},
+            body=None,
+            answer=None,
+            read="none",
+        )
+
     async def preview_web_api(self, *, body: dict[str, Any]) -> models.WebAPISpec:
         """Read an OpenAPI description and list the operations it would make into tools
 
         Body fields:
-            openapi (required)"""
+            openapi
+            openapi_url: Where to read the description instead
+            local_network"""
         return await self._client._request(
             "POST", f"/api/v1/web-apis/preview", query={}, body=body, answer=models.WebAPISpec, read="json"
+        )
+
+    async def update_web_api(self, id: str, *, body: models.WebAPIPatch | dict[str, Any]) -> models.WebAPI:
+        """Change an added web API (name, address, key, which operations only read)"""
+        return await self._client._request(
+            "PATCH", f"/api/v1/web-apis/{id}", query={}, body=body, answer=models.WebAPI, read="json"
         )
 
     async def delete_web_api(self, id: str) -> None:
         """Remove a web API, its key, and its tools"""
         return await self._client._request(
             "DELETE", f"/api/v1/web-apis/{id}", query={}, body=None, answer=None, read="none"
+        )
+
+    async def start_web_apisign_in(self, id: str) -> models.WebAPISignIn:
+        """Start signing in to a web API that uses OAuth's authorization code grant (#1593); Admin"""
+        return await self._client._request(
+            "POST", f"/api/v1/web-apis/{id}/oauth/start", query={}, body=None, answer=models.WebAPISignIn, read="json"
         )
 
     async def ollama_version(self) -> models.OllamaAnswer:
