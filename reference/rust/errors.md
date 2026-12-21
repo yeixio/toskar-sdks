@@ -61,6 +61,7 @@ The codes Toskar Core and the SDK answer errors with, as `Error::code`, with eac
 | `error_codes::DELETE_FAILED` | {{detail}} |
 | `error_codes::DEPENDENCY_NOT_UPDATABLE` | This program is updated with Toskar, so it can't be updated on its own. |
 | `error_codes::DEPENDENCY_UNKNOWN` | There's no dependency called {{id}}. |
+| `error_codes::DEPENDENCY_UPDATES_INVALID` | Choose automatic or off for this program's updates. |
 | `error_codes::DESTINATION_NOT_FOUND` | That notification destination was removed. |
 | `error_codes::DEVICES_FAILED` | Couldn't read or change your devices. |
 | `error_codes::DEVICE_LIMIT` | You have {{limit}} connected devices, the most you can. Disconnect one first. |
@@ -91,9 +92,11 @@ The codes Toskar Core and the SDK answer errors with, as `Error::code`, with eac
 | `error_codes::IMPORT_UNKNOWN_FORMAT` | This isn't a ChatGPT, Claude, or Open WebUI chat export. Choose the .zip ChatGPT or Claude emailed you, or Open WebUI's exported .json. |
 | `error_codes::INSTALL_FAILED` | {{detail}} |
 | `error_codes::INTERNAL_ERROR` | {{detail}} |
+| `error_codes::INVALID_AUDIO` | The recording must be a WAV file of 3 seconds to a minute. |
 | `error_codes::INVALID_AVATAR` | {{detail}} |
 | `error_codes::INVALID_BODY` | {{detail}} |
 | `error_codes::INVALID_BRANCH` | Send one of parent_id, retry_of, or edit_of, with the chat's conversation_id. |
+| `error_codes::INVALID_CLONED_VOICE` | {{detail}} |
 | `error_codes::INVALID_CONVERSATION_IDS` | Name 1 to {{max}} chats to delete. |
 | `error_codes::INVALID_JSON` | {{detail}} |
 | `error_codes::INVALID_LOCALE` | That isn't a language Toskar recognizes. |
@@ -168,6 +171,7 @@ The codes Toskar Core and the SDK answer errors with, as `Error::code`, with eac
 | `error_codes::NOT_A_FOLDER` | There's no folder at that path on this computer. Use its full path. |
 | `error_codes::NOT_FOUND` | {{detail}} |
 | `error_codes::NOT_IMPLEMENTED` | {{detail}} |
+| `error_codes::NO_IMPORTED_CHATS` | There are no imported chats to look through. |
 | `error_codes::NO_MODEL_ASSIGNED` | No model is chosen for this. Install one in Models, or choose one in the profile. |
 | `error_codes::NO_MODEL_INSTALLED` | No model is installed yet. Install one in Models to start chatting. |
 | `error_codes::NO_PASSWORD` | You don't sign in with a password here. |

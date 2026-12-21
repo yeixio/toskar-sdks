@@ -129,6 +129,9 @@ pub struct VoicePersonas {
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize, Default)]
 pub struct VoiceSettings {
     pub kitten: VoiceSettingsKitten,
+    /// Making voices from recordings, with VoxCPM2 (#1319, contract 1.160)
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub cloning: Option<VoiceSettingsCloning>,
     #[serde(default)]
     pub languages: Vec<VoiceSettingsLanguages>,
     /// The models voice mode and the doorbell still need on this computer, each with the one that fits to install with POST /api/v1/models/{id}/install (#667, contract 1.113)
@@ -234,6 +237,35 @@ pub struct PersonalStyle {
     pub location: Option<String>,
 }
 
+/// Where an uploaded backup was kept, for POST /backup/restore.
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize, Default)]
+pub struct UploadedBackup {
+    pub path: String,
+}
+
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize, Default)]
+pub struct RestoreInput {
+    /// A backup file on this computer
+    pub path: String,
+    pub passphrase: String,
+    /// Start Toskar again as soon as the backup is ready
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub restart_now: Option<bool>,
+}
+
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize, Default)]
+pub struct RestoreStatus {
+    pub staged: bool,
+    #[serde(default, skip_serializing_if = "Option::is_none", with = "time::serde::rfc3339::option")]
+    pub created_at: Option<OffsetDateTime>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub version: Option<String>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub files: Option<i64>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub restarting: Option<bool>,
+}
+
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize, Default)]
 pub struct BackupStatus {
     pub folder: String,
@@ -252,6 +284,9 @@ pub struct BackupStatus {
     pub last_error_at: Option<OffsetDateTime>,
     #[serde(default, skip_serializing_if = "Option::is_none", with = "time::serde::rfc3339::option")]
     pub next_at: Option<OffsetDateTime>,
+    /// True when the folder is on the disk Toskar's data is on, so a failed disk loses both (#1581).
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub same_disk: Option<bool>,
     #[serde(default)]
     pub backups: Vec<BackupStatusBackups>,
 }
@@ -699,6 +734,67 @@ pub struct Model {
     pub languages: Option<Vec<ModelLanguages>>,
 }
 
+/// The folders in a folder on this computer (#1581).
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize, Default)]
+pub struct FolderList {
+    pub path: String,
+    /// Empty at the top
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub parent: Option<String>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub home: Option<String>,
+    #[serde(default)]
+    pub folders: Vec<FolderListFolders>,
+    /// There were more than were listed
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub more: Option<bool>,
+}
+
+/// A chat's read-only page on the network (#1585, contract 1.153); no token when it isn't shared.
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize, Default)]
+pub struct ChatShare {
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub token: Option<String>,
+    /// Where it opens on this computer, such as /s/&lt;token&gt;
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub path: Option<String>,
+    #[serde(default, skip_serializing_if = "Option::is_none", with = "time::serde::rfc3339::option")]
+    pub created_at: Option<OffsetDateTime>,
+    /// The link others on the network open, such as http://192.168.1.20:7331/s/&lt;token&gt;
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub url: Option<String>,
+    /// False while this computer answers only itself, so the link opens nowhere else yet
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub reachable: Option<bool>,
+}
+
+/// What a share link shows.
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize, Default)]
+pub struct SharedChat {
+    pub title: String,
+    #[serde(default)]
+    pub messages: Vec<SharedMessage>,
+}
+
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+pub struct SharedMessage {
+    /// Known values: `user`, `assistant`; others may be added.
+    pub role: String,
+    pub content: String,
+    #[serde(with = "time::serde::rfc3339")]
+    pub created_at: OffsetDateTime,
+}
+
+impl Default for SharedMessage {
+    fn default() -> Self {
+        Self {
+            role: Default::default(),
+            content: Default::default(),
+            created_at: OffsetDateTime::UNIX_EPOCH,
+        }
+    }
+}
+
 /// A chat thread.
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
 pub struct Conversation {
@@ -1138,6 +1234,38 @@ pub struct SwarmPolicy {
 }
 
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize, Default)]
+pub struct ToolAccess {
+    /// Known values: `everyone`, `admins`, `chosen`; others may be added.
+    pub who: String,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub people: Option<Vec<String>>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub profiles: Option<Vec<String>>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub changed_by: Option<String>,
+    #[serde(default, skip_serializing_if = "Option::is_none", with = "time::serde::rfc3339::option")]
+    pub changed_at: Option<OffsetDateTime>,
+}
+
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize, Default)]
+pub struct ToolAccessInput {
+    /// webapi:&lt;id&gt; or mcp:&lt;id&gt;
+    pub source: String,
+    /// Known values: `everyone`, `admins`, `chosen`; others may be added.
+    pub who: String,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub people: Option<Vec<String>>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub profiles: Option<Vec<String>>,
+}
+
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize, Default)]
+pub struct ToolAccessList {
+    #[serde(default)]
+    pub sources: BTreeMap<String, ToolAccess>,
+}
+
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize, Default)]
 pub struct WebAPIList {
     #[serde(default)]
     pub apis: Vec<WebAPI>,
@@ -1167,9 +1295,12 @@ pub struct WebAPIOperation {
     pub description: Option<String>,
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub params: Option<Vec<WebAPIParam>>,
+    /// Overrides what the method says Known values: `read`, `write`; others may be added.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub risk: Option<String>,
 }
 
-/// A web API whose operations are tools (#1139). A GET reads; any other method asks first. The key is never returned.
+/// A web API whose operations are tools (#1139). A GET reads and any other method asks first, unless an operation is marked otherwise. The key is never returned.
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
 pub struct WebAPI {
     pub id: String,
@@ -1177,6 +1308,9 @@ pub struct WebAPI {
     pub base_url: String,
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub auth_header: Option<String>,
+    /// The query parameter the key goes in, instead of a header
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub auth_query: Option<String>,
     pub has_key: bool,
     /// Calls may go to an address on the local network
     #[serde(default, skip_serializing_if = "Option::is_none")]
@@ -1189,6 +1323,15 @@ pub struct WebAPI {
     pub created_by: Option<String>,
     #[serde(with = "time::serde::rfc3339")]
     pub created_at: OffsetDateTime,
+    /// Changes since it was added, starting at 1
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub version: Option<i64>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub updated_by: Option<String>,
+    #[serde(default, skip_serializing_if = "Option::is_none", with = "time::serde::rfc3339::option")]
+    pub updated_at: Option<OffsetDateTime>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub oauth: Option<WebAPIOAuth>,
 }
 
 impl Default for WebAPI {
@@ -1198,14 +1341,63 @@ impl Default for WebAPI {
             name: Default::default(),
             base_url: Default::default(),
             auth_header: Default::default(),
+            auth_query: Default::default(),
             has_key: Default::default(),
             local_network: Default::default(),
             operations: Default::default(),
             source: Default::default(),
             created_by: Default::default(),
             created_at: OffsetDateTime::UNIX_EPOCH,
+            version: Default::default(),
+            updated_by: Default::default(),
+            updated_at: Default::default(),
+            oauth: Default::default(),
         }
     }
+}
+
+/// OAuth 2.0 for a web API's calls (#1593). The client secret and tokens are never returned.
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize, Default)]
+pub struct WebAPIOAuth {
+    /// Known values: `client_credentials`, `authorization_code`; others may be added.
+    pub grant: String,
+    /// The provider's sign-in address, for authorization_code
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub auth_url: Option<String>,
+    pub token_url: String,
+    pub client_id: String,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub scopes: Option<Vec<String>>,
+    /// A token was had: at once for client_credentials, after signing in for authorization_code
+    pub connected: bool,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub connected_by: Option<String>,
+    #[serde(default, skip_serializing_if = "Option::is_none", with = "time::serde::rfc3339::option")]
+    pub connected_at: Option<OffsetDateTime>,
+}
+
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize, Default)]
+pub struct WebAPIOAuthInput {
+    /// Known values: `client_credentials`, `authorization_code`; others may be added.
+    pub grant: String,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub auth_url: Option<String>,
+    pub token_url: String,
+    pub client_id: String,
+    /// Stored in the secrets directory; never shown again. Left out on a change, the one kept stays.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub client_secret: Option<String>,
+    /// Separated by spaces or commas
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub scopes: Option<String>,
+}
+
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize, Default)]
+pub struct WebAPISignIn {
+    /// Where to send the Admin's browser to sign in
+    pub url: String,
+    /// The address the provider sends the browser back to; register it with the app
+    pub redirect_uri: String,
 }
 
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize, Default)]
@@ -1214,6 +1406,8 @@ pub struct WebAPISpec {
     pub base_url: String,
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub auth_header: Option<String>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub auth_query: Option<String>,
     #[serde(default)]
     pub operations: Vec<WebAPIOperation>,
 }
@@ -1234,11 +1428,45 @@ pub struct WebAPIInput {
     pub request: Option<WebAPIOperation>,
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub auth_header: Option<String>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub auth_query: Option<String>,
     /// Stored in the secrets directory; never shown again
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub key: Option<String>,
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub local_network: Option<bool>,
+    /// Where to read the description, when openapi is empty
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub openapi_url: Option<String>,
+    /// Operations marked read or write, by id
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub risks: Option<BTreeMap<String, String>>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub oauth: Option<WebAPIOAuthInput>,
+}
+
+/// Fields left out stay as they are. key "-" removes the key.
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize, Default)]
+pub struct WebAPIPatch {
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub name: Option<String>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub base_url: Option<String>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub auth_header: Option<String>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub auth_query: Option<String>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub key: Option<String>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub local_network: Option<bool>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub risks: Option<BTreeMap<String, String>>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub oauth: Option<WebAPIOAuthInput>,
+    /// Stop using OAuth and drop its secrets
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub no_oauth: Option<bool>,
 }
 
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize, Default)]
@@ -1273,7 +1501,7 @@ pub struct MemoryChange {
     pub conversation_id: Option<String>,
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub evidence: Option<String>,
-    /// Known values: `kept`, `rejected`, `undone`; others may be added.
+    /// suggested is a change to a memory the person saved, made only if they accept it (#1589, contract 1.152); dismissed is one they turned down Known values: `kept`, `rejected`, `undone`, `suggested`, `dismissed`; others may be added.
     pub status: String,
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub reason: Option<String>,
@@ -3772,6 +4000,8 @@ pub struct MCPServer {
     pub enabled: bool,
     pub allow_sampling: bool,
     pub always_offer: bool,
+    /// The paired computers offer this source's tools, and their calls run on this computer (#1593).
+    pub share_paired: bool,
     #[serde(default)]
     pub keywords: Vec<String>,
     /// Ready, sign_in, error, or off.
@@ -3820,6 +4050,7 @@ impl Default for MCPServer {
             enabled: Default::default(),
             allow_sampling: Default::default(),
             always_offer: Default::default(),
+            share_paired: Default::default(),
             keywords: Default::default(),
             status: Default::default(),
             running: Default::default(),
@@ -4089,6 +4320,12 @@ pub struct TLSInfo {
     /// Why their certificate couldn't be used, so Toskar's own is.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub error: Option<String>,
+    /// How the asking connection agreed its keys, such as X25519MLKEM768 (#1569). Empty over plain HTTP.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub key_exchange: Option<String>,
+    /// The asking connection's key exchange resists a future quantum computer (hybrid ML-KEM).
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub post_quantum: Option<bool>,
 }
 
 /// An orchestration unit of work.
@@ -4228,6 +4465,9 @@ pub struct ChatImportPreview {
     pub messages: i64,
     #[serde(default)]
     pub chats: Vec<ChatImportPreviewChats>,
+    /// The export's projects: Claude's by name (its export doesn't say which chats were in them), ChatGPT's unnamed ones as ChatGPT project 1, 2… with their chats
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub projects: Option<Vec<ChatImportPreviewProjects>>,
 }
 
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize, Default)]
@@ -4235,6 +4475,9 @@ pub struct ChatImportResult {
     pub source: String,
     pub imported: i64,
     pub messages: i64,
+    /// How many projects the import made
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub projects: Option<i64>,
 }
 
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
@@ -4248,6 +4491,9 @@ pub struct ChatMatch {
     pub snippet: String,
     #[serde(with = "time::serde::rfc3339")]
     pub created_at: OffsetDateTime,
+    /// A match on what the chat was about, from the installed embedding model, rather than on its words (#1585, contract 1.151)
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub by_meaning: Option<bool>,
 }
 
 impl Default for ChatMatch {
@@ -4259,6 +4505,7 @@ impl Default for ChatMatch {
             role: Default::default(),
             snippet: Default::default(),
             created_at: OffsetDateTime::UNIX_EPOCH,
+            by_meaning: Default::default(),
         }
     }
 }
@@ -4268,6 +4515,32 @@ pub struct ChatImports {
     pub imported: i64,
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub removed: Option<i64>,
+}
+
+/// Something to remember found in imported chats (#1578, contract 1.150). Only shown; the person saves the ones they choose.
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize, Default)]
+pub struct MemorySuggestion {
+    pub content: String,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub category: Option<String>,
+    /// The person's words it rests on
+    pub evidence: String,
+    pub conversation_id: String,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub title: Option<String>,
+}
+
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize, Default)]
+pub struct MemorySuggestions {
+    /// Known values: `idle`, `running`, `done`, `failed`; others may be added.
+    pub state: String,
+    /// Imported chats looked through so far
+    pub read: i64,
+    pub total: i64,
+    #[serde(default)]
+    pub suggestions: Vec<MemorySuggestion>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub problem: Option<String>,
 }
 
 /// A program Toskar installs for a feature (#1564, contract 1.144).
@@ -4282,7 +4555,7 @@ pub struct Dependency {
     /// The version this Toskar installs
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub wanted: Option<String>,
-    /// Known values: `automatic`, `with_toskar`, `bundled`; others may be added.
+    /// off is an automatic one turned off for itself (#1574, contract 1.149). Known values: `automatic`, `off`, `with_toskar`, `bundled`; others may be added.
     pub updates: String,
     /// Known values: `current`, `update_ready`, `updating`, `not_installed`, `failed`; others may be added.
     pub state: String,
@@ -4293,6 +4566,13 @@ pub struct Dependency {
     pub updated_at: Option<OffsetDateTime>,
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub problem: Option<String>,
+}
+
+/// Turns automatic updates on or off for one dependency (#1574, contract 1.149).
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize, Default)]
+pub struct DependencyPatch {
+    /// Known values: `automatic`, `off`; others may be added.
+    pub updates: String,
 }
 
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize, Default)]
@@ -4483,6 +4763,60 @@ pub struct NotificationList {
     #[serde(default)]
     pub notifications: Vec<Notification>,
     pub unread: i64,
+}
+
+/// What a word, column or code means in a data source.
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+pub struct DataMeaning {
+    pub id: String,
+    pub source_id: String,
+    pub term: String,
+    pub meaning: String,
+    #[serde(with = "time::serde::rfc3339")]
+    pub created_at: OffsetDateTime,
+}
+
+impl Default for DataMeaning {
+    fn default() -> Self {
+        Self {
+            id: Default::default(),
+            source_id: Default::default(),
+            term: Default::default(),
+            meaning: Default::default(),
+            created_at: OffsetDateTime::UNIX_EPOCH,
+        }
+    }
+}
+
+/// What a word meant before it was changed or forgotten.
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+pub struct DataMeaningVersion {
+    pub id: String,
+    pub term: String,
+    pub meaning: String,
+    /// The word was forgotten, not changed
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub forgotten: Option<bool>,
+    #[serde(with = "time::serde::rfc3339")]
+    pub changed_at: OffsetDateTime,
+}
+
+impl Default for DataMeaningVersion {
+    fn default() -> Self {
+        Self {
+            id: Default::default(),
+            term: Default::default(),
+            meaning: Default::default(),
+            forgotten: Default::default(),
+            changed_at: OffsetDateTime::UNIX_EPOCH,
+        }
+    }
+}
+
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize, Default)]
+pub struct DataMeaningInput {
+    pub term: String,
+    pub meaning: String,
 }
 
 /// A source's text, as Toskar reads it.
@@ -4800,6 +5134,15 @@ pub struct ChatRequest {
     /// Known values: `auto`, `fast`, `balanced`, `thorough`, `research`; others may be added.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub effort: Option<String>,
+    /// Where research effort looks: the web only, or the connected knowledge only; left out, both (#1583, contract 1.156) Known values: `web`, `knowledge`; others may be added.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub research_sources: Option<String>,
+    /// With research effort, answer with the planned questions only, in a research-plan block, to edit before the research starts (#1583, contract 1.157)
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub research_plan_first: Option<bool>,
+    /// With research effort, the questions to research, as the person edited them, instead of the planner's (#1583, contract 1.157)
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub research_plan: Option<Vec<String>>,
     /// For the answer; 0 gives the same most likely answer every time (#839, contract 1.93)
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub temperature: Option<f64>,
@@ -5440,6 +5783,12 @@ pub struct ReadAloudRequest {
 }
 
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize, Default)]
+pub struct AddClonedVoiceRequest {
+    pub name: String,
+    pub audio: String,
+}
+
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize, Default)]
 pub struct SpeechSayRequest {
     pub text: String,
     #[serde(default, skip_serializing_if = "Option::is_none")]
@@ -5632,7 +5981,13 @@ pub struct PickVoicePersonaRequest {
 
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize, Default)]
 pub struct PreviewWebAPIRequest {
-    pub openapi: String,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub openapi: Option<String>,
+    /// Where to read the description instead
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub openapi_url: Option<String>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub local_network: Option<bool>,
 }
 
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize, Default)]
@@ -5790,6 +6145,33 @@ pub struct VoiceSettingsKitten {
     pub license: String,
     #[serde(default)]
     pub languages: Vec<String>,
+}
+
+/// Making voices from recordings, with VoxCPM2 (#1319, contract 1.160)
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize, Default)]
+pub struct VoiceSettingsCloning {
+    /// Known values: `not_installed`, `installing`, `installed`, `failed`; others may be added.
+    pub state: String,
+    /// While installing: program, model, or warming
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub stage: Option<String>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub error: Option<String>,
+    /// Why it can't be installed on this computer
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub unavailable: Option<String>,
+    /// The Hugging Face model it downloads here
+    pub model: String,
+    pub url: String,
+    pub license: String,
+    /// The languages a cloned voice reads
+    #[serde(default)]
+    pub languages: Vec<String>,
+    #[serde(default)]
+    pub voices: Vec<VoiceSettingsCloningVoices>,
+    /// Why a cloned voice last couldn't read, when the language's own voice read instead (contract 1.161)
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub speak_error: Option<String>,
 }
 
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize, Default)]
@@ -5966,6 +6348,12 @@ pub struct ModelLanguages {
     /// `sources` the level comes from: "model_card", "maintainer", "benchmark", "provider", "community", or "local_evaluation".
     #[serde(default)]
     pub sources: Vec<String>,
+}
+
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize, Default)]
+pub struct FolderListFolders {
+    pub name: String,
+    pub path: String,
 }
 
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize, Default)]
@@ -6994,6 +7382,9 @@ pub struct ChatImportPreviewChats {
     pub created_at: OffsetDateTime,
     #[serde(with = "time::serde::rfc3339")]
     pub updated_at: OffsetDateTime,
+    /// The export's project the chat was in
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub project: Option<String>,
 }
 
 impl Default for ChatImportPreviewChats {
@@ -7004,8 +7395,15 @@ impl Default for ChatImportPreviewChats {
             messages: Default::default(),
             created_at: OffsetDateTime::UNIX_EPOCH,
             updated_at: OffsetDateTime::UNIX_EPOCH,
+            project: Default::default(),
         }
     }
+}
+
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize, Default)]
+pub struct ChatImportPreviewProjects {
+    pub name: String,
+    pub chats: i64,
 }
 
 /// The release toskar.ai named at the last successful check.
@@ -7468,13 +7866,35 @@ pub struct OpenaiResponsesRequestTools {
     pub parameters: Option<Map<String, Value>>,
 }
 
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+pub struct VoiceSettingsCloningVoices {
+    /// Such as clone:3f9a1c2b4d5e; chosen like any other voice
+    pub id: String,
+    pub name: String,
+    #[serde(with = "time::serde::rfc3339")]
+    pub created: OffsetDateTime,
+    /// How long the recording it was made from is
+    pub seconds: f64,
+}
+
+impl Default for VoiceSettingsCloningVoices {
+    fn default() -> Self {
+        Self {
+            id: Default::default(),
+            name: Default::default(),
+            created: OffsetDateTime::UNIX_EPOCH,
+            seconds: Default::default(),
+        }
+    }
+}
+
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize, Default)]
 pub struct VoiceSettingsLanguagesVoices {
     pub id: String,
     pub name: String,
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub description: Option<String>,
-    /// Known values: `kitten`, `kokoro`, `piper`; others may be added.
+    /// clone is a voice made from a recording (#1319, contract 1.160) Known values: `clone`, `kitten`, `kokoro`, `piper`; others may be added.
     pub engine: String,
     /// A voice named only for the recordings it was made from: name is then Standard, which the apps say in their language (#1342, contract 1.116)
     #[serde(default, skip_serializing_if = "Option::is_none")]
