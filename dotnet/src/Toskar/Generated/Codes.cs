@@ -6,8 +6,8 @@ namespace Toskar;
 /// <summary>The client contract this SDK was built for.</summary>
 public static class Contract
 {
-    /// <summary>The contract version, such as 1.147.</summary>
-    public const string Version = "1.147";
+    /// <summary>The contract version, such as 1.162.</summary>
+    public const string Version = "1.162";
 }
 
 /// <summary>
@@ -292,6 +292,11 @@ public static class ErrorCodes
     public const string DEPENDENCY_UNKNOWN = "DEPENDENCY_UNKNOWN";
 
     /// <summary>
+    /// Choose automatic or off for this program's updates.
+    /// </summary>
+    public const string DEPENDENCY_UPDATES_INVALID = "DEPENDENCY_UPDATES_INVALID";
+
+    /// <summary>
     /// That notification destination was removed.
     /// </summary>
     public const string DESTINATION_NOT_FOUND = "DESTINATION_NOT_FOUND";
@@ -442,6 +447,11 @@ public static class ErrorCodes
     public const string INTERNAL_ERROR = "INTERNAL_ERROR";
 
     /// <summary>
+    /// The recording must be a WAV file of 3 seconds to a minute.
+    /// </summary>
+    public const string INVALID_AUDIO = "INVALID_AUDIO";
+
+    /// <summary>
     /// {{detail}}
     /// </summary>
     public const string INVALID_AVATAR = "INVALID_AVATAR";
@@ -455,6 +465,11 @@ public static class ErrorCodes
     /// Send one of parent_id, retry_of, or edit_of, with the chat's conversation_id.
     /// </summary>
     public const string INVALID_BRANCH = "INVALID_BRANCH";
+
+    /// <summary>
+    /// {{detail}}
+    /// </summary>
+    public const string INVALID_CLONED_VOICE = "INVALID_CLONED_VOICE";
 
     /// <summary>
     /// Name 1 to {{max}} chats to delete.
@@ -825,6 +840,11 @@ public static class ErrorCodes
     /// {{detail}}
     /// </summary>
     public const string NOT_IMPLEMENTED = "NOT_IMPLEMENTED";
+
+    /// <summary>
+    /// There are no imported chats to look through.
+    /// </summary>
+    public const string NO_IMPORTED_CHATS = "NO_IMPORTED_CHATS";
 
     /// <summary>
     /// No model is chosen for this. Install one in Models, or choose one in the profile.

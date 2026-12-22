@@ -105,6 +105,8 @@ public data class VoicePersonas @JvmOverloads constructor(
 public data class VoiceSettings @JvmOverloads constructor(
     @SerialName("kitten") public val kitten: VoiceSettingsKitten,
     @SerialName("languages") public val languages: List<VoiceSettingsLanguages>,
+    /** Making voices from recordings, with VoxCPM2 (#1319, contract 1.160) */
+    @SerialName("cloning") public val cloning: VoiceSettingsCloning? = null,
     /** The models voice mode and the doorbell still need on this computer, each with the one that fits to install with POST /api/v1/models/{id}/install (#667, contract 1.113) */
     @SerialName("needs") public val needs: List<VoiceSettingsNeeds>? = null,
 )
@@ -178,6 +180,30 @@ public data class PersonalStyle @JvmOverloads constructor(
     @SerialName("location") public val location: String? = null,
 )
 
+/** Where an uploaded backup was kept, for POST /backup/restore. */
+@Serializable
+public data class UploadedBackup @JvmOverloads constructor(
+    @SerialName("path") public val path: String,
+)
+
+@Serializable
+public data class RestoreInput @JvmOverloads constructor(
+    /** A backup file on this computer */
+    @SerialName("path") public val path: String,
+    @SerialName("passphrase") public val passphrase: String,
+    /** Start Toskar again as soon as the backup is ready */
+    @SerialName("restart_now") public val restartNow: Boolean? = null,
+)
+
+@Serializable
+public data class RestoreStatus @JvmOverloads constructor(
+    @SerialName("staged") public val staged: Boolean,
+    @SerialName("created_at") public val createdAt: Instant? = null,
+    @SerialName("version") public val version: String? = null,
+    @SerialName("files") public val files: Long? = null,
+    @SerialName("restarting") public val restarting: Boolean? = null,
+)
+
 @Serializable
 public data class BackupStatus @JvmOverloads constructor(
     @SerialName("folder") public val folder: String,
@@ -193,6 +219,8 @@ public data class BackupStatus @JvmOverloads constructor(
     @SerialName("last_error") public val lastError: String? = null,
     @SerialName("last_error_at") public val lastErrorAt: Instant? = null,
     @SerialName("next_at") public val nextAt: Instant? = null,
+    /** True when the folder is on the disk Toskar's data is on, so a failed disk loses both (#1581). */
+    @SerialName("same_disk") public val sameDisk: Boolean? = null,
 )
 
 @Serializable
@@ -509,6 +537,46 @@ public data class Model @JvmOverloads constructor(
     @SerialName("languages") public val languages: List<ModelLanguages>? = null,
 )
 
+/** The folders in a folder on this computer (#1581). */
+@Serializable
+public data class FolderList @JvmOverloads constructor(
+    @SerialName("path") public val path: String,
+    @SerialName("folders") public val folders: List<FolderListFolders>,
+    /** Empty at the top */
+    @SerialName("parent") public val parent: String? = null,
+    @SerialName("home") public val home: String? = null,
+    /** There were more than were listed */
+    @SerialName("more") public val more: Boolean? = null,
+)
+
+/** A chat's read-only page on the network (#1585, contract 1.153); no token when it isn't shared. */
+@Serializable
+public data class ChatShare @JvmOverloads constructor(
+    @SerialName("token") public val token: String? = null,
+    /** Where it opens on this computer, such as /s/<token> */
+    @SerialName("path") public val path: String? = null,
+    @SerialName("created_at") public val createdAt: Instant? = null,
+    /** The link others on the network open, such as http://192.168.1.20:7331/s/<token> */
+    @SerialName("url") public val url: String? = null,
+    /** False while this computer answers only itself, so the link opens nowhere else yet */
+    @SerialName("reachable") public val reachable: Boolean? = null,
+)
+
+/** What a share link shows. */
+@Serializable
+public data class SharedChat @JvmOverloads constructor(
+    @SerialName("title") public val title: String,
+    @SerialName("messages") public val messages: List<SharedMessage>,
+)
+
+@Serializable
+public data class SharedMessage @JvmOverloads constructor(
+    /** Known values: `user`, `assistant`; others may be added. */
+    @SerialName("role") public val role: String,
+    @SerialName("content") public val content: String,
+    @SerialName("created_at") public val createdAt: Instant,
+)
+
 /** A chat thread. */
 @Serializable
 public data class Conversation @JvmOverloads constructor(
@@ -770,6 +838,31 @@ public data class SwarmPolicy @JvmOverloads constructor(
 )
 
 @Serializable
+public data class ToolAccess @JvmOverloads constructor(
+    /** Known values: `everyone`, `admins`, `chosen`; others may be added. */
+    @SerialName("who") public val who: String,
+    @SerialName("people") public val people: List<String>? = null,
+    @SerialName("profiles") public val profiles: List<String>? = null,
+    @SerialName("changed_by") public val changedBy: String? = null,
+    @SerialName("changed_at") public val changedAt: Instant? = null,
+)
+
+@Serializable
+public data class ToolAccessInput @JvmOverloads constructor(
+    /** webapi:<id> or mcp:<id> */
+    @SerialName("source") public val source: String,
+    /** Known values: `everyone`, `admins`, `chosen`; others may be added. */
+    @SerialName("who") public val who: String,
+    @SerialName("people") public val people: List<String>? = null,
+    @SerialName("profiles") public val profiles: List<String>? = null,
+)
+
+@Serializable
+public data class ToolAccessList @JvmOverloads constructor(
+    @SerialName("sources") public val sources: Map<String, ToolAccess>,
+)
+
+@Serializable
 public data class WebAPIList @JvmOverloads constructor(
     @SerialName("apis") public val apis: List<WebAPI>,
 )
@@ -793,9 +886,11 @@ public data class WebAPIOperation @JvmOverloads constructor(
     @SerialName("summary") public val summary: String,
     @SerialName("description") public val description: String? = null,
     @SerialName("params") public val params: List<WebAPIParam>? = null,
+    /** Overrides what the method says Known values: `read`, `write`; others may be added. */
+    @SerialName("risk") public val risk: String? = null,
 )
 
-/** A web API whose operations are tools (#1139). A GET reads; any other method asks first. The key is never returned. */
+/** A web API whose operations are tools (#1139). A GET reads and any other method asks first, unless an operation is marked otherwise. The key is never returned. */
 @Serializable
 public data class WebAPI @JvmOverloads constructor(
     @SerialName("id") public val id: String,
@@ -807,9 +902,53 @@ public data class WebAPI @JvmOverloads constructor(
     @SerialName("source") public val source: String,
     @SerialName("created_at") public val createdAt: Instant,
     @SerialName("auth_header") public val authHeader: String? = null,
+    /** The query parameter the key goes in, instead of a header */
+    @SerialName("auth_query") public val authQuery: String? = null,
     /** Calls may go to an address on the local network */
     @SerialName("local_network") public val localNetwork: Boolean? = null,
     @SerialName("created_by") public val createdBy: String? = null,
+    /** Changes since it was added, starting at 1 */
+    @SerialName("version") public val version: Long? = null,
+    @SerialName("updated_by") public val updatedBy: String? = null,
+    @SerialName("updated_at") public val updatedAt: Instant? = null,
+    @SerialName("oauth") public val oauth: WebAPIOAuth? = null,
+)
+
+/** OAuth 2.0 for a web API's calls (#1593). The client secret and tokens are never returned. */
+@Serializable
+public data class WebAPIOAuth @JvmOverloads constructor(
+    /** Known values: `client_credentials`, `authorization_code`; others may be added. */
+    @SerialName("grant") public val grant: String,
+    @SerialName("token_url") public val tokenUrl: String,
+    @SerialName("client_id") public val clientId: String,
+    /** A token was had: at once for client_credentials, after signing in for authorization_code */
+    @SerialName("connected") public val connected: Boolean,
+    /** The provider's sign-in address, for authorization_code */
+    @SerialName("auth_url") public val authUrl: String? = null,
+    @SerialName("scopes") public val scopes: List<String>? = null,
+    @SerialName("connected_by") public val connectedBy: String? = null,
+    @SerialName("connected_at") public val connectedAt: Instant? = null,
+)
+
+@Serializable
+public data class WebAPIOAuthInput @JvmOverloads constructor(
+    /** Known values: `client_credentials`, `authorization_code`; others may be added. */
+    @SerialName("grant") public val grant: String,
+    @SerialName("token_url") public val tokenUrl: String,
+    @SerialName("client_id") public val clientId: String,
+    @SerialName("auth_url") public val authUrl: String? = null,
+    /** Stored in the secrets directory; never shown again. Left out on a change, the one kept stays. */
+    @SerialName("client_secret") public val clientSecret: String? = null,
+    /** Separated by spaces or commas */
+    @SerialName("scopes") public val scopes: String? = null,
+)
+
+@Serializable
+public data class WebAPISignIn @JvmOverloads constructor(
+    /** Where to send the Admin's browser to sign in */
+    @SerialName("url") public val url: String,
+    /** The address the provider sends the browser back to; register it with the app */
+    @SerialName("redirect_uri") public val redirectUri: String,
 )
 
 @Serializable
@@ -818,6 +957,7 @@ public data class WebAPISpec @JvmOverloads constructor(
     @SerialName("base_url") public val baseUrl: String,
     @SerialName("operations") public val operations: List<WebAPIOperation>,
     @SerialName("auth_header") public val authHeader: String? = null,
+    @SerialName("auth_query") public val authQuery: String? = null,
 )
 
 @Serializable
@@ -830,9 +970,30 @@ public data class WebAPIInput @JvmOverloads constructor(
     @SerialName("base_url") public val baseUrl: String? = null,
     @SerialName("request") public val request: WebAPIOperation? = null,
     @SerialName("auth_header") public val authHeader: String? = null,
+    @SerialName("auth_query") public val authQuery: String? = null,
     /** Stored in the secrets directory; never shown again */
     @SerialName("key") public val key: String? = null,
     @SerialName("local_network") public val localNetwork: Boolean? = null,
+    /** Where to read the description, when openapi is empty */
+    @SerialName("openapi_url") public val openapiUrl: String? = null,
+    /** Operations marked read or write, by id */
+    @SerialName("risks") public val risks: Map<String, String>? = null,
+    @SerialName("oauth") public val oauth: WebAPIOAuthInput? = null,
+)
+
+/** Fields left out stay as they are. key "-" removes the key. */
+@Serializable
+public data class WebAPIPatch @JvmOverloads constructor(
+    @SerialName("name") public val name: String? = null,
+    @SerialName("base_url") public val baseUrl: String? = null,
+    @SerialName("auth_header") public val authHeader: String? = null,
+    @SerialName("auth_query") public val authQuery: String? = null,
+    @SerialName("key") public val key: String? = null,
+    @SerialName("local_network") public val localNetwork: Boolean? = null,
+    @SerialName("risks") public val risks: Map<String, String>? = null,
+    @SerialName("oauth") public val oauth: WebAPIOAuthInput? = null,
+    /** Stop using OAuth and drop its secrets */
+    @SerialName("no_oauth") public val noOauth: Boolean? = null,
 )
 
 @Serializable
@@ -852,7 +1013,7 @@ public data class MemoryChange @JvmOverloads constructor(
     @SerialName("id") public val id: String,
     /** Known values: `add`, `edit`, `retire`; others may be added. */
     @SerialName("action") public val action: String,
-    /** Known values: `kept`, `rejected`, `undone`; others may be added. */
+    /** suggested is a change to a memory the person saved, made only if they accept it (#1589, contract 1.152); dismissed is one they turned down Known values: `kept`, `rejected`, `undone`, `suggested`, `dismissed`; others may be added. */
     @SerialName("status") public val status: String,
     @SerialName("created_at") public val createdAt: Instant,
     @SerialName("memory_id") public val memoryId: String? = null,
@@ -2466,6 +2627,8 @@ public data class MCPServer @JvmOverloads constructor(
     @SerialName("enabled") public val enabled: Boolean,
     @SerialName("allow_sampling") public val allowSampling: Boolean,
     @SerialName("always_offer") public val alwaysOffer: Boolean,
+    /** The paired computers offer this source's tools, and their calls run on this computer (#1593). */
+    @SerialName("share_paired") public val sharePaired: Boolean,
     @SerialName("keywords") public val keywords: List<String>,
     /** Ready, sign_in, error, or off. */
     @SerialName("status") public val status: String,
@@ -2639,6 +2802,10 @@ public data class TLSInfo @JvmOverloads constructor(
     @SerialName("custom") public val custom: Boolean? = null,
     /** Why their certificate couldn't be used, so Toskar's own is. */
     @SerialName("error") public val error: String? = null,
+    /** How the asking connection agreed its keys, such as X25519MLKEM768 (#1569). Empty over plain HTTP. */
+    @SerialName("key_exchange") public val keyExchange: String? = null,
+    /** The asking connection's key exchange resists a future quantum computer (hybrid ML-KEM). */
+    @SerialName("post_quantum") public val postQuantum: Boolean? = null,
 )
 
 /** An orchestration unit of work. */
@@ -2726,6 +2893,8 @@ public data class ChatImportPreview @JvmOverloads constructor(
     @SerialName("source") public val source: String,
     @SerialName("messages") public val messages: Long,
     @SerialName("chats") public val chats: List<ChatImportPreviewChats>,
+    /** The export's projects: Claude's by name (its export doesn't say which chats were in them), ChatGPT's unnamed ones as ChatGPT project 1, 2… with their chats */
+    @SerialName("projects") public val projects: List<ChatImportPreviewProjects>? = null,
 )
 
 @Serializable
@@ -2733,6 +2902,8 @@ public data class ChatImportResult @JvmOverloads constructor(
     @SerialName("source") public val source: String,
     @SerialName("imported") public val imported: Long,
     @SerialName("messages") public val messages: Long,
+    /** How many projects the import made */
+    @SerialName("projects") public val projects: Long? = null,
 )
 
 @Serializable
@@ -2745,12 +2916,36 @@ public data class ChatMatch @JvmOverloads constructor(
     /** The matching message's text around the words */
     @SerialName("snippet") public val snippet: String,
     @SerialName("created_at") public val createdAt: Instant,
+    /** A match on what the chat was about, from the installed embedding model, rather than on its words (#1585, contract 1.151) */
+    @SerialName("by_meaning") public val byMeaning: Boolean? = null,
 )
 
 @Serializable
 public data class ChatImports @JvmOverloads constructor(
     @SerialName("imported") public val imported: Long,
     @SerialName("removed") public val removed: Long? = null,
+)
+
+/** Something to remember found in imported chats (#1578, contract 1.150). Only shown; the person saves the ones they choose. */
+@Serializable
+public data class MemorySuggestion @JvmOverloads constructor(
+    @SerialName("content") public val content: String,
+    /** The person's words it rests on */
+    @SerialName("evidence") public val evidence: String,
+    @SerialName("conversation_id") public val conversationId: String,
+    @SerialName("category") public val category: String? = null,
+    @SerialName("title") public val title: String? = null,
+)
+
+@Serializable
+public data class MemorySuggestions @JvmOverloads constructor(
+    /** Known values: `idle`, `running`, `done`, `failed`; others may be added. */
+    @SerialName("state") public val state: String,
+    /** Imported chats looked through so far */
+    @SerialName("read") public val read: Long,
+    @SerialName("total") public val total: Long,
+    @SerialName("suggestions") public val suggestions: List<MemorySuggestion>,
+    @SerialName("problem") public val problem: String? = null,
 )
 
 /** A program Toskar installs for a feature (#1564, contract 1.144). */
@@ -2760,7 +2955,7 @@ public data class Dependency @JvmOverloads constructor(
     @SerialName("id") public val id: String,
     @SerialName("name") public val name: String,
     @SerialName("installed") public val installed: Boolean,
-    /** Known values: `automatic`, `with_toskar`, `bundled`; others may be added. */
+    /** off is an automatic one turned off for itself (#1574, contract 1.149). Known values: `automatic`, `off`, `with_toskar`, `bundled`; others may be added. */
     @SerialName("updates") public val updates: String,
     /** Known values: `current`, `update_ready`, `updating`, `not_installed`, `failed`; others may be added. */
     @SerialName("state") public val state: String,
@@ -2771,6 +2966,13 @@ public data class Dependency @JvmOverloads constructor(
     @SerialName("checked_at") public val checkedAt: Instant? = null,
     @SerialName("updated_at") public val updatedAt: Instant? = null,
     @SerialName("problem") public val problem: String? = null,
+)
+
+/** Turns automatic updates on or off for one dependency (#1574, contract 1.149). */
+@Serializable
+public data class DependencyPatch @JvmOverloads constructor(
+    /** Known values: `automatic`, `off`; others may be added. */
+    @SerialName("updates") public val updates: String,
 )
 
 @Serializable
@@ -2914,6 +3116,33 @@ public data class NewAPIKey @JvmOverloads constructor(
 public data class NotificationList @JvmOverloads constructor(
     @SerialName("notifications") public val notifications: List<Notification>,
     @SerialName("unread") public val unread: Long,
+)
+
+/** What a word, column or code means in a data source. */
+@Serializable
+public data class DataMeaning @JvmOverloads constructor(
+    @SerialName("id") public val id: String,
+    @SerialName("source_id") public val sourceId: String,
+    @SerialName("term") public val term: String,
+    @SerialName("meaning") public val meaning: String,
+    @SerialName("created_at") public val createdAt: Instant,
+)
+
+/** What a word meant before it was changed or forgotten. */
+@Serializable
+public data class DataMeaningVersion @JvmOverloads constructor(
+    @SerialName("id") public val id: String,
+    @SerialName("term") public val term: String,
+    @SerialName("meaning") public val meaning: String,
+    @SerialName("changed_at") public val changedAt: Instant,
+    /** The word was forgotten, not changed */
+    @SerialName("forgotten") public val forgotten: Boolean? = null,
+)
+
+@Serializable
+public data class DataMeaningInput @JvmOverloads constructor(
+    @SerialName("term") public val term: String,
+    @SerialName("meaning") public val meaning: String,
 )
 
 /** A source's text, as Toskar reads it. */
@@ -3160,6 +3389,12 @@ public data class ChatRequest @JvmOverloads constructor(
     @SerialName("model_id") public val modelId: String? = null,
     /** Known values: `auto`, `fast`, `balanced`, `thorough`, `research`; others may be added. */
     @SerialName("effort") public val effort: String? = null,
+    /** Where research effort looks: the web only, or the connected knowledge only; left out, both (#1583, contract 1.156) Known values: `web`, `knowledge`; others may be added. */
+    @SerialName("research_sources") public val researchSources: String? = null,
+    /** With research effort, answer with the planned questions only, in a research-plan block, to edit before the research starts (#1583, contract 1.157) */
+    @SerialName("research_plan_first") public val researchPlanFirst: Boolean? = null,
+    /** With research effort, the questions to research, as the person edited them, instead of the planner's (#1583, contract 1.157) */
+    @SerialName("research_plan") public val researchPlan: List<String>? = null,
     /** For the answer; 0 gives the same most likely answer every time (#839, contract 1.93) */
     @SerialName("temperature") public val temperature: Double? = null,
     /** As on /v1/chat/completions (#839, contract 1.93) */
@@ -3652,6 +3887,12 @@ public data class ReadAloudRequest @JvmOverloads constructor(
 )
 
 @Serializable
+public data class AddClonedVoiceRequest @JvmOverloads constructor(
+    @SerialName("name") public val name: String,
+    @SerialName("audio") public val audio: String,
+)
+
+@Serializable
 public data class SpeechSayRequest @JvmOverloads constructor(
     @SerialName("text") public val text: String,
     @SerialName("voice") public val voice: String? = null,
@@ -3801,7 +4042,10 @@ public data class PickVoicePersonaRequest @JvmOverloads constructor(
 
 @Serializable
 public data class PreviewWebAPIRequest @JvmOverloads constructor(
-    @SerialName("openapi") public val openapi: String,
+    @SerialName("openapi") public val openapi: String? = null,
+    /** Where to read the description instead */
+    @SerialName("openapi_url") public val openapiUrl: String? = null,
+    @SerialName("local_network") public val localNetwork: Boolean? = null,
 )
 
 @Serializable
@@ -3910,6 +4154,31 @@ public data class VoiceSettingsKitten @JvmOverloads constructor(
     @SerialName("error") public val error: String? = null,
     /** Why it can't be installed on this computer */
     @SerialName("unavailable") public val unavailable: String? = null,
+)
+
+/** Making voices from recordings, with VoxCPM2 (#1319, contract 1.160) */
+@Serializable
+public data class VoiceSettingsCloning @JvmOverloads constructor(
+    /** Known values: `not_installed`, `installing`, `installed`, `failed`; others may be added. */
+    @SerialName("state") public val state: String,
+    /** The Hugging Face model it downloads here */
+    @SerialName("model") public val model: String,
+    @SerialName("url") public val url: String,
+    @SerialName("license") public val license: String,
+    /** The languages a cloned voice reads */
+    @SerialName("languages") public val languages: List<String>,
+    @SerialName("voices") public val voices: List<VoiceSettingsCloningVoices>,
+    /** While installing: program, model, or warming */
+    @SerialName("stage") public val stage: String? = null,
+    @SerialName("error") public val error: String? = null,
+    /** Why it can't be installed on this computer */
+    @SerialName("unavailable") public val unavailable: String? = null,
+    /** Why a cloned voice last couldn't read, when the language's own voice read instead (contract 1.161) */
+    @SerialName("speak_error") public val speakError: String? = null,
+    /** Seconds taken to make each second of cloned speech, averaged over recent sentences; above 1 voice mode pauses between sentences (contract 1.162) */
+    @SerialName("pace") public val pace: Double? = null,
+    /** Where cloned voices run (contract 1.162) Known values: `gpu`, `cpu`, `mlx`; others may be added. */
+    @SerialName("device") public val device: String? = null,
 )
 
 @Serializable
@@ -4053,6 +4322,12 @@ public data class ModelLanguages @JvmOverloads constructor(
     @SerialName("confidence") public val confidence: String,
     /** `sources` the level comes from: "model_card", "maintainer", "benchmark", "provider", "community", or "local_evaluation". */
     @SerialName("sources") public val sources: List<String>,
+)
+
+@Serializable
+public data class FolderListFolders @JvmOverloads constructor(
+    @SerialName("name") public val name: String,
+    @SerialName("path") public val path: String,
 )
 
 @Serializable
@@ -4871,6 +5146,14 @@ public data class ChatImportPreviewChats @JvmOverloads constructor(
     @SerialName("messages") public val messages: Long,
     @SerialName("created_at") public val createdAt: Instant,
     @SerialName("updated_at") public val updatedAt: Instant,
+    /** The export's project the chat was in */
+    @SerialName("project") public val project: String? = null,
+)
+
+@Serializable
+public data class ChatImportPreviewProjects @JvmOverloads constructor(
+    @SerialName("name") public val name: String,
+    @SerialName("chats") public val chats: Long,
 )
 
 /** The release toskar.ai named at the last successful check. */
@@ -5223,10 +5506,20 @@ public data class OpenaiResponsesRequestTools @JvmOverloads constructor(
 )
 
 @Serializable
+public data class VoiceSettingsCloningVoices @JvmOverloads constructor(
+    /** Such as clone:3f9a1c2b4d5e; chosen like any other voice */
+    @SerialName("id") public val id: String,
+    @SerialName("name") public val name: String,
+    @SerialName("created") public val created: Instant,
+    /** How long the recording it was made from is */
+    @SerialName("seconds") public val seconds: Double,
+)
+
+@Serializable
 public data class VoiceSettingsLanguagesVoices @JvmOverloads constructor(
     @SerialName("id") public val id: String,
     @SerialName("name") public val name: String,
-    /** Known values: `kitten`, `kokoro`, `piper`; others may be added. */
+    /** clone is a voice made from a recording (#1319, contract 1.160) Known values: `clone`, `kitten`, `kokoro`, `piper`; others may be added. */
     @SerialName("engine") public val engine: String,
     @SerialName("description") public val description: String? = null,
     /** A voice named only for the recordings it was made from: name is then Standard, which the apps say in their language (#1342, contract 1.116) */

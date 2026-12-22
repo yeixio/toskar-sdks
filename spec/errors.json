@@ -52,6 +52,8 @@
   "INVALID_RATING": "A rating is 1 to 5 stars, with reasons from the list.",
   "INVALID_RETENTION": "{{detail}}",
   "INVALID_SETTING": "“{{value}}” isn't a valid value for {{setting}}.",
+  "INVALID_AUDIO": "The recording must be a WAV file of 3 seconds to a minute.",
+  "INVALID_CLONED_VOICE": "{{detail}}",
   "INVALID_VOICE": "That voice isn't one {{language}} can be read in here.",
   "JOIN_BAD_REQUEST": "{{detail}}",
   "JOIN_FAILED": "{{detail}}",
@@ -322,5 +324,7 @@
   "DEPENDENCY_NOT_UPDATABLE": "This program is updated with Toskar, so it can't be updated on its own.",
   "IMPORT_UNKNOWN_FORMAT": "This isn't a ChatGPT, Claude, or Open WebUI chat export. Choose the .zip ChatGPT or Claude emailed you, or Open WebUI's exported .json.",
   "WEB_TOOL_INVALID": "{{reason}}",
-  "WEB_TOOL_NOT_FOUND": "There's no such web API. It may have been removed."
+  "WEB_TOOL_NOT_FOUND": "There's no such web API. It may have been removed.",
+  "DEPENDENCY_UPDATES_INVALID": "Choose automatic or off for this program's updates.",
+  "NO_IMPORTED_CHATS": "There are no imported chats to look through."
 }

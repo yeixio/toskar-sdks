@@ -211,6 +211,12 @@ public sealed record VoiceSettings
     [JsonPropertyName("kitten")]
     public required VoiceSettingsKitten Kitten { get; init; }
 
+    /// <summary>
+    /// Making voices from recordings, with VoxCPM2 (#1319, contract 1.160)
+    /// </summary>
+    [JsonPropertyName("cloning")]
+    public VoiceSettingsCloning? Cloning { get; init; }
+
     [JsonPropertyName("languages")]
     public required List<VoiceSettingsLanguages> Languages { get; init; }
 
@@ -383,6 +389,51 @@ public sealed record PersonalStyle
     public string? Location { get; init; }
 }
 
+/// <summary>
+/// Where an uploaded backup was kept, for POST /backup/restore.
+/// </summary>
+public sealed record UploadedBackup
+{
+    [JsonPropertyName("path")]
+    public required string Path { get; init; }
+}
+
+public sealed record RestoreInput
+{
+    /// <summary>
+    /// A backup file on this computer
+    /// </summary>
+    [JsonPropertyName("path")]
+    public required string Path { get; init; }
+
+    [JsonPropertyName("passphrase")]
+    public required string Passphrase { get; init; }
+
+    /// <summary>
+    /// Start Toskar again as soon as the backup is ready
+    /// </summary>
+    [JsonPropertyName("restart_now")]
+    public bool? RestartNow { get; init; }
+}
+
+public sealed record RestoreStatus
+{
+    [JsonPropertyName("staged")]
+    public required bool Staged { get; init; }
+
+    [JsonPropertyName("created_at")]
+    public DateTimeOffset? CreatedAt { get; init; }
+
+    [JsonPropertyName("version")]
+    public string? Version { get; init; }
+
+    [JsonPropertyName("files")]
+    public long? Files { get; init; }
+
+    [JsonPropertyName("restarting")]
+    public bool? Restarting { get; init; }
+}
+
 public sealed record BackupStatus
 {
     [JsonPropertyName("folder")]
@@ -420,6 +471,12 @@ public sealed record BackupStatus
 
     [JsonPropertyName("next_at")]
     public DateTimeOffset? NextAt { get; init; }
+
+    /// <summary>
+    /// True when the folder is on the disk Toskar's data is on, so a failed disk loses both (#1581).
+    /// </summary>
+    [JsonPropertyName("same_disk")]
+    public bool? SameDisk { get; init; }
 
     [JsonPropertyName("backups")]
     public required List<BackupStatusBackups> Backups { get; init; }
@@ -1170,6 +1227,90 @@ public sealed record Model
 }
 
 /// <summary>
+/// The folders in a folder on this computer (#1581).
+/// </summary>
+public sealed record FolderList
+{
+    [JsonPropertyName("path")]
+    public required string Path { get; init; }
+
+    /// <summary>
+    /// Empty at the top
+    /// </summary>
+    [JsonPropertyName("parent")]
+    public string? Parent { get; init; }
+
+    [JsonPropertyName("home")]
+    public string? Home { get; init; }
+
+    [JsonPropertyName("folders")]
+    public required List<FolderListFolders> Folders { get; init; }
+
+    /// <summary>
+    /// There were more than were listed
+    /// </summary>
+    [JsonPropertyName("more")]
+    public bool? More { get; init; }
+}
+
+/// <summary>
+/// A chat's read-only page on the network (#1585, contract 1.153); no token when it isn't shared.
+/// </summary>
+public sealed record ChatShare
+{
+    [JsonPropertyName("token")]
+    public string? Token { get; init; }
+
+    /// <summary>
+    /// Where it opens on this computer, such as /s/&lt;token&gt;
+    /// </summary>
+    [JsonPropertyName("path")]
+    public string? Path { get; init; }
+
+    [JsonPropertyName("created_at")]
+    public DateTimeOffset? CreatedAt { get; init; }
+
+    /// <summary>
+    /// The link others on the network open, such as http://192.168.1.20:7331/s/&lt;token&gt;
+    /// </summary>
+    [JsonPropertyName("url")]
+    public string? Url { get; init; }
+
+    /// <summary>
+    /// False while this computer answers only itself, so the link opens nowhere else yet
+    /// </summary>
+    [JsonPropertyName("reachable")]
+    public bool? Reachable { get; init; }
+}
+
+/// <summary>
+/// What a share link shows.
+/// </summary>
+public sealed record SharedChat
+{
+    [JsonPropertyName("title")]
+    public required string Title { get; init; }
+
+    [JsonPropertyName("messages")]
+    public required List<SharedMessage> Messages { get; init; }
+}
+
+public sealed record SharedMessage
+{
+    /// <summary>
+    /// Known values: `user`, `assistant`; others may be added.
+    /// </summary>
+    [JsonPropertyName("role")]
+    public required string Role { get; init; }
+
+    [JsonPropertyName("content")]
+    public required string Content { get; init; }
+
+    [JsonPropertyName("created_at")]
+    public required DateTimeOffset CreatedAt { get; init; }
+}
+
+/// <summary>
 /// A chat thread.
 /// </summary>
 public sealed record Conversation
@@ -1814,6 +1955,54 @@ public sealed record SwarmPolicy
     public long? Minutes { get; init; }
 }
 
+public sealed record ToolAccess
+{
+    /// <summary>
+    /// Known values: `everyone`, `admins`, `chosen`; others may be added.
+    /// </summary>
+    [JsonPropertyName("who")]
+    public required string Who { get; init; }
+
+    [JsonPropertyName("people")]
+    public List<string>? People { get; init; }
+
+    [JsonPropertyName("profiles")]
+    public List<string>? Profiles { get; init; }
+
+    [JsonPropertyName("changed_by")]
+    public string? ChangedBy { get; init; }
+
+    [JsonPropertyName("changed_at")]
+    public DateTimeOffset? ChangedAt { get; init; }
+}
+
+public sealed record ToolAccessInput
+{
+    /// <summary>
+    /// webapi:&lt;id&gt; or mcp:&lt;id&gt;
+    /// </summary>
+    [JsonPropertyName("source")]
+    public required string Source { get; init; }
+
+    /// <summary>
+    /// Known values: `everyone`, `admins`, `chosen`; others may be added.
+    /// </summary>
+    [JsonPropertyName("who")]
+    public required string Who { get; init; }
+
+    [JsonPropertyName("people")]
+    public List<string>? People { get; init; }
+
+    [JsonPropertyName("profiles")]
+    public List<string>? Profiles { get; init; }
+}
+
+public sealed record ToolAccessList
+{
+    [JsonPropertyName("sources")]
+    public required Dictionary<string, ToolAccess> Sources { get; init; }
+}
+
 public sealed record WebAPIList
 {
     [JsonPropertyName("apis")]
@@ -1863,10 +2052,16 @@ public sealed record WebAPIOperation
 
     [JsonPropertyName("params")]
     public List<WebAPIParam>? Params { get; init; }
+
+    /// <summary>
+    /// Overrides what the method says Known values: `read`, `write`; others may be added.
+    /// </summary>
+    [JsonPropertyName("risk")]
+    public string? Risk { get; init; }
 }
 
 /// <summary>
-/// A web API whose operations are tools (#1139). A GET reads; any other method asks first. The key is never returned.
+/// A web API whose operations are tools (#1139). A GET reads and any other method asks first, unless an operation is marked otherwise. The key is never returned.
 /// </summary>
 public sealed record WebAPI
 {
@@ -1881,6 +2076,12 @@ public sealed record WebAPI
 
     [JsonPropertyName("auth_header")]
     public string? AuthHeader { get; init; }
+
+    /// <summary>
+    /// The query parameter the key goes in, instead of a header
+    /// </summary>
+    [JsonPropertyName("auth_query")]
+    public string? AuthQuery { get; init; }
 
     [JsonPropertyName("has_key")]
     public required bool HasKey { get; init; }
@@ -1905,6 +2106,105 @@ public sealed record WebAPI
 
     [JsonPropertyName("created_at")]
     public required DateTimeOffset CreatedAt { get; init; }
+
+    /// <summary>
+    /// Changes since it was added, starting at 1
+    /// </summary>
+    [JsonPropertyName("version")]
+    public long? Version { get; init; }
+
+    [JsonPropertyName("updated_by")]
+    public string? UpdatedBy { get; init; }
+
+    [JsonPropertyName("updated_at")]
+    public DateTimeOffset? UpdatedAt { get; init; }
+
+    [JsonPropertyName("oauth")]
+    public WebAPIOAuth? Oauth { get; init; }
+}
+
+/// <summary>
+/// OAuth 2.0 for a web API's calls (#1593). The client secret and tokens are never returned.
+/// </summary>
+public sealed record WebAPIOAuth
+{
+    /// <summary>
+    /// Known values: `client_credentials`, `authorization_code`; others may be added.
+    /// </summary>
+    [JsonPropertyName("grant")]
+    public required string Grant { get; init; }
+
+    /// <summary>
+    /// The provider's sign-in address, for authorization_code
+    /// </summary>
+    [JsonPropertyName("auth_url")]
+    public string? AuthUrl { get; init; }
+
+    [JsonPropertyName("token_url")]
+    public required string TokenUrl { get; init; }
+
+    [JsonPropertyName("client_id")]
+    public required string ClientId { get; init; }
+
+    [JsonPropertyName("scopes")]
+    public List<string>? Scopes { get; init; }
+
+    /// <summary>
+    /// A token was had: at once for client_credentials, after signing in for authorization_code
+    /// </summary>
+    [JsonPropertyName("connected")]
+    public required bool Connected { get; init; }
+
+    [JsonPropertyName("connected_by")]
+    public string? ConnectedBy { get; init; }
+
+    [JsonPropertyName("connected_at")]
+    public DateTimeOffset? ConnectedAt { get; init; }
+}
+
+public sealed record WebAPIOAuthInput
+{
+    /// <summary>
+    /// Known values: `client_credentials`, `authorization_code`; others may be added.
+    /// </summary>
+    [JsonPropertyName("grant")]
+    public required string Grant { get; init; }
+
+    [JsonPropertyName("auth_url")]
+    public string? AuthUrl { get; init; }
+
+    [JsonPropertyName("token_url")]
+    public required string TokenUrl { get; init; }
+
+    [JsonPropertyName("client_id")]
+    public required string ClientId { get; init; }
+
+    /// <summary>
+    /// Stored in the secrets directory; never shown again. Left out on a change, the one kept stays.
+    /// </summary>
+    [JsonPropertyName("client_secret")]
+    public string? ClientSecret { get; init; }
+
+    /// <summary>
+    /// Separated by spaces or commas
+    /// </summary>
+    [JsonPropertyName("scopes")]
+    public string? Scopes { get; init; }
+}
+
+public sealed record WebAPISignIn
+{
+    /// <summary>
+    /// Where to send the Admin's browser to sign in
+    /// </summary>
+    [JsonPropertyName("url")]
+    public required string Url { get; init; }
+
+    /// <summary>
+    /// The address the provider sends the browser back to; register it with the app
+    /// </summary>
+    [JsonPropertyName("redirect_uri")]
+    public required string RedirectUri { get; init; }
 }
 
 public sealed record WebAPISpec
@@ -1917,6 +2217,9 @@ public sealed record WebAPISpec
 
     [JsonPropertyName("auth_header")]
     public string? AuthHeader { get; init; }
+
+    [JsonPropertyName("auth_query")]
+    public string? AuthQuery { get; init; }
 
     [JsonPropertyName("operations")]
     public required List<WebAPIOperation> Operations { get; init; }
@@ -1948,6 +2251,9 @@ public sealed record WebAPIInput
     [JsonPropertyName("auth_header")]
     public string? AuthHeader { get; init; }
 
+    [JsonPropertyName("auth_query")]
+    public string? AuthQuery { get; init; }
+
     /// <summary>
     /// Stored in the secrets directory; never shown again
     /// </summary>
@@ -1956,6 +2262,57 @@ public sealed record WebAPIInput
 
     [JsonPropertyName("local_network")]
     public bool? LocalNetwork { get; init; }
+
+    /// <summary>
+    /// Where to read the description, when openapi is empty
+    /// </summary>
+    [JsonPropertyName("openapi_url")]
+    public string? OpenapiUrl { get; init; }
+
+    /// <summary>
+    /// Operations marked read or write, by id
+    /// </summary>
+    [JsonPropertyName("risks")]
+    public Dictionary<string, string>? Risks { get; init; }
+
+    [JsonPropertyName("oauth")]
+    public WebAPIOAuthInput? Oauth { get; init; }
+}
+
+/// <summary>
+/// Fields left out stay as they are. key "-" removes the key.
+/// </summary>
+public sealed record WebAPIPatch
+{
+    [JsonPropertyName("name")]
+    public string? Name { get; init; }
+
+    [JsonPropertyName("base_url")]
+    public string? BaseUrl { get; init; }
+
+    [JsonPropertyName("auth_header")]
+    public string? AuthHeader { get; init; }
+
+    [JsonPropertyName("auth_query")]
+    public string? AuthQuery { get; init; }
+
+    [JsonPropertyName("key")]
+    public string? Key { get; init; }
+
+    [JsonPropertyName("local_network")]
+    public bool? LocalNetwork { get; init; }
+
+    [JsonPropertyName("risks")]
+    public Dictionary<string, string>? Risks { get; init; }
+
+    [JsonPropertyName("oauth")]
+    public WebAPIOAuthInput? Oauth { get; init; }
+
+    /// <summary>
+    /// Stop using OAuth and drop its secrets
+    /// </summary>
+    [JsonPropertyName("no_oauth")]
+    public bool? NoOauth { get; init; }
 }
 
 public sealed record MemoryLearning
@@ -2009,7 +2366,7 @@ public sealed record MemoryChange
     public string? Evidence { get; init; }
 
     /// <summary>
-    /// Known values: `kept`, `rejected`, `undone`; others may be added.
+    /// suggested is a change to a memory the person saved, made only if they accept it (#1589, contract 1.152); dismissed is one they turned down Known values: `kept`, `rejected`, `undone`, `suggested`, `dismissed`; others may be added.
     /// </summary>
     [JsonPropertyName("status")]
     public required string Status { get; init; }
@@ -5845,6 +6202,12 @@ public sealed record MCPServer
     [JsonPropertyName("always_offer")]
     public required bool AlwaysOffer { get; init; }
 
+    /// <summary>
+    /// The paired computers offer this source's tools, and their calls run on this computer (#1593).
+    /// </summary>
+    [JsonPropertyName("share_paired")]
+    public required bool SharePaired { get; init; }
+
     [JsonPropertyName("keywords")]
     public required List<string> Keywords { get; init; }
 
@@ -6249,6 +6612,18 @@ public sealed record TLSInfo
     /// </summary>
     [JsonPropertyName("error")]
     public string? Error { get; init; }
+
+    /// <summary>
+    /// How the asking connection agreed its keys, such as X25519MLKEM768 (#1569). Empty over plain HTTP.
+    /// </summary>
+    [JsonPropertyName("key_exchange")]
+    public string? KeyExchange { get; init; }
+
+    /// <summary>
+    /// The asking connection's key exchange resists a future quantum computer (hybrid ML-KEM).
+    /// </summary>
+    [JsonPropertyName("post_quantum")]
+    public bool? PostQuantum { get; init; }
 }
 
 /// <summary>
@@ -6456,6 +6831,12 @@ public sealed record ChatImportPreview
 
     [JsonPropertyName("chats")]
     public required List<ChatImportPreviewChats> Chats { get; init; }
+
+    /// <summary>
+    /// The export's projects: Claude's by name (its export doesn't say which chats were in them), ChatGPT's unnamed ones as ChatGPT project 1, 2… with their chats
+    /// </summary>
+    [JsonPropertyName("projects")]
+    public List<ChatImportPreviewProjects>? Projects { get; init; }
 }
 
 public sealed record ChatImportResult
@@ -6468,6 +6849,12 @@ public sealed record ChatImportResult
 
     [JsonPropertyName("messages")]
     public required long Messages { get; init; }
+
+    /// <summary>
+    /// How many projects the import made
+    /// </summary>
+    [JsonPropertyName("projects")]
+    public long? Projects { get; init; }
 }
 
 public sealed record ChatMatch
@@ -6495,6 +6882,12 @@ public sealed record ChatMatch
 
     [JsonPropertyName("created_at")]
     public required DateTimeOffset CreatedAt { get; init; }
+
+    /// <summary>
+    /// A match on what the chat was about, from the installed embedding model, rather than on its words (#1585, contract 1.151)
+    /// </summary>
+    [JsonPropertyName("by_meaning")]
+    public bool? ByMeaning { get; init; }
 }
 
 public sealed record ChatImports
@@ -6504,6 +6897,54 @@ public sealed record ChatImports
 
     [JsonPropertyName("removed")]
     public long? Removed { get; init; }
+}
+
+/// <summary>
+/// Something to remember found in imported chats (#1578, contract 1.150). Only shown; the person saves the ones they choose.
+/// </summary>
+public sealed record MemorySuggestion
+{
+    [JsonPropertyName("content")]
+    public required string Content { get; init; }
+
+    [JsonPropertyName("category")]
+    public string? Category { get; init; }
+
+    /// <summary>
+    /// The person's words it rests on
+    /// </summary>
+    [JsonPropertyName("evidence")]
+    public required string Evidence { get; init; }
+
+    [JsonPropertyName("conversation_id")]
+    public required string ConversationId { get; init; }
+
+    [JsonPropertyName("title")]
+    public string? Title { get; init; }
+}
+
+public sealed record MemorySuggestions
+{
+    /// <summary>
+    /// Known values: `idle`, `running`, `done`, `failed`; others may be added.
+    /// </summary>
+    [JsonPropertyName("state")]
+    public required string State { get; init; }
+
+    /// <summary>
+    /// Imported chats looked through so far
+    /// </summary>
+    [JsonPropertyName("read")]
+    public required long Read { get; init; }
+
+    [JsonPropertyName("total")]
+    public required long Total { get; init; }
+
+    [JsonPropertyName("suggestions")]
+    public required List<MemorySuggestion> Suggestions { get; init; }
+
+    [JsonPropertyName("problem")]
+    public string? Problem { get; init; }
 }
 
 /// <summary>
@@ -6533,7 +6974,7 @@ public sealed record Dependency
     public string? Wanted { get; init; }
 
     /// <summary>
-    /// Known values: `automatic`, `with_toskar`, `bundled`; others may be added.
+    /// off is an automatic one turned off for itself (#1574, contract 1.149). Known values: `automatic`, `off`, `with_toskar`, `bundled`; others may be added.
     /// </summary>
     [JsonPropertyName("updates")]
     public required string Updates { get; init; }
@@ -6555,6 +6996,18 @@ public sealed record Dependency
 
     [JsonPropertyName("problem")]
     public string? Problem { get; init; }
+}
+
+/// <summary>
+/// Turns automatic updates on or off for one dependency (#1574, contract 1.149).
+/// </summary>
+public sealed record DependencyPatch
+{
+    /// <summary>
+    /// Known values: `automatic`, `off`; others may be added.
+    /// </summary>
+    [JsonPropertyName("updates")]
+    public required string Updates { get; init; }
 }
 
 public sealed record Dependencies
@@ -6831,6 +7284,60 @@ public sealed record NotificationList
 
     [JsonPropertyName("unread")]
     public required long Unread { get; init; }
+}
+
+/// <summary>
+/// What a word, column or code means in a data source.
+/// </summary>
+public sealed record DataMeaning
+{
+    [JsonPropertyName("id")]
+    public required string Id { get; init; }
+
+    [JsonPropertyName("source_id")]
+    public required string SourceId { get; init; }
+
+    [JsonPropertyName("term")]
+    public required string Term { get; init; }
+
+    [JsonPropertyName("meaning")]
+    public required string Meaning { get; init; }
+
+    [JsonPropertyName("created_at")]
+    public required DateTimeOffset CreatedAt { get; init; }
+}
+
+/// <summary>
+/// What a word meant before it was changed or forgotten.
+/// </summary>
+public sealed record DataMeaningVersion
+{
+    [JsonPropertyName("id")]
+    public required string Id { get; init; }
+
+    [JsonPropertyName("term")]
+    public required string Term { get; init; }
+
+    [JsonPropertyName("meaning")]
+    public required string Meaning { get; init; }
+
+    /// <summary>
+    /// The word was forgotten, not changed
+    /// </summary>
+    [JsonPropertyName("forgotten")]
+    public bool? Forgotten { get; init; }
+
+    [JsonPropertyName("changed_at")]
+    public required DateTimeOffset ChangedAt { get; init; }
+}
+
+public sealed record DataMeaningInput
+{
+    [JsonPropertyName("term")]
+    public required string Term { get; init; }
+
+    [JsonPropertyName("meaning")]
+    public required string Meaning { get; init; }
 }
 
 /// <summary>
@@ -7353,6 +7860,24 @@ public sealed record ChatRequest
     /// </summary>
     [JsonPropertyName("effort")]
     public string? Effort { get; init; }
+
+    /// <summary>
+    /// Where research effort looks: the web only, or the connected knowledge only; left out, both (#1583, contract 1.156) Known values: `web`, `knowledge`; others may be added.
+    /// </summary>
+    [JsonPropertyName("research_sources")]
+    public string? ResearchSources { get; init; }
+
+    /// <summary>
+    /// With research effort, answer with the planned questions only, in a research-plan block, to edit before the research starts (#1583, contract 1.157)
+    /// </summary>
+    [JsonPropertyName("research_plan_first")]
+    public bool? ResearchPlanFirst { get; init; }
+
+    /// <summary>
+    /// With research effort, the questions to research, as the person edited them, instead of the planner's (#1583, contract 1.157)
+    /// </summary>
+    [JsonPropertyName("research_plan")]
+    public List<string>? ResearchPlan { get; init; }
 
     /// <summary>
     /// For the answer; 0 gives the same most likely answer every time (#839, contract 1.93)
@@ -8246,6 +8771,15 @@ public sealed record ReadAloudRequest
     public string? ConversationId { get; init; }
 }
 
+public sealed record AddClonedVoiceRequest
+{
+    [JsonPropertyName("name")]
+    public required string Name { get; init; }
+
+    [JsonPropertyName("audio")]
+    public required string Audio { get; init; }
+}
+
 public sealed record SpeechSayRequest
 {
     [JsonPropertyName("text")]
@@ -8513,7 +9047,16 @@ public sealed record PickVoicePersonaRequest
 public sealed record PreviewWebAPIRequest
 {
     [JsonPropertyName("openapi")]
-    public required string Openapi { get; init; }
+    public string? Openapi { get; init; }
+
+    /// <summary>
+    /// Where to read the description instead
+    /// </summary>
+    [JsonPropertyName("openapi_url")]
+    public string? OpenapiUrl { get; init; }
+
+    [JsonPropertyName("local_network")]
+    public bool? LocalNetwork { get; init; }
 }
 
 public sealed record OpenaiSpeechRequest
@@ -8775,6 +9318,72 @@ public sealed record VoiceSettingsKitten
 
     [JsonPropertyName("languages")]
     public required List<string> Languages { get; init; }
+}
+
+/// <summary>
+/// Making voices from recordings, with VoxCPM2 (#1319, contract 1.160)
+/// </summary>
+public sealed record VoiceSettingsCloning
+{
+    /// <summary>
+    /// Known values: `not_installed`, `installing`, `installed`, `failed`; others may be added.
+    /// </summary>
+    [JsonPropertyName("state")]
+    public required string State { get; init; }
+
+    /// <summary>
+    /// While installing: program, model, or warming
+    /// </summary>
+    [JsonPropertyName("stage")]
+    public string? Stage { get; init; }
+
+    [JsonPropertyName("error")]
+    public string? Error { get; init; }
+
+    /// <summary>
+    /// Why it can't be installed on this computer
+    /// </summary>
+    [JsonPropertyName("unavailable")]
+    public string? Unavailable { get; init; }
+
+    /// <summary>
+    /// The Hugging Face model it downloads here
+    /// </summary>
+    [JsonPropertyName("model")]
+    public required string Model { get; init; }
+
+    [JsonPropertyName("url")]
+    public required string Url { get; init; }
+
+    [JsonPropertyName("license")]
+    public required string License { get; init; }
+
+    /// <summary>
+    /// The languages a cloned voice reads
+    /// </summary>
+    [JsonPropertyName("languages")]
+    public required List<string> Languages { get; init; }
+
+    [JsonPropertyName("voices")]
+    public required List<VoiceSettingsCloningVoices> Voices { get; init; }
+
+    /// <summary>
+    /// Why a cloned voice last couldn't read, when the language's own voice read instead (contract 1.161)
+    /// </summary>
+    [JsonPropertyName("speak_error")]
+    public string? SpeakError { get; init; }
+
+    /// <summary>
+    /// Seconds taken to make each second of cloned speech, averaged over recent sentences; above 1 voice mode pauses between sentences (contract 1.162)
+    /// </summary>
+    [JsonPropertyName("pace")]
+    public double? Pace { get; init; }
+
+    /// <summary>
+    /// Where cloned voices run (contract 1.162) Known values: `gpu`, `cpu`, `mlx`; others may be added.
+    /// </summary>
+    [JsonPropertyName("device")]
+    public string? Device { get; init; }
 }
 
 public sealed record VoiceSettingsLanguages
@@ -9087,6 +9696,15 @@ public sealed record ModelLanguages
     /// </summary>
     [JsonPropertyName("sources")]
     public required List<string> Sources { get; init; }
+}
+
+public sealed record FolderListFolders
+{
+    [JsonPropertyName("name")]
+    public required string Name { get; init; }
+
+    [JsonPropertyName("path")]
+    public required string Path { get; init; }
 }
 
 public sealed record ChatTurnSteps
@@ -10956,6 +11574,21 @@ public sealed record ChatImportPreviewChats
 
     [JsonPropertyName("updated_at")]
     public required DateTimeOffset UpdatedAt { get; init; }
+
+    /// <summary>
+    /// The export's project the chat was in
+    /// </summary>
+    [JsonPropertyName("project")]
+    public string? Project { get; init; }
+}
+
+public sealed record ChatImportPreviewProjects
+{
+    [JsonPropertyName("name")]
+    public required string Name { get; init; }
+
+    [JsonPropertyName("chats")]
+    public required long Chats { get; init; }
 }
 
 /// <summary>
@@ -11717,6 +12350,27 @@ public sealed record OpenaiResponsesRequestTools
     public JsonObject? Parameters { get; init; }
 }
 
+public sealed record VoiceSettingsCloningVoices
+{
+    /// <summary>
+    /// Such as clone:3f9a1c2b4d5e; chosen like any other voice
+    /// </summary>
+    [JsonPropertyName("id")]
+    public required string Id { get; init; }
+
+    [JsonPropertyName("name")]
+    public required string Name { get; init; }
+
+    [JsonPropertyName("created")]
+    public required DateTimeOffset Created { get; init; }
+
+    /// <summary>
+    /// How long the recording it was made from is
+    /// </summary>
+    [JsonPropertyName("seconds")]
+    public required double Seconds { get; init; }
+}
+
 public sealed record VoiceSettingsLanguagesVoices
 {
     [JsonPropertyName("id")]
@@ -11729,7 +12383,7 @@ public sealed record VoiceSettingsLanguagesVoices
     public string? Description { get; init; }
 
     /// <summary>
-    /// Known values: `kitten`, `kokoro`, `piper`; others may be added.
+    /// clone is a voice made from a recording (#1319, contract 1.160) Known values: `clone`, `kitten`, `kokoro`, `piper`; others may be added.
     /// </summary>
     [JsonPropertyName("engine")]
     public required string Engine { get; init; }

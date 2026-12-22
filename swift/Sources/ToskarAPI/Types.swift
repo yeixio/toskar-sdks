@@ -576,7 +576,7 @@ public protocol APIProtocol: Sendable {
     func cancelBenchmark(_ input: Operations.CancelBenchmark.Input) async throws -> Operations.CancelBenchmark.Output
     /// Find your chats by what was said in them
     ///
-    /// Matches the words in q, in any case, against the messages of the caller's chats, and answers each chat once, with its newest matching message and the text around the match, newest first (#1365, contract 1.146). A q shorter than 2 characters answers an empty list.
+    /// Matches the words in q, in any case, against the messages of the caller's chats, and answers each chat once, with its newest matching message and the text around the match, newest first (#1365, contract 1.146). A q shorter than 2 characters answers an empty list. With an embedding model installed, chats about the same thing in other words follow, marked by_meaning (#1585, contract 1.151).
     ///
     /// - Remark: HTTP `GET /api/v1/conversations/search`.
     /// - Remark: Generated from `#/paths//api/v1/conversations/search/get(searchConversations)`.
@@ -687,7 +687,7 @@ public protocol APIProtocol: Sendable {
     /// - Remark: HTTP `GET /api/v1/mcp/servers/{id}`.
     /// - Remark: Generated from `#/paths//api/v1/mcp/servers/{id}/get(getMCPServer)`.
     func getMCPServer(_ input: Operations.GetMCPServer.Input) async throws -> Operations.GetMCPServer.Output
-    /// Change enabled, allow_sampling, always_offer, keywords, or per-tool policies (allow, ask, default)
+    /// Change enabled, allow_sampling, always_offer, share_paired, keywords, or per-tool policies (allow, ask, default)
     ///
     /// - Remark: HTTP `PATCH /api/v1/mcp/servers/{id}`.
     /// - Remark: Generated from `#/paths//api/v1/mcp/servers/{id}/patch(updateMCPServer)`.
@@ -847,6 +847,13 @@ public protocol APIProtocol: Sendable {
     /// - Remark: HTTP `GET /api/v1/dependencies`.
     /// - Remark: Generated from `#/paths//api/v1/dependencies/get(getDependencies)`.
     func getDependencies(_ input: Operations.GetDependencies.Input) async throws -> Operations.GetDependencies.Output
+    /// Turn automatic updates on or off for one dependency (#1574)
+    ///
+    /// For llama.cpp and reolink-cli, which Toskar updates by itself as it starts and weekly. off keeps the installed version until Update now or automatic again; the dependency_updates setting still turns them all off. Admins only (contract 1.149).
+    ///
+    /// - Remark: HTTP `PATCH /api/v1/dependencies/{id}`.
+    /// - Remark: Generated from `#/paths//api/v1/dependencies/{id}/patch(setDependencyUpdates)`.
+    func setDependencyUpdates(_ input: Operations.SetDependencyUpdates.Input) async throws -> Operations.SetDependencyUpdates.Output
     /// Update one dependency now (#1564)
     ///
     /// Starts installing a newer release of llama.cpp, or the reolink-cli this Toskar was built with, and returns at once with the dependency in state updating; GET /api/v1/dependencies shows how it went. Admins only (contract 1.144).
@@ -854,6 +861,16 @@ public protocol APIProtocol: Sendable {
     /// - Remark: HTTP `POST /api/v1/dependencies/{id}/update`.
     /// - Remark: Generated from `#/paths//api/v1/dependencies/{id}/update/post(updateDependency)`.
     func updateDependency(_ input: Operations.UpdateDependency.Input) async throws -> Operations.UpdateDependency.Output
+    /// The person's latest look through their imported chats for things to remember (#1578)
+    ///
+    /// - Remark: HTTP `GET /api/v1/imports/chats/suggestions`.
+    /// - Remark: Generated from `#/paths//api/v1/imports/chats/suggestions/get(getImportSuggestions)`.
+    func getImportSuggestions(_ input: Operations.GetImportSuggestions.Input) async throws -> Operations.GetImportSuggestions.Output
+    /// Look through the person's imported chats with the main model for things to remember; nothing is saved (#1578)
+    ///
+    /// - Remark: HTTP `POST /api/v1/imports/chats/suggestions`.
+    /// - Remark: Generated from `#/paths//api/v1/imports/chats/suggestions/post(startImportSuggestions)`.
+    func startImportSuggestions(_ input: Operations.StartImportSuggestions.Input) async throws -> Operations.StartImportSuggestions.Output
     /// How many of your chats were imported (#1359)
     ///
     /// - Remark: HTTP `GET /api/v1/imports/chats`.
@@ -1203,11 +1220,35 @@ public protocol APIProtocol: Sendable {
     func setBackup(_ input: Operations.SetBackup.Input) async throws -> Operations.SetBackup.Output
     /// Start a backup now (Admin)
     ///
-    /// Returns at once with running true; GET /backup shows when it is done. Restoring is toskarctl restore while Toskar is stopped.
+    /// Returns at once with running true; GET /backup shows when it is done. To restore, POST /backup/restore, or toskarctl restore while Toskar is stopped.
     ///
     /// - Remark: HTTP `POST /api/v1/backup/run`.
     /// - Remark: Generated from `#/paths//api/v1/backup/run/post(runBackup)`.
     func runBackup(_ input: Operations.RunBackup.Input) async throws -> Operations.RunBackup.Output
+    /// The backup waiting to be restored at Toskar's next start (Admin)
+    ///
+    /// - Remark: HTTP `GET /api/v1/backup/restore`.
+    /// - Remark: Generated from `#/paths//api/v1/backup/restore/get(getRestoreStatus)`.
+    func getRestoreStatus(_ input: Operations.GetRestoreStatus.Input) async throws -> Operations.GetRestoreStatus.Output
+    /// Restore a backup (Admin)
+    ///
+    /// Unpacks and checks the backup while Toskar runs. It takes the place of this computer's data at the next start, which is right away with restart_now. What it replaces is kept in a pre-restore folder in the data folder.
+    ///
+    /// - Remark: HTTP `POST /api/v1/backup/restore`.
+    /// - Remark: Generated from `#/paths//api/v1/backup/restore/post(restoreBackup)`.
+    func restoreBackup(_ input: Operations.RestoreBackup.Input) async throws -> Operations.RestoreBackup.Output
+    /// Cancel the backup waiting to be restored (Admin)
+    ///
+    /// - Remark: HTTP `DELETE /api/v1/backup/restore`.
+    /// - Remark: Generated from `#/paths//api/v1/backup/restore/delete(cancelRestore)`.
+    func cancelRestore(_ input: Operations.CancelRestore.Input) async throws -> Operations.CancelRestore.Output
+    /// Send a backup file to restore (Admin)
+    ///
+    /// The body is the .toskarbackup file itself. Returns the path to give POST /backup/restore; the copy is removed once it's restored.
+    ///
+    /// - Remark: HTTP `POST /api/v1/backup/upload`.
+    /// - Remark: Generated from `#/paths//api/v1/backup/upload/post(uploadBackup)`.
+    func uploadBackup(_ input: Operations.UploadBackup.Input) async throws -> Operations.UploadBackup.Output
     /// The connected ComfyUI and what a check finds on it (Admin)
     ///
     /// The check reads ComfyUI's /system_stats and /object_info. When it fails, error says why and info is left out.
@@ -1465,6 +1506,37 @@ public protocol APIProtocol: Sendable {
     /// - Remark: HTTP `POST /api/v1/conversations/{id}/from-summary`.
     /// - Remark: Generated from `#/paths//api/v1/conversations/{id}/from-summary/post(conversationFromSummary)`.
     func conversationFromSummary(_ input: Operations.ConversationFromSummary.Input) async throws -> Operations.ConversationFromSummary.Output
+    /// A chat's read-only page on the network, empty when it isn't shared (contract 1.153)
+    ///
+    /// - Remark: HTTP `GET /api/v1/conversations/{id}/share`.
+    /// - Remark: Generated from `#/paths//api/v1/conversations/{id}/share/get(getChatShare)`.
+    func getChatShare(_ input: Operations.GetChatShare.Input) async throws -> Operations.GetChatShare.Output
+    /// Share a chat as a read-only page on the network, or get the link it has (#1585)
+    ///
+    /// Members and Visitors need the share_chats capability, off until an Admin allows it.
+    ///
+    /// - Remark: HTTP `POST /api/v1/conversations/{id}/share`.
+    /// - Remark: Generated from `#/paths//api/v1/conversations/{id}/share/post(shareChat)`.
+    func shareChat(_ input: Operations.ShareChat.Input) async throws -> Operations.ShareChat.Output
+    /// Switch a chat's share link off
+    ///
+    /// - Remark: HTTP `DELETE /api/v1/conversations/{id}/share`.
+    /// - Remark: Generated from `#/paths//api/v1/conversations/{id}/share/delete(stopSharingChat)`.
+    func stopSharingChat(_ input: Operations.StopSharingChat.Input) async throws -> Operations.StopSharingChat.Output
+    /// The folders in a folder on this computer, for choosing one (#1581, contract 1.154)
+    ///
+    /// Admin only. Lists folders, never files; hidden folders are left out. With no path, the home folder.
+    ///
+    /// - Remark: HTTP `GET /api/v1/folders`.
+    /// - Remark: Generated from `#/paths//api/v1/folders/get(listFolders)`.
+    func listFolders(_ input: Operations.ListFolders.Input) async throws -> Operations.ListFolders.Output
+    /// A shared chat's page, for anyone on the network with the link (#1585)
+    ///
+    /// Needs no sign-in; the link is the proof. Not reachable from outside the home network. Each opening from another computer is recorded in what left this computer (kind shared_chat).
+    ///
+    /// - Remark: HTTP `GET /api/v1/shared/{token}`.
+    /// - Remark: Generated from `#/paths//api/v1/shared/{token}/get(getSharedChat)`.
+    func getSharedChat(_ input: Operations.GetSharedChat.Input) async throws -> Operations.GetSharedChat.Output
     /// Messages of a conversation, with sources, steps, and files
     ///
     /// - Remark: HTTP `GET /api/v1/conversations/{id}/messages`.
@@ -1569,6 +1641,34 @@ public protocol APIProtocol: Sendable {
     /// - Remark: HTTP `POST /api/v1/features/{id}/setup`.
     /// - Remark: Generated from `#/paths//api/v1/features/{id}/setup/post(setUpFeature)`.
     func setUpFeature(_ input: Operations.SetUpFeature.Input) async throws -> Operations.SetUpFeature.Output
+    /// Install voice cloning (#1319)
+    ///
+    /// Starts installing VoxCPM2 (Apache-2.0) in the background: its program, then the model, about 3 GB; MLX on Apple silicon, PyTorch elsewhere. GET /api/v1/speech/voices shows how it's going. Admins only (contract 1.160).
+    ///
+    /// - Remark: HTTP `POST /api/v1/speech/cloning`.
+    /// - Remark: Generated from `#/paths//api/v1/speech/cloning/post(installCloning)`.
+    func installCloning(_ input: Operations.InstallCloning.Input) async throws -> Operations.InstallCloning.Output
+    /// Remove voice cloning (#1319)
+    ///
+    /// Deletes its program and model; the voices made are kept and read in their languages' automatic voices until it's installed again. Admins only (contract 1.160).
+    ///
+    /// - Remark: HTTP `DELETE /api/v1/speech/cloning`.
+    /// - Remark: Generated from `#/paths//api/v1/speech/cloning/delete(removeCloning)`.
+    func removeCloning(_ input: Operations.RemoveCloning.Input) async throws -> Operations.RemoveCloning.Output
+    /// Make a voice from a recording (#1319)
+    ///
+    /// audio is a 16-bit PCM WAV of one person speaking, 3 to 60 seconds, as base64; the first 20 seconds are kept, in mono at 24 kHz. The voice is then a choice for every language cloning speaks. Admins only (contract 1.160).
+    ///
+    /// - Remark: HTTP `POST /api/v1/speech/cloned-voices`.
+    /// - Remark: Generated from `#/paths//api/v1/speech/cloned-voices/post(addClonedVoice)`.
+    func addClonedVoice(_ input: Operations.AddClonedVoice.Input) async throws -> Operations.AddClonedVoice.Output
+    /// Delete a voice made from a recording (#1319)
+    ///
+    /// Deletes the voice and its recording; a language set to it goes back to automatic. Admins only (contract 1.160).
+    ///
+    /// - Remark: HTTP `DELETE /api/v1/speech/cloned-voices/{id}`.
+    /// - Remark: Generated from `#/paths//api/v1/speech/cloned-voices/{id}/delete(removeClonedVoice)`.
+    func removeClonedVoice(_ input: Operations.RemoveClonedVoice.Input) async throws -> Operations.RemoveClonedVoice.Output
     /// Install Kitten TTS 2 mini (#1304)
     ///
     /// Starts installing Kitten TTS 2 mini (Apache-2.0) in the background: its program, then its voices. GET /api/v1/speech/voices shows how it's going. Admins only (contract 1.112).
@@ -1694,6 +1794,21 @@ public protocol APIProtocol: Sendable {
     /// - Remark: HTTP `POST /api/v1/web-apis/preview`.
     /// - Remark: Generated from `#/paths//api/v1/web-apis/preview/post(previewWebAPI)`.
     func previewWebAPI(_ input: Operations.PreviewWebAPI.Input) async throws -> Operations.PreviewWebAPI.Output
+    /// Where the provider sends the Admin's browser back after signing in to a web API (#1593); Admin. Redirects to Tools.
+    ///
+    /// - Remark: HTTP `GET /api/v1/web-apis/oauth/callback`.
+    /// - Remark: Generated from `#/paths//api/v1/web-apis/oauth/callback/get(webAPISignInCallback)`.
+    func webAPISignInCallback(_ input: Operations.WebAPISignInCallback.Input) async throws -> Operations.WebAPISignInCallback.Output
+    /// Start signing in to a web API that uses OAuth's authorization code grant (#1593); Admin
+    ///
+    /// - Remark: HTTP `POST /api/v1/web-apis/{id}/oauth/start`.
+    /// - Remark: Generated from `#/paths//api/v1/web-apis/{id}/oauth/start/post(startWebAPISignIn)`.
+    func startWebAPISignIn(_ input: Operations.StartWebAPISignIn.Input) async throws -> Operations.StartWebAPISignIn.Output
+    /// Change an added web API (name, address, key, which operations only read)
+    ///
+    /// - Remark: HTTP `PATCH /api/v1/web-apis/{id}`.
+    /// - Remark: Generated from `#/paths//api/v1/web-apis/{id}/patch(updateWebAPI)`.
+    func updateWebAPI(_ input: Operations.UpdateWebAPI.Input) async throws -> Operations.UpdateWebAPI.Output
     /// Remove a web API, its key, and its tools
     ///
     /// - Remark: HTTP `DELETE /api/v1/web-apis/{id}`.
@@ -1724,6 +1839,18 @@ public protocol APIProtocol: Sendable {
     /// - Remark: HTTP `POST /api/v1/memory/changes/{id}/undo`.
     /// - Remark: Generated from `#/paths//api/v1/memory/changes/{id}/undo/post(undoMemoryChange)`.
     func undoMemoryChange(_ input: Operations.UndoMemoryChange.Input) async throws -> Operations.UndoMemoryChange.Output
+    /// Accept a suggested change to a memory you saved
+    ///
+    /// Learning never changes a memory the person saved on its own; it suggests the change (#1589, contract 1.152). Accepting makes it, and it can then be undone like a learned change.
+    ///
+    /// - Remark: HTTP `POST /api/v1/memory/changes/{id}/accept`.
+    /// - Remark: Generated from `#/paths//api/v1/memory/changes/{id}/accept/post(acceptMemoryChange)`.
+    func acceptMemoryChange(_ input: Operations.AcceptMemoryChange.Input) async throws -> Operations.AcceptMemoryChange.Output
+    /// Turn a suggested change down
+    ///
+    /// - Remark: HTTP `POST /api/v1/memory/changes/{id}/dismiss`.
+    /// - Remark: Generated from `#/paths//api/v1/memory/changes/{id}/dismiss/post(dismissMemoryChange)`.
+    func dismissMemoryChange(_ input: Operations.DismissMemoryChange.Input) async throws -> Operations.DismissMemoryChange.Output
     /// Undo every learned change kept after a time
     ///
     /// - Remark: HTTP `POST /api/v1/memory/restore`.
@@ -1847,6 +1974,26 @@ public protocol APIProtocol: Sendable {
     /// - Remark: HTTP `GET /api/v1/knowledge/sources/{id}/content`.
     /// - Remark: Generated from `#/paths//api/v1/knowledge/sources/{id}/content/get(getKnowledgeContent)`.
     func getKnowledgeContent(_ input: Operations.GetKnowledgeContent.Input) async throws -> Operations.GetKnowledgeContent.Output
+    /// What words mean in a data source, as Toskar saved them
+    ///
+    /// - Remark: HTTP `GET /api/v1/knowledge/sources/{id}/meanings`.
+    /// - Remark: Generated from `#/paths//api/v1/knowledge/sources/{id}/meanings/get(listDataMeanings)`.
+    func listDataMeanings(_ input: Operations.ListDataMeanings.Input) async throws -> Operations.ListDataMeanings.Output
+    /// Save what a word means in a data source, replacing what it meant
+    ///
+    /// - Remark: HTTP `PUT /api/v1/knowledge/sources/{id}/meanings`.
+    /// - Remark: Generated from `#/paths//api/v1/knowledge/sources/{id}/meanings/put(putDataMeaning)`.
+    func putDataMeaning(_ input: Operations.PutDataMeaning.Input) async throws -> Operations.PutDataMeaning.Output
+    /// What a word in a data source meant before, newest first
+    ///
+    /// - Remark: HTTP `GET /api/v1/knowledge/sources/{id}/meanings/versions`.
+    /// - Remark: Generated from `#/paths//api/v1/knowledge/sources/{id}/meanings/versions/get(listDataMeaningVersions)`.
+    func listDataMeaningVersions(_ input: Operations.ListDataMeaningVersions.Input) async throws -> Operations.ListDataMeaningVersions.Output
+    /// Forget a saved meaning
+    ///
+    /// - Remark: HTTP `DELETE /api/v1/knowledge/sources/{id}/meanings/{mid}`.
+    /// - Remark: Generated from `#/paths//api/v1/knowledge/sources/{id}/meanings/{mid}/delete(deleteDataMeaning)`.
+    func deleteDataMeaning(_ input: Operations.DeleteDataMeaning.Input) async throws -> Operations.DeleteDataMeaning.Output
     /// Reindex a source; a failure is recorded on the source
     ///
     /// - Remark: HTTP `POST /api/v1/knowledge/sources/{id}/refresh`.
@@ -1872,6 +2019,20 @@ public protocol APIProtocol: Sendable {
     /// - Remark: HTTP `GET /api/v1/tools/providers`.
     /// - Remark: Generated from `#/paths//api/v1/tools/providers/get(toolProviders)`.
     func toolProviders(_ input: Operations.ToolProviders.Input) async throws -> Operations.ToolProviders.Output
+    /// Who gets each connected source's tools (Admin)
+    ///
+    /// A source not listed is everyone's. Sources are webapi:<id> and mcp:<id>.
+    ///
+    /// - Remark: HTTP `GET /api/v1/tools/access`.
+    /// - Remark: Generated from `#/paths//api/v1/tools/access/get(getToolAccess)`.
+    func getToolAccess(_ input: Operations.GetToolAccess.Input) async throws -> Operations.GetToolAccess.Output
+    /// Set who gets one source's tools (Admin)
+    ///
+    /// who is everyone (removes the rule), admins, or chosen (Admins and the people and profiles listed).
+    ///
+    /// - Remark: HTTP `PUT /api/v1/tools/access`.
+    /// - Remark: Generated from `#/paths//api/v1/tools/access/put(setToolAccess)`.
+    func setToolAccess(_ input: Operations.SetToolAccess.Input) async throws -> Operations.SetToolAccess.Output
     /// Answer a tool approval request
     ///
     /// - Remark: HTTP `POST /api/v1/tools/decide`.
@@ -3290,7 +3451,7 @@ extension APIProtocol {
     }
     /// Find your chats by what was said in them
     ///
-    /// Matches the words in q, in any case, against the messages of the caller's chats, and answers each chat once, with its newest matching message and the text around the match, newest first (#1365, contract 1.146). A q shorter than 2 characters answers an empty list.
+    /// Matches the words in q, in any case, against the messages of the caller's chats, and answers each chat once, with its newest matching message and the text around the match, newest first (#1365, contract 1.146). A q shorter than 2 characters answers an empty list. With an embedding model installed, chats about the same thing in other words follow, marked by_meaning (#1585, contract 1.151).
     ///
     /// - Remark: HTTP `GET /api/v1/conversations/search`.
     /// - Remark: Generated from `#/paths//api/v1/conversations/search/get(searchConversations)`.
@@ -3501,7 +3662,7 @@ extension APIProtocol {
     public func getMCPServer(path: Operations.GetMCPServer.Input.Path) async throws -> Operations.GetMCPServer.Output {
         try await getMCPServer(Operations.GetMCPServer.Input(path: path))
     }
-    /// Change enabled, allow_sampling, always_offer, keywords, or per-tool policies (allow, ask, default)
+    /// Change enabled, allow_sampling, always_offer, share_paired, keywords, or per-tool policies (allow, ask, default)
     ///
     /// - Remark: HTTP `PATCH /api/v1/mcp/servers/{id}`.
     /// - Remark: Generated from `#/paths//api/v1/mcp/servers/{id}/patch(updateMCPServer)`.
@@ -3775,6 +3936,23 @@ extension APIProtocol {
     public func getDependencies(headers: Operations.GetDependencies.Input.Headers = .init()) async throws -> Operations.GetDependencies.Output {
         try await getDependencies(Operations.GetDependencies.Input(headers: headers))
     }
+    /// Turn automatic updates on or off for one dependency (#1574)
+    ///
+    /// For llama.cpp and reolink-cli, which Toskar updates by itself as it starts and weekly. off keeps the installed version until Update now or automatic again; the dependency_updates setting still turns them all off. Admins only (contract 1.149).
+    ///
+    /// - Remark: HTTP `PATCH /api/v1/dependencies/{id}`.
+    /// - Remark: Generated from `#/paths//api/v1/dependencies/{id}/patch(setDependencyUpdates)`.
+    public func setDependencyUpdates(
+        path: Operations.SetDependencyUpdates.Input.Path,
+        headers: Operations.SetDependencyUpdates.Input.Headers = .init(),
+        body: Operations.SetDependencyUpdates.Input.Body
+    ) async throws -> Operations.SetDependencyUpdates.Output {
+        try await setDependencyUpdates(Operations.SetDependencyUpdates.Input(
+            path: path,
+            headers: headers,
+            body: body
+        ))
+    }
     /// Update one dependency now (#1564)
     ///
     /// Starts installing a newer release of llama.cpp, or the reolink-cli this Toskar was built with, and returns at once with the dependency in state updating; GET /api/v1/dependencies shows how it went. Admins only (contract 1.144).
@@ -3789,6 +3967,20 @@ extension APIProtocol {
             path: path,
             headers: headers
         ))
+    }
+    /// The person's latest look through their imported chats for things to remember (#1578)
+    ///
+    /// - Remark: HTTP `GET /api/v1/imports/chats/suggestions`.
+    /// - Remark: Generated from `#/paths//api/v1/imports/chats/suggestions/get(getImportSuggestions)`.
+    public func getImportSuggestions(headers: Operations.GetImportSuggestions.Input.Headers = .init()) async throws -> Operations.GetImportSuggestions.Output {
+        try await getImportSuggestions(Operations.GetImportSuggestions.Input(headers: headers))
+    }
+    /// Look through the person's imported chats with the main model for things to remember; nothing is saved (#1578)
+    ///
+    /// - Remark: HTTP `POST /api/v1/imports/chats/suggestions`.
+    /// - Remark: Generated from `#/paths//api/v1/imports/chats/suggestions/post(startImportSuggestions)`.
+    public func startImportSuggestions(headers: Operations.StartImportSuggestions.Input.Headers = .init()) async throws -> Operations.StartImportSuggestions.Output {
+        try await startImportSuggestions(Operations.StartImportSuggestions.Input(headers: headers))
     }
     /// How many of your chats were imported (#1359)
     ///
@@ -4367,12 +4559,56 @@ extension APIProtocol {
     }
     /// Start a backup now (Admin)
     ///
-    /// Returns at once with running true; GET /backup shows when it is done. Restoring is toskarctl restore while Toskar is stopped.
+    /// Returns at once with running true; GET /backup shows when it is done. To restore, POST /backup/restore, or toskarctl restore while Toskar is stopped.
     ///
     /// - Remark: HTTP `POST /api/v1/backup/run`.
     /// - Remark: Generated from `#/paths//api/v1/backup/run/post(runBackup)`.
     public func runBackup(headers: Operations.RunBackup.Input.Headers = .init()) async throws -> Operations.RunBackup.Output {
         try await runBackup(Operations.RunBackup.Input(headers: headers))
+    }
+    /// The backup waiting to be restored at Toskar's next start (Admin)
+    ///
+    /// - Remark: HTTP `GET /api/v1/backup/restore`.
+    /// - Remark: Generated from `#/paths//api/v1/backup/restore/get(getRestoreStatus)`.
+    public func getRestoreStatus(headers: Operations.GetRestoreStatus.Input.Headers = .init()) async throws -> Operations.GetRestoreStatus.Output {
+        try await getRestoreStatus(Operations.GetRestoreStatus.Input(headers: headers))
+    }
+    /// Restore a backup (Admin)
+    ///
+    /// Unpacks and checks the backup while Toskar runs. It takes the place of this computer's data at the next start, which is right away with restart_now. What it replaces is kept in a pre-restore folder in the data folder.
+    ///
+    /// - Remark: HTTP `POST /api/v1/backup/restore`.
+    /// - Remark: Generated from `#/paths//api/v1/backup/restore/post(restoreBackup)`.
+    public func restoreBackup(
+        headers: Operations.RestoreBackup.Input.Headers = .init(),
+        body: Operations.RestoreBackup.Input.Body
+    ) async throws -> Operations.RestoreBackup.Output {
+        try await restoreBackup(Operations.RestoreBackup.Input(
+            headers: headers,
+            body: body
+        ))
+    }
+    /// Cancel the backup waiting to be restored (Admin)
+    ///
+    /// - Remark: HTTP `DELETE /api/v1/backup/restore`.
+    /// - Remark: Generated from `#/paths//api/v1/backup/restore/delete(cancelRestore)`.
+    public func cancelRestore(headers: Operations.CancelRestore.Input.Headers = .init()) async throws -> Operations.CancelRestore.Output {
+        try await cancelRestore(Operations.CancelRestore.Input(headers: headers))
+    }
+    /// Send a backup file to restore (Admin)
+    ///
+    /// The body is the .toskarbackup file itself. Returns the path to give POST /backup/restore; the copy is removed once it's restored.
+    ///
+    /// - Remark: HTTP `POST /api/v1/backup/upload`.
+    /// - Remark: Generated from `#/paths//api/v1/backup/upload/post(uploadBackup)`.
+    public func uploadBackup(
+        headers: Operations.UploadBackup.Input.Headers = .init(),
+        body: Operations.UploadBackup.Input.Body
+    ) async throws -> Operations.UploadBackup.Output {
+        try await uploadBackup(Operations.UploadBackup.Input(
+            headers: headers,
+            body: body
+        ))
     }
     /// The connected ComfyUI and what a check finds on it (Admin)
     ///
@@ -4935,6 +5171,77 @@ extension APIProtocol {
             headers: headers
         ))
     }
+    /// A chat's read-only page on the network, empty when it isn't shared (contract 1.153)
+    ///
+    /// - Remark: HTTP `GET /api/v1/conversations/{id}/share`.
+    /// - Remark: Generated from `#/paths//api/v1/conversations/{id}/share/get(getChatShare)`.
+    public func getChatShare(
+        path: Operations.GetChatShare.Input.Path,
+        headers: Operations.GetChatShare.Input.Headers = .init()
+    ) async throws -> Operations.GetChatShare.Output {
+        try await getChatShare(Operations.GetChatShare.Input(
+            path: path,
+            headers: headers
+        ))
+    }
+    /// Share a chat as a read-only page on the network, or get the link it has (#1585)
+    ///
+    /// Members and Visitors need the share_chats capability, off until an Admin allows it.
+    ///
+    /// - Remark: HTTP `POST /api/v1/conversations/{id}/share`.
+    /// - Remark: Generated from `#/paths//api/v1/conversations/{id}/share/post(shareChat)`.
+    public func shareChat(
+        path: Operations.ShareChat.Input.Path,
+        headers: Operations.ShareChat.Input.Headers = .init()
+    ) async throws -> Operations.ShareChat.Output {
+        try await shareChat(Operations.ShareChat.Input(
+            path: path,
+            headers: headers
+        ))
+    }
+    /// Switch a chat's share link off
+    ///
+    /// - Remark: HTTP `DELETE /api/v1/conversations/{id}/share`.
+    /// - Remark: Generated from `#/paths//api/v1/conversations/{id}/share/delete(stopSharingChat)`.
+    public func stopSharingChat(
+        path: Operations.StopSharingChat.Input.Path,
+        headers: Operations.StopSharingChat.Input.Headers = .init()
+    ) async throws -> Operations.StopSharingChat.Output {
+        try await stopSharingChat(Operations.StopSharingChat.Input(
+            path: path,
+            headers: headers
+        ))
+    }
+    /// The folders in a folder on this computer, for choosing one (#1581, contract 1.154)
+    ///
+    /// Admin only. Lists folders, never files; hidden folders are left out. With no path, the home folder.
+    ///
+    /// - Remark: HTTP `GET /api/v1/folders`.
+    /// - Remark: Generated from `#/paths//api/v1/folders/get(listFolders)`.
+    public func listFolders(
+        query: Operations.ListFolders.Input.Query = .init(),
+        headers: Operations.ListFolders.Input.Headers = .init()
+    ) async throws -> Operations.ListFolders.Output {
+        try await listFolders(Operations.ListFolders.Input(
+            query: query,
+            headers: headers
+        ))
+    }
+    /// A shared chat's page, for anyone on the network with the link (#1585)
+    ///
+    /// Needs no sign-in; the link is the proof. Not reachable from outside the home network. Each opening from another computer is recorded in what left this computer (kind shared_chat).
+    ///
+    /// - Remark: HTTP `GET /api/v1/shared/{token}`.
+    /// - Remark: Generated from `#/paths//api/v1/shared/{token}/get(getSharedChat)`.
+    public func getSharedChat(
+        path: Operations.GetSharedChat.Input.Path,
+        headers: Operations.GetSharedChat.Input.Headers = .init()
+    ) async throws -> Operations.GetSharedChat.Output {
+        try await getSharedChat(Operations.GetSharedChat.Input(
+            path: path,
+            headers: headers
+        ))
+    }
     /// Messages of a conversation, with sources, steps, and files
     ///
     /// - Remark: HTTP `GET /api/v1/conversations/{id}/messages`.
@@ -5145,6 +5452,54 @@ extension APIProtocol {
         headers: Operations.SetUpFeature.Input.Headers = .init()
     ) async throws -> Operations.SetUpFeature.Output {
         try await setUpFeature(Operations.SetUpFeature.Input(
+            path: path,
+            headers: headers
+        ))
+    }
+    /// Install voice cloning (#1319)
+    ///
+    /// Starts installing VoxCPM2 (Apache-2.0) in the background: its program, then the model, about 3 GB; MLX on Apple silicon, PyTorch elsewhere. GET /api/v1/speech/voices shows how it's going. Admins only (contract 1.160).
+    ///
+    /// - Remark: HTTP `POST /api/v1/speech/cloning`.
+    /// - Remark: Generated from `#/paths//api/v1/speech/cloning/post(installCloning)`.
+    public func installCloning(headers: Operations.InstallCloning.Input.Headers = .init()) async throws -> Operations.InstallCloning.Output {
+        try await installCloning(Operations.InstallCloning.Input(headers: headers))
+    }
+    /// Remove voice cloning (#1319)
+    ///
+    /// Deletes its program and model; the voices made are kept and read in their languages' automatic voices until it's installed again. Admins only (contract 1.160).
+    ///
+    /// - Remark: HTTP `DELETE /api/v1/speech/cloning`.
+    /// - Remark: Generated from `#/paths//api/v1/speech/cloning/delete(removeCloning)`.
+    public func removeCloning(headers: Operations.RemoveCloning.Input.Headers = .init()) async throws -> Operations.RemoveCloning.Output {
+        try await removeCloning(Operations.RemoveCloning.Input(headers: headers))
+    }
+    /// Make a voice from a recording (#1319)
+    ///
+    /// audio is a 16-bit PCM WAV of one person speaking, 3 to 60 seconds, as base64; the first 20 seconds are kept, in mono at 24 kHz. The voice is then a choice for every language cloning speaks. Admins only (contract 1.160).
+    ///
+    /// - Remark: HTTP `POST /api/v1/speech/cloned-voices`.
+    /// - Remark: Generated from `#/paths//api/v1/speech/cloned-voices/post(addClonedVoice)`.
+    public func addClonedVoice(
+        headers: Operations.AddClonedVoice.Input.Headers = .init(),
+        body: Operations.AddClonedVoice.Input.Body
+    ) async throws -> Operations.AddClonedVoice.Output {
+        try await addClonedVoice(Operations.AddClonedVoice.Input(
+            headers: headers,
+            body: body
+        ))
+    }
+    /// Delete a voice made from a recording (#1319)
+    ///
+    /// Deletes the voice and its recording; a language set to it goes back to automatic. Admins only (contract 1.160).
+    ///
+    /// - Remark: HTTP `DELETE /api/v1/speech/cloned-voices/{id}`.
+    /// - Remark: Generated from `#/paths//api/v1/speech/cloned-voices/{id}/delete(removeClonedVoice)`.
+    public func removeClonedVoice(
+        path: Operations.RemoveClonedVoice.Input.Path,
+        headers: Operations.RemoveClonedVoice.Input.Headers = .init()
+    ) async throws -> Operations.RemoveClonedVoice.Output {
+        try await removeClonedVoice(Operations.RemoveClonedVoice.Input(
             path: path,
             headers: headers
         ))
@@ -5412,6 +5767,41 @@ extension APIProtocol {
             body: body
         ))
     }
+    /// Where the provider sends the Admin's browser back after signing in to a web API (#1593); Admin. Redirects to Tools.
+    ///
+    /// - Remark: HTTP `GET /api/v1/web-apis/oauth/callback`.
+    /// - Remark: Generated from `#/paths//api/v1/web-apis/oauth/callback/get(webAPISignInCallback)`.
+    public func webAPISignInCallback(query: Operations.WebAPISignInCallback.Input.Query = .init()) async throws -> Operations.WebAPISignInCallback.Output {
+        try await webAPISignInCallback(Operations.WebAPISignInCallback.Input(query: query))
+    }
+    /// Start signing in to a web API that uses OAuth's authorization code grant (#1593); Admin
+    ///
+    /// - Remark: HTTP `POST /api/v1/web-apis/{id}/oauth/start`.
+    /// - Remark: Generated from `#/paths//api/v1/web-apis/{id}/oauth/start/post(startWebAPISignIn)`.
+    public func startWebAPISignIn(
+        path: Operations.StartWebAPISignIn.Input.Path,
+        headers: Operations.StartWebAPISignIn.Input.Headers = .init()
+    ) async throws -> Operations.StartWebAPISignIn.Output {
+        try await startWebAPISignIn(Operations.StartWebAPISignIn.Input(
+            path: path,
+            headers: headers
+        ))
+    }
+    /// Change an added web API (name, address, key, which operations only read)
+    ///
+    /// - Remark: HTTP `PATCH /api/v1/web-apis/{id}`.
+    /// - Remark: Generated from `#/paths//api/v1/web-apis/{id}/patch(updateWebAPI)`.
+    public func updateWebAPI(
+        path: Operations.UpdateWebAPI.Input.Path,
+        headers: Operations.UpdateWebAPI.Input.Headers = .init(),
+        body: Operations.UpdateWebAPI.Input.Body
+    ) async throws -> Operations.UpdateWebAPI.Output {
+        try await updateWebAPI(Operations.UpdateWebAPI.Input(
+            path: path,
+            headers: headers,
+            body: body
+        ))
+    }
     /// Remove a web API, its key, and its tools
     ///
     /// - Remark: HTTP `DELETE /api/v1/web-apis/{id}`.
@@ -5474,6 +5864,34 @@ extension APIProtocol {
         headers: Operations.UndoMemoryChange.Input.Headers = .init()
     ) async throws -> Operations.UndoMemoryChange.Output {
         try await undoMemoryChange(Operations.UndoMemoryChange.Input(
+            path: path,
+            headers: headers
+        ))
+    }
+    /// Accept a suggested change to a memory you saved
+    ///
+    /// Learning never changes a memory the person saved on its own; it suggests the change (#1589, contract 1.152). Accepting makes it, and it can then be undone like a learned change.
+    ///
+    /// - Remark: HTTP `POST /api/v1/memory/changes/{id}/accept`.
+    /// - Remark: Generated from `#/paths//api/v1/memory/changes/{id}/accept/post(acceptMemoryChange)`.
+    public func acceptMemoryChange(
+        path: Operations.AcceptMemoryChange.Input.Path,
+        headers: Operations.AcceptMemoryChange.Input.Headers = .init()
+    ) async throws -> Operations.AcceptMemoryChange.Output {
+        try await acceptMemoryChange(Operations.AcceptMemoryChange.Input(
+            path: path,
+            headers: headers
+        ))
+    }
+    /// Turn a suggested change down
+    ///
+    /// - Remark: HTTP `POST /api/v1/memory/changes/{id}/dismiss`.
+    /// - Remark: Generated from `#/paths//api/v1/memory/changes/{id}/dismiss/post(dismissMemoryChange)`.
+    public func dismissMemoryChange(
+        path: Operations.DismissMemoryChange.Input.Path,
+        headers: Operations.DismissMemoryChange.Input.Headers = .init()
+    ) async throws -> Operations.DismissMemoryChange.Output {
+        try await dismissMemoryChange(Operations.DismissMemoryChange.Input(
             path: path,
             headers: headers
         ))
@@ -5767,6 +6185,62 @@ extension APIProtocol {
             headers: headers
         ))
     }
+    /// What words mean in a data source, as Toskar saved them
+    ///
+    /// - Remark: HTTP `GET /api/v1/knowledge/sources/{id}/meanings`.
+    /// - Remark: Generated from `#/paths//api/v1/knowledge/sources/{id}/meanings/get(listDataMeanings)`.
+    public func listDataMeanings(
+        path: Operations.ListDataMeanings.Input.Path,
+        headers: Operations.ListDataMeanings.Input.Headers = .init()
+    ) async throws -> Operations.ListDataMeanings.Output {
+        try await listDataMeanings(Operations.ListDataMeanings.Input(
+            path: path,
+            headers: headers
+        ))
+    }
+    /// Save what a word means in a data source, replacing what it meant
+    ///
+    /// - Remark: HTTP `PUT /api/v1/knowledge/sources/{id}/meanings`.
+    /// - Remark: Generated from `#/paths//api/v1/knowledge/sources/{id}/meanings/put(putDataMeaning)`.
+    public func putDataMeaning(
+        path: Operations.PutDataMeaning.Input.Path,
+        headers: Operations.PutDataMeaning.Input.Headers = .init(),
+        body: Operations.PutDataMeaning.Input.Body
+    ) async throws -> Operations.PutDataMeaning.Output {
+        try await putDataMeaning(Operations.PutDataMeaning.Input(
+            path: path,
+            headers: headers,
+            body: body
+        ))
+    }
+    /// What a word in a data source meant before, newest first
+    ///
+    /// - Remark: HTTP `GET /api/v1/knowledge/sources/{id}/meanings/versions`.
+    /// - Remark: Generated from `#/paths//api/v1/knowledge/sources/{id}/meanings/versions/get(listDataMeaningVersions)`.
+    public func listDataMeaningVersions(
+        path: Operations.ListDataMeaningVersions.Input.Path,
+        query: Operations.ListDataMeaningVersions.Input.Query,
+        headers: Operations.ListDataMeaningVersions.Input.Headers = .init()
+    ) async throws -> Operations.ListDataMeaningVersions.Output {
+        try await listDataMeaningVersions(Operations.ListDataMeaningVersions.Input(
+            path: path,
+            query: query,
+            headers: headers
+        ))
+    }
+    /// Forget a saved meaning
+    ///
+    /// - Remark: HTTP `DELETE /api/v1/knowledge/sources/{id}/meanings/{mid}`.
+    /// - Remark: Generated from `#/paths//api/v1/knowledge/sources/{id}/meanings/{mid}/delete(deleteDataMeaning)`.
+    public func deleteDataMeaning(
+        path: Operations.DeleteDataMeaning.Input.Path,
+        headers: Operations.DeleteDataMeaning.Input.Headers = .init()
+    ) async throws -> Operations.DeleteDataMeaning.Output {
+        try await deleteDataMeaning(Operations.DeleteDataMeaning.Input(
+            path: path,
+            headers: headers
+        ))
+    }
     /// Reindex a source; a failure is recorded on the source
     ///
     /// - Remark: HTTP `POST /api/v1/knowledge/sources/{id}/refresh`.
@@ -5813,6 +6287,30 @@ extension APIProtocol {
     /// - Remark: Generated from `#/paths//api/v1/tools/providers/get(toolProviders)`.
     public func toolProviders(headers: Operations.ToolProviders.Input.Headers = .init()) async throws -> Operations.ToolProviders.Output {
         try await toolProviders(Operations.ToolProviders.Input(headers: headers))
+    }
+    /// Who gets each connected source's tools (Admin)
+    ///
+    /// A source not listed is everyone's. Sources are webapi:<id> and mcp:<id>.
+    ///
+    /// - Remark: HTTP `GET /api/v1/tools/access`.
+    /// - Remark: Generated from `#/paths//api/v1/tools/access/get(getToolAccess)`.
+    public func getToolAccess(headers: Operations.GetToolAccess.Input.Headers = .init()) async throws -> Operations.GetToolAccess.Output {
+        try await getToolAccess(Operations.GetToolAccess.Input(headers: headers))
+    }
+    /// Set who gets one source's tools (Admin)
+    ///
+    /// who is everyone (removes the rule), admins, or chosen (Admins and the people and profiles listed).
+    ///
+    /// - Remark: HTTP `PUT /api/v1/tools/access`.
+    /// - Remark: Generated from `#/paths//api/v1/tools/access/put(setToolAccess)`.
+    public func setToolAccess(
+        headers: Operations.SetToolAccess.Input.Headers = .init(),
+        body: Operations.SetToolAccess.Input.Body
+    ) async throws -> Operations.SetToolAccess.Output {
+        try await setToolAccess(Operations.SetToolAccess.Input(
+            headers: headers,
+            body: body
+        ))
     }
     /// Answer a tool approval request
     ///
@@ -7203,6 +7701,152 @@ public enum Components {
             }
             /// - Remark: Generated from `#/components/schemas/VoiceSettings/kitten`.
             public var kitten: Components.Schemas.VoiceSettings.KittenPayload
+            /// Making voices from recordings, with VoxCPM2 (#1319, contract 1.160)
+            ///
+            /// - Remark: Generated from `#/components/schemas/VoiceSettings/cloning`.
+            public struct CloningPayload: Codable, Hashable, Sendable {
+                /// Known values: `not_installed`, `installing`, `installed`, `failed`; others may be added.
+                ///
+                /// - Remark: Generated from `#/components/schemas/VoiceSettings/cloning/state`.
+                public var state: Swift.String
+                /// While installing: program, model, or warming
+                ///
+                /// - Remark: Generated from `#/components/schemas/VoiceSettings/cloning/stage`.
+                public var stage: Swift.String?
+                /// - Remark: Generated from `#/components/schemas/VoiceSettings/cloning/error`.
+                public var error: Swift.String?
+                /// Why it can't be installed on this computer
+                ///
+                /// - Remark: Generated from `#/components/schemas/VoiceSettings/cloning/unavailable`.
+                public var unavailable: Swift.String?
+                /// The Hugging Face model it downloads here
+                ///
+                /// - Remark: Generated from `#/components/schemas/VoiceSettings/cloning/model`.
+                public var model: Swift.String
+                /// - Remark: Generated from `#/components/schemas/VoiceSettings/cloning/url`.
+                public var url: Swift.String
+                /// - Remark: Generated from `#/components/schemas/VoiceSettings/cloning/license`.
+                public var license: Swift.String
+                /// The languages a cloned voice reads
+                ///
+                /// - Remark: Generated from `#/components/schemas/VoiceSettings/cloning/languages`.
+                public var languages: [Swift.String]
+                /// - Remark: Generated from `#/components/schemas/VoiceSettings/cloning/VoicesPayload`.
+                public struct VoicesPayloadPayload: Codable, Hashable, Sendable {
+                    /// Such as clone:3f9a1c2b4d5e; chosen like any other voice
+                    ///
+                    /// - Remark: Generated from `#/components/schemas/VoiceSettings/cloning/VoicesPayload/id`.
+                    public var id: Swift.String
+                    /// - Remark: Generated from `#/components/schemas/VoiceSettings/cloning/VoicesPayload/name`.
+                    public var name: Swift.String
+                    /// - Remark: Generated from `#/components/schemas/VoiceSettings/cloning/VoicesPayload/created`.
+                    public var created: Foundation.Date
+                    /// How long the recording it was made from is
+                    ///
+                    /// - Remark: Generated from `#/components/schemas/VoiceSettings/cloning/VoicesPayload/seconds`.
+                    public var seconds: Swift.Double
+                    /// Creates a new `VoicesPayloadPayload`.
+                    ///
+                    /// - Parameters:
+                    ///   - id: Such as clone:3f9a1c2b4d5e; chosen like any other voice
+                    ///   - name:
+                    ///   - created:
+                    ///   - seconds: How long the recording it was made from is
+                    public init(
+                        id: Swift.String,
+                        name: Swift.String,
+                        created: Foundation.Date,
+                        seconds: Swift.Double
+                    ) {
+                        self.id = id
+                        self.name = name
+                        self.created = created
+                        self.seconds = seconds
+                    }
+                    public enum CodingKeys: String, CodingKey {
+                        case id
+                        case name
+                        case created
+                        case seconds
+                    }
+                }
+                /// - Remark: Generated from `#/components/schemas/VoiceSettings/cloning/voices`.
+                public typealias VoicesPayload = [Components.Schemas.VoiceSettings.CloningPayload.VoicesPayloadPayload]
+                /// - Remark: Generated from `#/components/schemas/VoiceSettings/cloning/voices`.
+                public var voices: Components.Schemas.VoiceSettings.CloningPayload.VoicesPayload
+                /// Why a cloned voice last couldn't read, when the language's own voice read instead (contract 1.161)
+                ///
+                /// - Remark: Generated from `#/components/schemas/VoiceSettings/cloning/speak_error`.
+                public var speakError: Swift.String?
+                /// Seconds taken to make each second of cloned speech, averaged over recent sentences; above 1 voice mode pauses between sentences (contract 1.162)
+                ///
+                /// - Remark: Generated from `#/components/schemas/VoiceSettings/cloning/pace`.
+                public var pace: Swift.Double?
+                /// Where cloned voices run (contract 1.162) Known values: `gpu`, `cpu`, `mlx`; others may be added.
+                ///
+                /// - Remark: Generated from `#/components/schemas/VoiceSettings/cloning/device`.
+                public var device: Swift.String?
+                /// Creates a new `CloningPayload`.
+                ///
+                /// - Parameters:
+                ///   - state: Known values: `not_installed`, `installing`, `installed`, `failed`; others may be added.
+                ///   - stage: While installing: program, model, or warming
+                ///   - error:
+                ///   - unavailable: Why it can't be installed on this computer
+                ///   - model: The Hugging Face model it downloads here
+                ///   - url:
+                ///   - license:
+                ///   - languages: The languages a cloned voice reads
+                ///   - voices:
+                ///   - speakError: Why a cloned voice last couldn't read, when the language's own voice read instead (contract 1.161)
+                ///   - pace: Seconds taken to make each second of cloned speech, averaged over recent sentences; above 1 voice mode pauses between sentences (contract 1.162)
+                ///   - device: Where cloned voices run (contract 1.162) Known values: `gpu`, `cpu`, `mlx`; others may be added.
+                public init(
+                    state: Swift.String,
+                    stage: Swift.String? = nil,
+                    error: Swift.String? = nil,
+                    unavailable: Swift.String? = nil,
+                    model: Swift.String,
+                    url: Swift.String,
+                    license: Swift.String,
+                    languages: [Swift.String],
+                    voices: Components.Schemas.VoiceSettings.CloningPayload.VoicesPayload,
+                    speakError: Swift.String? = nil,
+                    pace: Swift.Double? = nil,
+                    device: Swift.String? = nil
+                ) {
+                    self.state = state
+                    self.stage = stage
+                    self.error = error
+                    self.unavailable = unavailable
+                    self.model = model
+                    self.url = url
+                    self.license = license
+                    self.languages = languages
+                    self.voices = voices
+                    self.speakError = speakError
+                    self.pace = pace
+                    self.device = device
+                }
+                public enum CodingKeys: String, CodingKey {
+                    case state
+                    case stage
+                    case error
+                    case unavailable
+                    case model
+                    case url
+                    case license
+                    case languages
+                    case voices
+                    case speakError = "speak_error"
+                    case pace
+                    case device
+                }
+            }
+            /// Making voices from recordings, with VoxCPM2 (#1319, contract 1.160)
+            ///
+            /// - Remark: Generated from `#/components/schemas/VoiceSettings/cloning`.
+            public var cloning: Components.Schemas.VoiceSettings.CloningPayload?
             /// - Remark: Generated from `#/components/schemas/VoiceSettings/LanguagesPayload`.
             public struct LanguagesPayloadPayload: Codable, Hashable, Sendable {
                 /// - Remark: Generated from `#/components/schemas/VoiceSettings/LanguagesPayload/language`.
@@ -7223,7 +7867,7 @@ public enum Components {
                     public var name: Swift.String
                     /// - Remark: Generated from `#/components/schemas/VoiceSettings/LanguagesPayload/VoicesPayload/description`.
                     public var description: Swift.String?
-                    /// Known values: `kitten`, `kokoro`, `piper`; others may be added.
+                    /// clone is a voice made from a recording (#1319, contract 1.160) Known values: `clone`, `kitten`, `kokoro`, `piper`; others may be added.
                     ///
                     /// - Remark: Generated from `#/components/schemas/VoiceSettings/LanguagesPayload/VoicesPayload/engine`.
                     public var engine: Swift.String
@@ -7237,7 +7881,7 @@ public enum Components {
                     ///   - id:
                     ///   - name:
                     ///   - description:
-                    ///   - engine: Known values: `kitten`, `kokoro`, `piper`; others may be added.
+                    ///   - engine: clone is a voice made from a recording (#1319, contract 1.160) Known values: `clone`, `kitten`, `kokoro`, `piper`; others may be added.
                     ///   - standard: A voice named only for the recordings it was made from: name is then Standard, which the apps say in their language (#1342, contract 1.116)
                     public init(
                         id: Swift.String,
@@ -7344,19 +7988,23 @@ public enum Components {
             ///
             /// - Parameters:
             ///   - kitten:
+            ///   - cloning: Making voices from recordings, with VoxCPM2 (#1319, contract 1.160)
             ///   - languages:
             ///   - needs: The models voice mode and the doorbell still need on this computer, each with the one that fits to install with POST /api/v1/models/{id}/install (#667, contract 1.113)
             public init(
                 kitten: Components.Schemas.VoiceSettings.KittenPayload,
+                cloning: Components.Schemas.VoiceSettings.CloningPayload? = nil,
                 languages: Components.Schemas.VoiceSettings.LanguagesPayload,
                 needs: Components.Schemas.VoiceSettings.NeedsPayload? = nil
             ) {
                 self.kitten = kitten
+                self.cloning = cloning
                 self.languages = languages
                 self.needs = needs
             }
             public enum CodingKeys: String, CodingKey {
                 case kitten
+                case cloning
                 case languages
                 case needs
             }
@@ -7630,6 +8278,97 @@ public enum Components {
                 case location
             }
         }
+        /// Where an uploaded backup was kept, for POST /backup/restore.
+        ///
+        /// - Remark: Generated from `#/components/schemas/UploadedBackup`.
+        public struct UploadedBackup: Codable, Hashable, Sendable {
+            /// - Remark: Generated from `#/components/schemas/UploadedBackup/path`.
+            public var path: Swift.String
+            /// Creates a new `UploadedBackup`.
+            ///
+            /// - Parameters:
+            ///   - path:
+            public init(path: Swift.String) {
+                self.path = path
+            }
+            public enum CodingKeys: String, CodingKey {
+                case path
+            }
+        }
+        /// - Remark: Generated from `#/components/schemas/RestoreInput`.
+        public struct RestoreInput: Codable, Hashable, Sendable {
+            /// A backup file on this computer
+            ///
+            /// - Remark: Generated from `#/components/schemas/RestoreInput/path`.
+            public var path: Swift.String
+            /// - Remark: Generated from `#/components/schemas/RestoreInput/passphrase`.
+            public var passphrase: Swift.String
+            /// Start Toskar again as soon as the backup is ready
+            ///
+            /// - Remark: Generated from `#/components/schemas/RestoreInput/restart_now`.
+            public var restartNow: Swift.Bool?
+            /// Creates a new `RestoreInput`.
+            ///
+            /// - Parameters:
+            ///   - path: A backup file on this computer
+            ///   - passphrase:
+            ///   - restartNow: Start Toskar again as soon as the backup is ready
+            public init(
+                path: Swift.String,
+                passphrase: Swift.String,
+                restartNow: Swift.Bool? = nil
+            ) {
+                self.path = path
+                self.passphrase = passphrase
+                self.restartNow = restartNow
+            }
+            public enum CodingKeys: String, CodingKey {
+                case path
+                case passphrase
+                case restartNow = "restart_now"
+            }
+        }
+        /// - Remark: Generated from `#/components/schemas/RestoreStatus`.
+        public struct RestoreStatus: Codable, Hashable, Sendable {
+            /// - Remark: Generated from `#/components/schemas/RestoreStatus/staged`.
+            public var staged: Swift.Bool
+            /// - Remark: Generated from `#/components/schemas/RestoreStatus/created_at`.
+            public var createdAt: Foundation.Date?
+            /// - Remark: Generated from `#/components/schemas/RestoreStatus/version`.
+            public var version: Swift.String?
+            /// - Remark: Generated from `#/components/schemas/RestoreStatus/files`.
+            public var files: Swift.Int?
+            /// - Remark: Generated from `#/components/schemas/RestoreStatus/restarting`.
+            public var restarting: Swift.Bool?
+            /// Creates a new `RestoreStatus`.
+            ///
+            /// - Parameters:
+            ///   - staged:
+            ///   - createdAt:
+            ///   - version:
+            ///   - files:
+            ///   - restarting:
+            public init(
+                staged: Swift.Bool,
+                createdAt: Foundation.Date? = nil,
+                version: Swift.String? = nil,
+                files: Swift.Int? = nil,
+                restarting: Swift.Bool? = nil
+            ) {
+                self.staged = staged
+                self.createdAt = createdAt
+                self.version = version
+                self.files = files
+                self.restarting = restarting
+            }
+            public enum CodingKeys: String, CodingKey {
+                case staged
+                case createdAt = "created_at"
+                case version
+                case files
+                case restarting
+            }
+        }
         /// - Remark: Generated from `#/components/schemas/BackupStatus`.
         public struct BackupStatus: Codable, Hashable, Sendable {
             /// - Remark: Generated from `#/components/schemas/BackupStatus/folder`.
@@ -7656,6 +8395,10 @@ public enum Components {
             public var lastErrorAt: Foundation.Date?
             /// - Remark: Generated from `#/components/schemas/BackupStatus/next_at`.
             public var nextAt: Foundation.Date?
+            /// True when the folder is on the disk Toskar's data is on, so a failed disk loses both (#1581).
+            ///
+            /// - Remark: Generated from `#/components/schemas/BackupStatus/same_disk`.
+            public var sameDisk: Swift.Bool?
             /// - Remark: Generated from `#/components/schemas/BackupStatus/BackupsPayload`.
             public struct BackupsPayloadPayload: Codable, Hashable, Sendable {
                 /// - Remark: Generated from `#/components/schemas/BackupStatus/BackupsPayload/name`.
@@ -7708,6 +8451,7 @@ public enum Components {
             ///   - lastError:
             ///   - lastErrorAt:
             ///   - nextAt:
+            ///   - sameDisk: True when the folder is on the disk Toskar's data is on, so a failed disk loses both (#1581).
             ///   - backups:
             public init(
                 folder: Swift.String,
@@ -7720,6 +8464,7 @@ public enum Components {
                 lastError: Swift.String? = nil,
                 lastErrorAt: Foundation.Date? = nil,
                 nextAt: Foundation.Date? = nil,
+                sameDisk: Swift.Bool? = nil,
                 backups: Components.Schemas.BackupStatus.BackupsPayload
             ) {
                 self.folder = folder
@@ -7732,6 +8477,7 @@ public enum Components {
                 self.lastError = lastError
                 self.lastErrorAt = lastErrorAt
                 self.nextAt = nextAt
+                self.sameDisk = sameDisk
                 self.backups = backups
             }
             public enum CodingKeys: String, CodingKey {
@@ -7745,6 +8491,7 @@ public enum Components {
                 case lastError = "last_error"
                 case lastErrorAt = "last_error_at"
                 case nextAt = "next_at"
+                case sameDisk = "same_disk"
                 case backups
             }
         }
@@ -9830,6 +10577,183 @@ public enum Components {
                 try encoder.encodeAdditionalProperties(additionalProperties)
             }
         }
+        /// The folders in a folder on this computer (#1581).
+        ///
+        /// - Remark: Generated from `#/components/schemas/FolderList`.
+        public struct FolderList: Codable, Hashable, Sendable {
+            /// - Remark: Generated from `#/components/schemas/FolderList/path`.
+            public var path: Swift.String
+            /// Empty at the top
+            ///
+            /// - Remark: Generated from `#/components/schemas/FolderList/parent`.
+            public var parent: Swift.String?
+            /// - Remark: Generated from `#/components/schemas/FolderList/home`.
+            public var home: Swift.String?
+            /// - Remark: Generated from `#/components/schemas/FolderList/FoldersPayload`.
+            public struct FoldersPayloadPayload: Codable, Hashable, Sendable {
+                /// - Remark: Generated from `#/components/schemas/FolderList/FoldersPayload/name`.
+                public var name: Swift.String
+                /// - Remark: Generated from `#/components/schemas/FolderList/FoldersPayload/path`.
+                public var path: Swift.String
+                /// Creates a new `FoldersPayloadPayload`.
+                ///
+                /// - Parameters:
+                ///   - name:
+                ///   - path:
+                public init(
+                    name: Swift.String,
+                    path: Swift.String
+                ) {
+                    self.name = name
+                    self.path = path
+                }
+                public enum CodingKeys: String, CodingKey {
+                    case name
+                    case path
+                }
+            }
+            /// - Remark: Generated from `#/components/schemas/FolderList/folders`.
+            public typealias FoldersPayload = [Components.Schemas.FolderList.FoldersPayloadPayload]
+            /// - Remark: Generated from `#/components/schemas/FolderList/folders`.
+            public var folders: Components.Schemas.FolderList.FoldersPayload
+            /// There were more than were listed
+            ///
+            /// - Remark: Generated from `#/components/schemas/FolderList/more`.
+            public var more: Swift.Bool?
+            /// Creates a new `FolderList`.
+            ///
+            /// - Parameters:
+            ///   - path:
+            ///   - parent: Empty at the top
+            ///   - home:
+            ///   - folders:
+            ///   - more: There were more than were listed
+            public init(
+                path: Swift.String,
+                parent: Swift.String? = nil,
+                home: Swift.String? = nil,
+                folders: Components.Schemas.FolderList.FoldersPayload,
+                more: Swift.Bool? = nil
+            ) {
+                self.path = path
+                self.parent = parent
+                self.home = home
+                self.folders = folders
+                self.more = more
+            }
+            public enum CodingKeys: String, CodingKey {
+                case path
+                case parent
+                case home
+                case folders
+                case more
+            }
+        }
+        /// A chat's read-only page on the network (#1585, contract 1.153); no token when it isn't shared.
+        ///
+        /// - Remark: Generated from `#/components/schemas/ChatShare`.
+        public struct ChatShare: Codable, Hashable, Sendable {
+            /// - Remark: Generated from `#/components/schemas/ChatShare/token`.
+            public var token: Swift.String?
+            /// Where it opens on this computer, such as /s/<token>
+            ///
+            /// - Remark: Generated from `#/components/schemas/ChatShare/path`.
+            public var path: Swift.String?
+            /// - Remark: Generated from `#/components/schemas/ChatShare/created_at`.
+            public var createdAt: Foundation.Date?
+            /// The link others on the network open, such as http://192.168.1.20:7331/s/<token>
+            ///
+            /// - Remark: Generated from `#/components/schemas/ChatShare/url`.
+            public var url: Swift.String?
+            /// False while this computer answers only itself, so the link opens nowhere else yet
+            ///
+            /// - Remark: Generated from `#/components/schemas/ChatShare/reachable`.
+            public var reachable: Swift.Bool?
+            /// Creates a new `ChatShare`.
+            ///
+            /// - Parameters:
+            ///   - token:
+            ///   - path: Where it opens on this computer, such as /s/<token>
+            ///   - createdAt:
+            ///   - url: The link others on the network open, such as http://192.168.1.20:7331/s/<token>
+            ///   - reachable: False while this computer answers only itself, so the link opens nowhere else yet
+            public init(
+                token: Swift.String? = nil,
+                path: Swift.String? = nil,
+                createdAt: Foundation.Date? = nil,
+                url: Swift.String? = nil,
+                reachable: Swift.Bool? = nil
+            ) {
+                self.token = token
+                self.path = path
+                self.createdAt = createdAt
+                self.url = url
+                self.reachable = reachable
+            }
+            public enum CodingKeys: String, CodingKey {
+                case token
+                case path
+                case createdAt = "created_at"
+                case url
+                case reachable
+            }
+        }
+        /// What a share link shows.
+        ///
+        /// - Remark: Generated from `#/components/schemas/SharedChat`.
+        public struct SharedChat: Codable, Hashable, Sendable {
+            /// - Remark: Generated from `#/components/schemas/SharedChat/title`.
+            public var title: Swift.String
+            /// - Remark: Generated from `#/components/schemas/SharedChat/messages`.
+            public var messages: [Components.Schemas.SharedMessage]
+            /// Creates a new `SharedChat`.
+            ///
+            /// - Parameters:
+            ///   - title:
+            ///   - messages:
+            public init(
+                title: Swift.String,
+                messages: [Components.Schemas.SharedMessage]
+            ) {
+                self.title = title
+                self.messages = messages
+            }
+            public enum CodingKeys: String, CodingKey {
+                case title
+                case messages
+            }
+        }
+        /// - Remark: Generated from `#/components/schemas/SharedMessage`.
+        public struct SharedMessage: Codable, Hashable, Sendable {
+            /// Known values: `user`, `assistant`; others may be added.
+            ///
+            /// - Remark: Generated from `#/components/schemas/SharedMessage/role`.
+            public var role: Swift.String
+            /// - Remark: Generated from `#/components/schemas/SharedMessage/content`.
+            public var content: Swift.String
+            /// - Remark: Generated from `#/components/schemas/SharedMessage/created_at`.
+            public var createdAt: Foundation.Date
+            /// Creates a new `SharedMessage`.
+            ///
+            /// - Parameters:
+            ///   - role: Known values: `user`, `assistant`; others may be added.
+            ///   - content:
+            ///   - createdAt:
+            public init(
+                role: Swift.String,
+                content: Swift.String,
+                createdAt: Foundation.Date
+            ) {
+                self.role = role
+                self.content = content
+                self.createdAt = createdAt
+            }
+            public enum CodingKeys: String, CodingKey {
+                case role
+                case content
+                case createdAt = "created_at"
+            }
+        }
         /// A chat thread.
         ///
         /// - Remark: Generated from `#/components/schemas/Conversation`.
@@ -11204,6 +12128,121 @@ public enum Components {
                 case minutes
             }
         }
+        /// - Remark: Generated from `#/components/schemas/ToolAccess`.
+        public struct ToolAccess: Codable, Hashable, Sendable {
+            /// Known values: `everyone`, `admins`, `chosen`; others may be added.
+            ///
+            /// - Remark: Generated from `#/components/schemas/ToolAccess/who`.
+            public var who: Swift.String
+            /// - Remark: Generated from `#/components/schemas/ToolAccess/people`.
+            public var people: [Swift.String]?
+            /// - Remark: Generated from `#/components/schemas/ToolAccess/profiles`.
+            public var profiles: [Swift.String]?
+            /// - Remark: Generated from `#/components/schemas/ToolAccess/changed_by`.
+            public var changedBy: Swift.String?
+            /// - Remark: Generated from `#/components/schemas/ToolAccess/changed_at`.
+            public var changedAt: Foundation.Date?
+            /// Creates a new `ToolAccess`.
+            ///
+            /// - Parameters:
+            ///   - who: Known values: `everyone`, `admins`, `chosen`; others may be added.
+            ///   - people:
+            ///   - profiles:
+            ///   - changedBy:
+            ///   - changedAt:
+            public init(
+                who: Swift.String,
+                people: [Swift.String]? = nil,
+                profiles: [Swift.String]? = nil,
+                changedBy: Swift.String? = nil,
+                changedAt: Foundation.Date? = nil
+            ) {
+                self.who = who
+                self.people = people
+                self.profiles = profiles
+                self.changedBy = changedBy
+                self.changedAt = changedAt
+            }
+            public enum CodingKeys: String, CodingKey {
+                case who
+                case people
+                case profiles
+                case changedBy = "changed_by"
+                case changedAt = "changed_at"
+            }
+        }
+        /// - Remark: Generated from `#/components/schemas/ToolAccessInput`.
+        public struct ToolAccessInput: Codable, Hashable, Sendable {
+            /// webapi:<id> or mcp:<id>
+            ///
+            /// - Remark: Generated from `#/components/schemas/ToolAccessInput/source`.
+            public var source: Swift.String
+            /// Known values: `everyone`, `admins`, `chosen`; others may be added.
+            ///
+            /// - Remark: Generated from `#/components/schemas/ToolAccessInput/who`.
+            public var who: Swift.String
+            /// - Remark: Generated from `#/components/schemas/ToolAccessInput/people`.
+            public var people: [Swift.String]?
+            /// - Remark: Generated from `#/components/schemas/ToolAccessInput/profiles`.
+            public var profiles: [Swift.String]?
+            /// Creates a new `ToolAccessInput`.
+            ///
+            /// - Parameters:
+            ///   - source: webapi:<id> or mcp:<id>
+            ///   - who: Known values: `everyone`, `admins`, `chosen`; others may be added.
+            ///   - people:
+            ///   - profiles:
+            public init(
+                source: Swift.String,
+                who: Swift.String,
+                people: [Swift.String]? = nil,
+                profiles: [Swift.String]? = nil
+            ) {
+                self.source = source
+                self.who = who
+                self.people = people
+                self.profiles = profiles
+            }
+            public enum CodingKeys: String, CodingKey {
+                case source
+                case who
+                case people
+                case profiles
+            }
+        }
+        /// - Remark: Generated from `#/components/schemas/ToolAccessList`.
+        public struct ToolAccessList: Codable, Hashable, Sendable {
+            /// - Remark: Generated from `#/components/schemas/ToolAccessList/sources`.
+            public struct SourcesPayload: Codable, Hashable, Sendable {
+                /// A container of undocumented properties.
+                public var additionalProperties: [String: Components.Schemas.ToolAccess]
+                /// Creates a new `SourcesPayload`.
+                ///
+                /// - Parameters:
+                ///   - additionalProperties: A container of undocumented properties.
+                public init(additionalProperties: [String: Components.Schemas.ToolAccess] = .init()) {
+                    self.additionalProperties = additionalProperties
+                }
+                public init(from decoder: any Decoder) throws {
+                    additionalProperties = try decoder.decodeAdditionalProperties(knownKeys: [])
+                }
+                public func encode(to encoder: any Encoder) throws {
+                    try encoder.encodeAdditionalProperties(additionalProperties)
+                }
+            }
+            /// - Remark: Generated from `#/components/schemas/ToolAccessList/sources`.
+            public var sources: Components.Schemas.ToolAccessList.SourcesPayload
+            /// Creates a new `ToolAccessList`.
+            ///
+            /// - Parameters:
+            ///   - sources:
+            public init(sources: Components.Schemas.ToolAccessList.SourcesPayload) {
+                self.sources = sources
+            }
+            public enum CodingKeys: String, CodingKey {
+                case sources
+            }
+        }
         /// - Remark: Generated from `#/components/schemas/WebAPIList`.
         public struct WebAPIList: Codable, Hashable, Sendable {
             /// - Remark: Generated from `#/components/schemas/WebAPIList/apis`.
@@ -11278,6 +12317,10 @@ public enum Components {
             public var description: Swift.String?
             /// - Remark: Generated from `#/components/schemas/WebAPIOperation/params`.
             public var params: [Components.Schemas.WebAPIParam]?
+            /// Overrides what the method says Known values: `read`, `write`; others may be added.
+            ///
+            /// - Remark: Generated from `#/components/schemas/WebAPIOperation/risk`.
+            public var risk: Swift.String?
             /// Creates a new `WebAPIOperation`.
             ///
             /// - Parameters:
@@ -11287,13 +12330,15 @@ public enum Components {
             ///   - summary:
             ///   - description:
             ///   - params:
+            ///   - risk: Overrides what the method says Known values: `read`, `write`; others may be added.
             public init(
                 id: Swift.String,
                 method: Swift.String,
                 path: Swift.String,
                 summary: Swift.String,
                 description: Swift.String? = nil,
-                params: [Components.Schemas.WebAPIParam]? = nil
+                params: [Components.Schemas.WebAPIParam]? = nil,
+                risk: Swift.String? = nil
             ) {
                 self.id = id
                 self.method = method
@@ -11301,6 +12346,7 @@ public enum Components {
                 self.summary = summary
                 self.description = description
                 self.params = params
+                self.risk = risk
             }
             public enum CodingKeys: String, CodingKey {
                 case id
@@ -11309,9 +12355,10 @@ public enum Components {
                 case summary
                 case description
                 case params
+                case risk
             }
         }
-        /// A web API whose operations are tools (#1139). A GET reads; any other method asks first. The key is never returned.
+        /// A web API whose operations are tools (#1139). A GET reads and any other method asks first, unless an operation is marked otherwise. The key is never returned.
         ///
         /// - Remark: Generated from `#/components/schemas/WebAPI`.
         public struct WebAPI: Codable, Hashable, Sendable {
@@ -11323,6 +12370,10 @@ public enum Components {
             public var baseUrl: Swift.String
             /// - Remark: Generated from `#/components/schemas/WebAPI/auth_header`.
             public var authHeader: Swift.String?
+            /// The query parameter the key goes in, instead of a header
+            ///
+            /// - Remark: Generated from `#/components/schemas/WebAPI/auth_query`.
+            public var authQuery: Swift.String?
             /// - Remark: Generated from `#/components/schemas/WebAPI/has_key`.
             public var hasKey: Swift.Bool
             /// Calls may go to an address on the local network
@@ -11339,6 +12390,16 @@ public enum Components {
             public var createdBy: Swift.String?
             /// - Remark: Generated from `#/components/schemas/WebAPI/created_at`.
             public var createdAt: Foundation.Date
+            /// Changes since it was added, starting at 1
+            ///
+            /// - Remark: Generated from `#/components/schemas/WebAPI/version`.
+            public var version: Swift.Int?
+            /// - Remark: Generated from `#/components/schemas/WebAPI/updated_by`.
+            public var updatedBy: Swift.String?
+            /// - Remark: Generated from `#/components/schemas/WebAPI/updated_at`.
+            public var updatedAt: Foundation.Date?
+            /// - Remark: Generated from `#/components/schemas/WebAPI/oauth`.
+            public var oauth: Components.Schemas.WebAPIOAuth?
             /// Creates a new `WebAPI`.
             ///
             /// - Parameters:
@@ -11346,46 +12407,213 @@ public enum Components {
             ///   - name:
             ///   - baseUrl:
             ///   - authHeader:
+            ///   - authQuery: The query parameter the key goes in, instead of a header
             ///   - hasKey:
             ///   - localNetwork: Calls may go to an address on the local network
             ///   - operations:
             ///   - source: Known values: `openapi`, `request`; others may be added.
             ///   - createdBy:
             ///   - createdAt:
+            ///   - version: Changes since it was added, starting at 1
+            ///   - updatedBy:
+            ///   - updatedAt:
+            ///   - oauth:
             public init(
                 id: Swift.String,
                 name: Swift.String,
                 baseUrl: Swift.String,
                 authHeader: Swift.String? = nil,
+                authQuery: Swift.String? = nil,
                 hasKey: Swift.Bool,
                 localNetwork: Swift.Bool? = nil,
                 operations: [Components.Schemas.WebAPIOperation],
                 source: Swift.String,
                 createdBy: Swift.String? = nil,
-                createdAt: Foundation.Date
+                createdAt: Foundation.Date,
+                version: Swift.Int? = nil,
+                updatedBy: Swift.String? = nil,
+                updatedAt: Foundation.Date? = nil,
+                oauth: Components.Schemas.WebAPIOAuth? = nil
             ) {
                 self.id = id
                 self.name = name
                 self.baseUrl = baseUrl
                 self.authHeader = authHeader
+                self.authQuery = authQuery
                 self.hasKey = hasKey
                 self.localNetwork = localNetwork
                 self.operations = operations
                 self.source = source
                 self.createdBy = createdBy
                 self.createdAt = createdAt
+                self.version = version
+                self.updatedBy = updatedBy
+                self.updatedAt = updatedAt
+                self.oauth = oauth
             }
             public enum CodingKeys: String, CodingKey {
                 case id
                 case name
                 case baseUrl = "base_url"
                 case authHeader = "auth_header"
+                case authQuery = "auth_query"
                 case hasKey = "has_key"
                 case localNetwork = "local_network"
                 case operations
                 case source
                 case createdBy = "created_by"
                 case createdAt = "created_at"
+                case version
+                case updatedBy = "updated_by"
+                case updatedAt = "updated_at"
+                case oauth
+            }
+        }
+        /// OAuth 2.0 for a web API's calls (#1593). The client secret and tokens are never returned.
+        ///
+        /// - Remark: Generated from `#/components/schemas/WebAPIOAuth`.
+        public struct WebAPIOAuth: Codable, Hashable, Sendable {
+            /// Known values: `client_credentials`, `authorization_code`; others may be added.
+            ///
+            /// - Remark: Generated from `#/components/schemas/WebAPIOAuth/grant`.
+            public var grant: Swift.String
+            /// The provider's sign-in address, for authorization_code
+            ///
+            /// - Remark: Generated from `#/components/schemas/WebAPIOAuth/auth_url`.
+            public var authUrl: Swift.String?
+            /// - Remark: Generated from `#/components/schemas/WebAPIOAuth/token_url`.
+            public var tokenUrl: Swift.String
+            /// - Remark: Generated from `#/components/schemas/WebAPIOAuth/client_id`.
+            public var clientId: Swift.String
+            /// - Remark: Generated from `#/components/schemas/WebAPIOAuth/scopes`.
+            public var scopes: [Swift.String]?
+            /// A token was had: at once for client_credentials, after signing in for authorization_code
+            ///
+            /// - Remark: Generated from `#/components/schemas/WebAPIOAuth/connected`.
+            public var connected: Swift.Bool
+            /// - Remark: Generated from `#/components/schemas/WebAPIOAuth/connected_by`.
+            public var connectedBy: Swift.String?
+            /// - Remark: Generated from `#/components/schemas/WebAPIOAuth/connected_at`.
+            public var connectedAt: Foundation.Date?
+            /// Creates a new `WebAPIOAuth`.
+            ///
+            /// - Parameters:
+            ///   - grant: Known values: `client_credentials`, `authorization_code`; others may be added.
+            ///   - authUrl: The provider's sign-in address, for authorization_code
+            ///   - tokenUrl:
+            ///   - clientId:
+            ///   - scopes:
+            ///   - connected: A token was had: at once for client_credentials, after signing in for authorization_code
+            ///   - connectedBy:
+            ///   - connectedAt:
+            public init(
+                grant: Swift.String,
+                authUrl: Swift.String? = nil,
+                tokenUrl: Swift.String,
+                clientId: Swift.String,
+                scopes: [Swift.String]? = nil,
+                connected: Swift.Bool,
+                connectedBy: Swift.String? = nil,
+                connectedAt: Foundation.Date? = nil
+            ) {
+                self.grant = grant
+                self.authUrl = authUrl
+                self.tokenUrl = tokenUrl
+                self.clientId = clientId
+                self.scopes = scopes
+                self.connected = connected
+                self.connectedBy = connectedBy
+                self.connectedAt = connectedAt
+            }
+            public enum CodingKeys: String, CodingKey {
+                case grant
+                case authUrl = "auth_url"
+                case tokenUrl = "token_url"
+                case clientId = "client_id"
+                case scopes
+                case connected
+                case connectedBy = "connected_by"
+                case connectedAt = "connected_at"
+            }
+        }
+        /// - Remark: Generated from `#/components/schemas/WebAPIOAuthInput`.
+        public struct WebAPIOAuthInput: Codable, Hashable, Sendable {
+            /// Known values: `client_credentials`, `authorization_code`; others may be added.
+            ///
+            /// - Remark: Generated from `#/components/schemas/WebAPIOAuthInput/grant`.
+            public var grant: Swift.String
+            /// - Remark: Generated from `#/components/schemas/WebAPIOAuthInput/auth_url`.
+            public var authUrl: Swift.String?
+            /// - Remark: Generated from `#/components/schemas/WebAPIOAuthInput/token_url`.
+            public var tokenUrl: Swift.String
+            /// - Remark: Generated from `#/components/schemas/WebAPIOAuthInput/client_id`.
+            public var clientId: Swift.String
+            /// Stored in the secrets directory; never shown again. Left out on a change, the one kept stays.
+            ///
+            /// - Remark: Generated from `#/components/schemas/WebAPIOAuthInput/client_secret`.
+            public var clientSecret: Swift.String?
+            /// Separated by spaces or commas
+            ///
+            /// - Remark: Generated from `#/components/schemas/WebAPIOAuthInput/scopes`.
+            public var scopes: Swift.String?
+            /// Creates a new `WebAPIOAuthInput`.
+            ///
+            /// - Parameters:
+            ///   - grant: Known values: `client_credentials`, `authorization_code`; others may be added.
+            ///   - authUrl:
+            ///   - tokenUrl:
+            ///   - clientId:
+            ///   - clientSecret: Stored in the secrets directory; never shown again. Left out on a change, the one kept stays.
+            ///   - scopes: Separated by spaces or commas
+            public init(
+                grant: Swift.String,
+                authUrl: Swift.String? = nil,
+                tokenUrl: Swift.String,
+                clientId: Swift.String,
+                clientSecret: Swift.String? = nil,
+                scopes: Swift.String? = nil
+            ) {
+                self.grant = grant
+                self.authUrl = authUrl
+                self.tokenUrl = tokenUrl
+                self.clientId = clientId
+                self.clientSecret = clientSecret
+                self.scopes = scopes
+            }
+            public enum CodingKeys: String, CodingKey {
+                case grant
+                case authUrl = "auth_url"
+                case tokenUrl = "token_url"
+                case clientId = "client_id"
+                case clientSecret = "client_secret"
+                case scopes
+            }
+        }
+        /// - Remark: Generated from `#/components/schemas/WebAPISignIn`.
+        public struct WebAPISignIn: Codable, Hashable, Sendable {
+            /// Where to send the Admin's browser to sign in
+            ///
+            /// - Remark: Generated from `#/components/schemas/WebAPISignIn/url`.
+            public var url: Swift.String
+            /// The address the provider sends the browser back to; register it with the app
+            ///
+            /// - Remark: Generated from `#/components/schemas/WebAPISignIn/redirect_uri`.
+            public var redirectUri: Swift.String
+            /// Creates a new `WebAPISignIn`.
+            ///
+            /// - Parameters:
+            ///   - url: Where to send the Admin's browser to sign in
+            ///   - redirectUri: The address the provider sends the browser back to; register it with the app
+            public init(
+                url: Swift.String,
+                redirectUri: Swift.String
+            ) {
+                self.url = url
+                self.redirectUri = redirectUri
+            }
+            public enum CodingKeys: String, CodingKey {
+                case url
+                case redirectUri = "redirect_uri"
             }
         }
         /// - Remark: Generated from `#/components/schemas/WebAPISpec`.
@@ -11396,6 +12624,8 @@ public enum Components {
             public var baseUrl: Swift.String
             /// - Remark: Generated from `#/components/schemas/WebAPISpec/auth_header`.
             public var authHeader: Swift.String?
+            /// - Remark: Generated from `#/components/schemas/WebAPISpec/auth_query`.
+            public var authQuery: Swift.String?
             /// - Remark: Generated from `#/components/schemas/WebAPISpec/operations`.
             public var operations: [Components.Schemas.WebAPIOperation]
             /// Creates a new `WebAPISpec`.
@@ -11404,22 +12634,26 @@ public enum Components {
             ///   - title:
             ///   - baseUrl:
             ///   - authHeader:
+            ///   - authQuery:
             ///   - operations:
             public init(
                 title: Swift.String,
                 baseUrl: Swift.String,
                 authHeader: Swift.String? = nil,
+                authQuery: Swift.String? = nil,
                 operations: [Components.Schemas.WebAPIOperation]
             ) {
                 self.title = title
                 self.baseUrl = baseUrl
                 self.authHeader = authHeader
+                self.authQuery = authQuery
                 self.operations = operations
             }
             public enum CodingKeys: String, CodingKey {
                 case title
                 case baseUrl = "base_url"
                 case authHeader = "auth_header"
+                case authQuery = "auth_query"
                 case operations
             }
         }
@@ -11441,12 +12675,44 @@ public enum Components {
             public var request: Components.Schemas.WebAPIOperation?
             /// - Remark: Generated from `#/components/schemas/WebAPIInput/auth_header`.
             public var authHeader: Swift.String?
+            /// - Remark: Generated from `#/components/schemas/WebAPIInput/auth_query`.
+            public var authQuery: Swift.String?
             /// Stored in the secrets directory; never shown again
             ///
             /// - Remark: Generated from `#/components/schemas/WebAPIInput/key`.
             public var key: Swift.String?
             /// - Remark: Generated from `#/components/schemas/WebAPIInput/local_network`.
             public var localNetwork: Swift.Bool?
+            /// Where to read the description, when openapi is empty
+            ///
+            /// - Remark: Generated from `#/components/schemas/WebAPIInput/openapi_url`.
+            public var openapiUrl: Swift.String?
+            /// Operations marked read or write, by id
+            ///
+            /// - Remark: Generated from `#/components/schemas/WebAPIInput/risks`.
+            public struct RisksPayload: Codable, Hashable, Sendable {
+                /// A container of undocumented properties.
+                public var additionalProperties: [String: Swift.String]
+                /// Creates a new `RisksPayload`.
+                ///
+                /// - Parameters:
+                ///   - additionalProperties: A container of undocumented properties.
+                public init(additionalProperties: [String: Swift.String] = .init()) {
+                    self.additionalProperties = additionalProperties
+                }
+                public init(from decoder: any Decoder) throws {
+                    additionalProperties = try decoder.decodeAdditionalProperties(knownKeys: [])
+                }
+                public func encode(to encoder: any Encoder) throws {
+                    try encoder.encodeAdditionalProperties(additionalProperties)
+                }
+            }
+            /// Operations marked read or write, by id
+            ///
+            /// - Remark: Generated from `#/components/schemas/WebAPIInput/risks`.
+            public var risks: Components.Schemas.WebAPIInput.RisksPayload?
+            /// - Remark: Generated from `#/components/schemas/WebAPIInput/oauth`.
+            public var oauth: Components.Schemas.WebAPIOAuthInput?
             /// Creates a new `WebAPIInput`.
             ///
             /// - Parameters:
@@ -11456,8 +12722,12 @@ public enum Components {
             ///   - baseUrl:
             ///   - request:
             ///   - authHeader:
+            ///   - authQuery:
             ///   - key: Stored in the secrets directory; never shown again
             ///   - localNetwork:
+            ///   - openapiUrl: Where to read the description, when openapi is empty
+            ///   - risks: Operations marked read or write, by id
+            ///   - oauth:
             public init(
                 name: Swift.String? = nil,
                 openapi: Swift.String? = nil,
@@ -11465,8 +12735,12 @@ public enum Components {
                 baseUrl: Swift.String? = nil,
                 request: Components.Schemas.WebAPIOperation? = nil,
                 authHeader: Swift.String? = nil,
+                authQuery: Swift.String? = nil,
                 key: Swift.String? = nil,
-                localNetwork: Swift.Bool? = nil
+                localNetwork: Swift.Bool? = nil,
+                openapiUrl: Swift.String? = nil,
+                risks: Components.Schemas.WebAPIInput.RisksPayload? = nil,
+                oauth: Components.Schemas.WebAPIOAuthInput? = nil
             ) {
                 self.name = name
                 self.openapi = openapi
@@ -11474,8 +12748,12 @@ public enum Components {
                 self.baseUrl = baseUrl
                 self.request = request
                 self.authHeader = authHeader
+                self.authQuery = authQuery
                 self.key = key
                 self.localNetwork = localNetwork
+                self.openapiUrl = openapiUrl
+                self.risks = risks
+                self.oauth = oauth
             }
             public enum CodingKeys: String, CodingKey {
                 case name
@@ -11484,8 +12762,99 @@ public enum Components {
                 case baseUrl = "base_url"
                 case request
                 case authHeader = "auth_header"
+                case authQuery = "auth_query"
                 case key
                 case localNetwork = "local_network"
+                case openapiUrl = "openapi_url"
+                case risks
+                case oauth
+            }
+        }
+        /// Fields left out stay as they are. key "-" removes the key.
+        ///
+        /// - Remark: Generated from `#/components/schemas/WebAPIPatch`.
+        public struct WebAPIPatch: Codable, Hashable, Sendable {
+            /// - Remark: Generated from `#/components/schemas/WebAPIPatch/name`.
+            public var name: Swift.String?
+            /// - Remark: Generated from `#/components/schemas/WebAPIPatch/base_url`.
+            public var baseUrl: Swift.String?
+            /// - Remark: Generated from `#/components/schemas/WebAPIPatch/auth_header`.
+            public var authHeader: Swift.String?
+            /// - Remark: Generated from `#/components/schemas/WebAPIPatch/auth_query`.
+            public var authQuery: Swift.String?
+            /// - Remark: Generated from `#/components/schemas/WebAPIPatch/key`.
+            public var key: Swift.String?
+            /// - Remark: Generated from `#/components/schemas/WebAPIPatch/local_network`.
+            public var localNetwork: Swift.Bool?
+            /// - Remark: Generated from `#/components/schemas/WebAPIPatch/risks`.
+            public struct RisksPayload: Codable, Hashable, Sendable {
+                /// A container of undocumented properties.
+                public var additionalProperties: [String: Swift.String]
+                /// Creates a new `RisksPayload`.
+                ///
+                /// - Parameters:
+                ///   - additionalProperties: A container of undocumented properties.
+                public init(additionalProperties: [String: Swift.String] = .init()) {
+                    self.additionalProperties = additionalProperties
+                }
+                public init(from decoder: any Decoder) throws {
+                    additionalProperties = try decoder.decodeAdditionalProperties(knownKeys: [])
+                }
+                public func encode(to encoder: any Encoder) throws {
+                    try encoder.encodeAdditionalProperties(additionalProperties)
+                }
+            }
+            /// - Remark: Generated from `#/components/schemas/WebAPIPatch/risks`.
+            public var risks: Components.Schemas.WebAPIPatch.RisksPayload?
+            /// - Remark: Generated from `#/components/schemas/WebAPIPatch/oauth`.
+            public var oauth: Components.Schemas.WebAPIOAuthInput?
+            /// Stop using OAuth and drop its secrets
+            ///
+            /// - Remark: Generated from `#/components/schemas/WebAPIPatch/no_oauth`.
+            public var noOauth: Swift.Bool?
+            /// Creates a new `WebAPIPatch`.
+            ///
+            /// - Parameters:
+            ///   - name:
+            ///   - baseUrl:
+            ///   - authHeader:
+            ///   - authQuery:
+            ///   - key:
+            ///   - localNetwork:
+            ///   - risks:
+            ///   - oauth:
+            ///   - noOauth: Stop using OAuth and drop its secrets
+            public init(
+                name: Swift.String? = nil,
+                baseUrl: Swift.String? = nil,
+                authHeader: Swift.String? = nil,
+                authQuery: Swift.String? = nil,
+                key: Swift.String? = nil,
+                localNetwork: Swift.Bool? = nil,
+                risks: Components.Schemas.WebAPIPatch.RisksPayload? = nil,
+                oauth: Components.Schemas.WebAPIOAuthInput? = nil,
+                noOauth: Swift.Bool? = nil
+            ) {
+                self.name = name
+                self.baseUrl = baseUrl
+                self.authHeader = authHeader
+                self.authQuery = authQuery
+                self.key = key
+                self.localNetwork = localNetwork
+                self.risks = risks
+                self.oauth = oauth
+                self.noOauth = noOauth
+            }
+            public enum CodingKeys: String, CodingKey {
+                case name
+                case baseUrl = "base_url"
+                case authHeader = "auth_header"
+                case authQuery = "auth_query"
+                case key
+                case localNetwork = "local_network"
+                case risks
+                case oauth
+                case noOauth = "no_oauth"
             }
         }
         /// - Remark: Generated from `#/components/schemas/MemoryLearning`.
@@ -11550,7 +12919,7 @@ public enum Components {
             public var conversationId: Swift.String?
             /// - Remark: Generated from `#/components/schemas/MemoryChange/evidence`.
             public var evidence: Swift.String?
-            /// Known values: `kept`, `rejected`, `undone`; others may be added.
+            /// suggested is a change to a memory the person saved, made only if they accept it (#1589, contract 1.152); dismissed is one they turned down Known values: `kept`, `rejected`, `undone`, `suggested`, `dismissed`; others may be added.
             ///
             /// - Remark: Generated from `#/components/schemas/MemoryChange/status`.
             public var status: Swift.String
@@ -11570,7 +12939,7 @@ public enum Components {
             ///   - projectId:
             ///   - conversationId:
             ///   - evidence:
-            ///   - status: Known values: `kept`, `rejected`, `undone`; others may be added.
+            ///   - status: suggested is a change to a memory the person saved, made only if they accept it (#1589, contract 1.152); dismissed is one they turned down Known values: `kept`, `rejected`, `undone`, `suggested`, `dismissed`; others may be added.
             ///   - reason:
             ///   - createdAt:
             public init(
@@ -21584,6 +22953,10 @@ public enum Components {
             public var allowSampling: Swift.Bool
             /// - Remark: Generated from `#/components/schemas/MCPServer/always_offer`.
             public var alwaysOffer: Swift.Bool
+            /// The paired computers offer this source's tools, and their calls run on this computer (#1593).
+            ///
+            /// - Remark: Generated from `#/components/schemas/MCPServer/share_paired`.
+            public var sharePaired: Swift.Bool
             /// - Remark: Generated from `#/components/schemas/MCPServer/keywords`.
             public var keywords: [Swift.String]
             /// Ready, sign_in, error, or off.
@@ -21701,6 +23074,7 @@ public enum Components {
             ///   - enabled:
             ///   - allowSampling:
             ///   - alwaysOffer:
+            ///   - sharePaired: The paired computers offer this source's tools, and their calls run on this computer (#1593).
             ///   - keywords:
             ///   - status: Ready, sign_in, error, or off.
             ///   - running:
@@ -21731,6 +23105,7 @@ public enum Components {
                 enabled: Swift.Bool,
                 allowSampling: Swift.Bool,
                 alwaysOffer: Swift.Bool,
+                sharePaired: Swift.Bool,
                 keywords: [Swift.String],
                 status: Swift.String,
                 running: Swift.Bool,
@@ -21761,6 +23136,7 @@ public enum Components {
                 self.enabled = enabled
                 self.allowSampling = allowSampling
                 self.alwaysOffer = alwaysOffer
+                self.sharePaired = sharePaired
                 self.keywords = keywords
                 self.status = status
                 self.running = running
@@ -21792,6 +23168,7 @@ public enum Components {
                 case enabled
                 case allowSampling = "allow_sampling"
                 case alwaysOffer = "always_offer"
+                case sharePaired = "share_paired"
                 case keywords
                 case status
                 case running
@@ -22642,6 +24019,14 @@ public enum Components {
             ///
             /// - Remark: Generated from `#/components/schemas/TLSInfo/error`.
             public var error: Swift.String?
+            /// How the asking connection agreed its keys, such as X25519MLKEM768 (#1569). Empty over plain HTTP.
+            ///
+            /// - Remark: Generated from `#/components/schemas/TLSInfo/key_exchange`.
+            public var keyExchange: Swift.String?
+            /// The asking connection's key exchange resists a future quantum computer (hybrid ML-KEM).
+            ///
+            /// - Remark: Generated from `#/components/schemas/TLSInfo/post_quantum`.
+            public var postQuantum: Swift.Bool?
             /// Creates a new `TLSInfo`.
             ///
             /// - Parameters:
@@ -22651,13 +24036,17 @@ public enum Components {
             ///   - notAfter:
             ///   - custom: The person's own certificate (api_tls_cert, api_tls_key).
             ///   - error: Why their certificate couldn't be used, so Toskar's own is.
+            ///   - keyExchange: How the asking connection agreed its keys, such as X25519MLKEM768 (#1569). Empty over plain HTTP.
+            ///   - postQuantum: The asking connection's key exchange resists a future quantum computer (hybrid ML-KEM).
             public init(
                 enabled: Swift.Bool,
                 fingerprint: Swift.String? = nil,
                 short: Swift.String? = nil,
                 notAfter: Foundation.Date? = nil,
                 custom: Swift.Bool? = nil,
-                error: Swift.String? = nil
+                error: Swift.String? = nil,
+                keyExchange: Swift.String? = nil,
+                postQuantum: Swift.Bool? = nil
             ) {
                 self.enabled = enabled
                 self.fingerprint = fingerprint
@@ -22665,6 +24054,8 @@ public enum Components {
                 self.notAfter = notAfter
                 self.custom = custom
                 self.error = error
+                self.keyExchange = keyExchange
+                self.postQuantum = postQuantum
             }
             public enum CodingKeys: String, CodingKey {
                 case enabled
@@ -22673,6 +24064,8 @@ public enum Components {
                 case notAfter = "not_after"
                 case custom
                 case error
+                case keyExchange = "key_exchange"
+                case postQuantum = "post_quantum"
             }
         }
         /// An orchestration unit of work.
@@ -23801,6 +25194,10 @@ public enum Components {
                 public var createdAt: Foundation.Date
                 /// - Remark: Generated from `#/components/schemas/ChatImportPreview/ChatsPayload/updated_at`.
                 public var updatedAt: Foundation.Date
+                /// The export's project the chat was in
+                ///
+                /// - Remark: Generated from `#/components/schemas/ChatImportPreview/ChatsPayload/project`.
+                public var project: Swift.String?
                 /// Creates a new `ChatsPayloadPayload`.
                 ///
                 /// - Parameters:
@@ -23809,18 +25206,21 @@ public enum Components {
                 ///   - messages:
                 ///   - createdAt:
                 ///   - updatedAt:
+                ///   - project: The export's project the chat was in
                 public init(
                     index: Swift.Int,
                     title: Swift.String,
                     messages: Swift.Int,
                     createdAt: Foundation.Date,
-                    updatedAt: Foundation.Date
+                    updatedAt: Foundation.Date,
+                    project: Swift.String? = nil
                 ) {
                     self.index = index
                     self.title = title
                     self.messages = messages
                     self.createdAt = createdAt
                     self.updatedAt = updatedAt
+                    self.project = project
                 }
                 public enum CodingKeys: String, CodingKey {
                     case index
@@ -23828,31 +25228,67 @@ public enum Components {
                     case messages
                     case createdAt = "created_at"
                     case updatedAt = "updated_at"
+                    case project
                 }
             }
             /// - Remark: Generated from `#/components/schemas/ChatImportPreview/chats`.
             public typealias ChatsPayload = [Components.Schemas.ChatImportPreview.ChatsPayloadPayload]
             /// - Remark: Generated from `#/components/schemas/ChatImportPreview/chats`.
             public var chats: Components.Schemas.ChatImportPreview.ChatsPayload
+            /// - Remark: Generated from `#/components/schemas/ChatImportPreview/ProjectsPayload`.
+            public struct ProjectsPayloadPayload: Codable, Hashable, Sendable {
+                /// - Remark: Generated from `#/components/schemas/ChatImportPreview/ProjectsPayload/name`.
+                public var name: Swift.String
+                /// - Remark: Generated from `#/components/schemas/ChatImportPreview/ProjectsPayload/chats`.
+                public var chats: Swift.Int
+                /// Creates a new `ProjectsPayloadPayload`.
+                ///
+                /// - Parameters:
+                ///   - name:
+                ///   - chats:
+                public init(
+                    name: Swift.String,
+                    chats: Swift.Int
+                ) {
+                    self.name = name
+                    self.chats = chats
+                }
+                public enum CodingKeys: String, CodingKey {
+                    case name
+                    case chats
+                }
+            }
+            /// The export's projects: Claude's by name (its export doesn't say which chats were in them), ChatGPT's unnamed ones as ChatGPT project 1, 2… with their chats
+            ///
+            /// - Remark: Generated from `#/components/schemas/ChatImportPreview/projects`.
+            public typealias ProjectsPayload = [Components.Schemas.ChatImportPreview.ProjectsPayloadPayload]
+            /// The export's projects: Claude's by name (its export doesn't say which chats were in them), ChatGPT's unnamed ones as ChatGPT project 1, 2… with their chats
+            ///
+            /// - Remark: Generated from `#/components/schemas/ChatImportPreview/projects`.
+            public var projects: Components.Schemas.ChatImportPreview.ProjectsPayload?
             /// Creates a new `ChatImportPreview`.
             ///
             /// - Parameters:
             ///   - source: Known values: `chatgpt`, `claude`, `openwebui`; others may be added.
             ///   - messages:
             ///   - chats:
+            ///   - projects: The export's projects: Claude's by name (its export doesn't say which chats were in them), ChatGPT's unnamed ones as ChatGPT project 1, 2… with their chats
             public init(
                 source: Swift.String,
                 messages: Swift.Int,
-                chats: Components.Schemas.ChatImportPreview.ChatsPayload
+                chats: Components.Schemas.ChatImportPreview.ChatsPayload,
+                projects: Components.Schemas.ChatImportPreview.ProjectsPayload? = nil
             ) {
                 self.source = source
                 self.messages = messages
                 self.chats = chats
+                self.projects = projects
             }
             public enum CodingKeys: String, CodingKey {
                 case source
                 case messages
                 case chats
+                case projects
             }
         }
         /// - Remark: Generated from `#/components/schemas/ChatImportResult`.
@@ -23863,25 +25299,33 @@ public enum Components {
             public var imported: Swift.Int
             /// - Remark: Generated from `#/components/schemas/ChatImportResult/messages`.
             public var messages: Swift.Int
+            /// How many projects the import made
+            ///
+            /// - Remark: Generated from `#/components/schemas/ChatImportResult/projects`.
+            public var projects: Swift.Int?
             /// Creates a new `ChatImportResult`.
             ///
             /// - Parameters:
             ///   - source:
             ///   - imported:
             ///   - messages:
+            ///   - projects: How many projects the import made
             public init(
                 source: Swift.String,
                 imported: Swift.Int,
-                messages: Swift.Int
+                messages: Swift.Int,
+                projects: Swift.Int? = nil
             ) {
                 self.source = source
                 self.imported = imported
                 self.messages = messages
+                self.projects = projects
             }
             public enum CodingKeys: String, CodingKey {
                 case source
                 case imported
                 case messages
+                case projects
             }
         }
         /// - Remark: Generated from `#/components/schemas/ChatMatch`.
@@ -23902,6 +25346,10 @@ public enum Components {
             public var snippet: Swift.String
             /// - Remark: Generated from `#/components/schemas/ChatMatch/created_at`.
             public var createdAt: Foundation.Date
+            /// A match on what the chat was about, from the installed embedding model, rather than on its words (#1585, contract 1.151)
+            ///
+            /// - Remark: Generated from `#/components/schemas/ChatMatch/by_meaning`.
+            public var byMeaning: Swift.Bool?
             /// Creates a new `ChatMatch`.
             ///
             /// - Parameters:
@@ -23911,13 +25359,15 @@ public enum Components {
             ///   - role: Known values: `user`, `assistant`; others may be added.
             ///   - snippet: The matching message's text around the words
             ///   - createdAt:
+            ///   - byMeaning: A match on what the chat was about, from the installed embedding model, rather than on its words (#1585, contract 1.151)
             public init(
                 conversationId: Swift.String,
                 title: Swift.String,
                 messageId: Swift.String,
                 role: Swift.String,
                 snippet: Swift.String,
-                createdAt: Foundation.Date
+                createdAt: Foundation.Date,
+                byMeaning: Swift.Bool? = nil
             ) {
                 self.conversationId = conversationId
                 self.title = title
@@ -23925,6 +25375,7 @@ public enum Components {
                 self.role = role
                 self.snippet = snippet
                 self.createdAt = createdAt
+                self.byMeaning = byMeaning
             }
             public enum CodingKeys: String, CodingKey {
                 case conversationId = "conversation_id"
@@ -23933,6 +25384,7 @@ public enum Components {
                 case role
                 case snippet
                 case createdAt = "created_at"
+                case byMeaning = "by_meaning"
             }
         }
         /// - Remark: Generated from `#/components/schemas/ChatImports`.
@@ -23958,6 +25410,96 @@ public enum Components {
                 case removed
             }
         }
+        /// Something to remember found in imported chats (#1578, contract 1.150). Only shown; the person saves the ones they choose.
+        ///
+        /// - Remark: Generated from `#/components/schemas/MemorySuggestion`.
+        public struct MemorySuggestion: Codable, Hashable, Sendable {
+            /// - Remark: Generated from `#/components/schemas/MemorySuggestion/content`.
+            public var content: Swift.String
+            /// - Remark: Generated from `#/components/schemas/MemorySuggestion/category`.
+            public var category: Swift.String?
+            /// The person's words it rests on
+            ///
+            /// - Remark: Generated from `#/components/schemas/MemorySuggestion/evidence`.
+            public var evidence: Swift.String
+            /// - Remark: Generated from `#/components/schemas/MemorySuggestion/conversation_id`.
+            public var conversationId: Swift.String
+            /// - Remark: Generated from `#/components/schemas/MemorySuggestion/title`.
+            public var title: Swift.String?
+            /// Creates a new `MemorySuggestion`.
+            ///
+            /// - Parameters:
+            ///   - content:
+            ///   - category:
+            ///   - evidence: The person's words it rests on
+            ///   - conversationId:
+            ///   - title:
+            public init(
+                content: Swift.String,
+                category: Swift.String? = nil,
+                evidence: Swift.String,
+                conversationId: Swift.String,
+                title: Swift.String? = nil
+            ) {
+                self.content = content
+                self.category = category
+                self.evidence = evidence
+                self.conversationId = conversationId
+                self.title = title
+            }
+            public enum CodingKeys: String, CodingKey {
+                case content
+                case category
+                case evidence
+                case conversationId = "conversation_id"
+                case title
+            }
+        }
+        /// - Remark: Generated from `#/components/schemas/MemorySuggestions`.
+        public struct MemorySuggestions: Codable, Hashable, Sendable {
+            /// Known values: `idle`, `running`, `done`, `failed`; others may be added.
+            ///
+            /// - Remark: Generated from `#/components/schemas/MemorySuggestions/state`.
+            public var state: Swift.String
+            /// Imported chats looked through so far
+            ///
+            /// - Remark: Generated from `#/components/schemas/MemorySuggestions/read`.
+            public var read: Swift.Int
+            /// - Remark: Generated from `#/components/schemas/MemorySuggestions/total`.
+            public var total: Swift.Int
+            /// - Remark: Generated from `#/components/schemas/MemorySuggestions/suggestions`.
+            public var suggestions: [Components.Schemas.MemorySuggestion]
+            /// - Remark: Generated from `#/components/schemas/MemorySuggestions/problem`.
+            public var problem: Swift.String?
+            /// Creates a new `MemorySuggestions`.
+            ///
+            /// - Parameters:
+            ///   - state: Known values: `idle`, `running`, `done`, `failed`; others may be added.
+            ///   - read: Imported chats looked through so far
+            ///   - total:
+            ///   - suggestions:
+            ///   - problem:
+            public init(
+                state: Swift.String,
+                read: Swift.Int,
+                total: Swift.Int,
+                suggestions: [Components.Schemas.MemorySuggestion],
+                problem: Swift.String? = nil
+            ) {
+                self.state = state
+                self.read = read
+                self.total = total
+                self.suggestions = suggestions
+                self.problem = problem
+            }
+            public enum CodingKeys: String, CodingKey {
+                case state
+                case read
+                case total
+                case suggestions
+                case problem
+            }
+        }
         /// A program Toskar installs for a feature (#1564, contract 1.144).
         ///
         /// - Remark: Generated from `#/components/schemas/Dependency`.
@@ -23976,7 +25518,7 @@ public enum Components {
             ///
             /// - Remark: Generated from `#/components/schemas/Dependency/wanted`.
             public var wanted: Swift.String?
-            /// Known values: `automatic`, `with_toskar`, `bundled`; others may be added.
+            /// off is an automatic one turned off for itself (#1574, contract 1.149). Known values: `automatic`, `off`, `with_toskar`, `bundled`; others may be added.
             ///
             /// - Remark: Generated from `#/components/schemas/Dependency/updates`.
             public var updates: Swift.String
@@ -24000,7 +25542,7 @@ public enum Components {
             ///   - installed:
             ///   - version:
             ///   - wanted: The version this Toskar installs
-            ///   - updates: Known values: `automatic`, `with_toskar`, `bundled`; others may be added.
+            ///   - updates: off is an automatic one turned off for itself (#1574, contract 1.149). Known values: `automatic`, `off`, `with_toskar`, `bundled`; others may be added.
             ///   - state: Known values: `current`, `update_ready`, `updating`, `not_installed`, `failed`; others may be added.
             ///   - canUpdate:
             ///   - checkedAt:
@@ -24043,6 +25585,25 @@ public enum Components {
                 case checkedAt = "checked_at"
                 case updatedAt = "updated_at"
                 case problem
+            }
+        }
+        /// Turns automatic updates on or off for one dependency (#1574, contract 1.149).
+        ///
+        /// - Remark: Generated from `#/components/schemas/DependencyPatch`.
+        public struct DependencyPatch: Codable, Hashable, Sendable {
+            /// Known values: `automatic`, `off`; others may be added.
+            ///
+            /// - Remark: Generated from `#/components/schemas/DependencyPatch/updates`.
+            public var updates: Swift.String
+            /// Creates a new `DependencyPatch`.
+            ///
+            /// - Parameters:
+            ///   - updates: Known values: `automatic`, `off`; others may be added.
+            public init(updates: Swift.String) {
+                self.updates = updates
+            }
+            public enum CodingKeys: String, CodingKey {
+                case updates
             }
         }
         /// - Remark: Generated from `#/components/schemas/Dependencies`.
@@ -25454,6 +27015,117 @@ public enum Components {
             public enum CodingKeys: String, CodingKey {
                 case notifications
                 case unread
+            }
+        }
+        /// What a word, column or code means in a data source.
+        ///
+        /// - Remark: Generated from `#/components/schemas/DataMeaning`.
+        public struct DataMeaning: Codable, Hashable, Sendable {
+            /// - Remark: Generated from `#/components/schemas/DataMeaning/id`.
+            public var id: Swift.String
+            /// - Remark: Generated from `#/components/schemas/DataMeaning/source_id`.
+            public var sourceId: Swift.String
+            /// - Remark: Generated from `#/components/schemas/DataMeaning/term`.
+            public var term: Swift.String
+            /// - Remark: Generated from `#/components/schemas/DataMeaning/meaning`.
+            public var meaning: Swift.String
+            /// - Remark: Generated from `#/components/schemas/DataMeaning/created_at`.
+            public var createdAt: Foundation.Date
+            /// Creates a new `DataMeaning`.
+            ///
+            /// - Parameters:
+            ///   - id:
+            ///   - sourceId:
+            ///   - term:
+            ///   - meaning:
+            ///   - createdAt:
+            public init(
+                id: Swift.String,
+                sourceId: Swift.String,
+                term: Swift.String,
+                meaning: Swift.String,
+                createdAt: Foundation.Date
+            ) {
+                self.id = id
+                self.sourceId = sourceId
+                self.term = term
+                self.meaning = meaning
+                self.createdAt = createdAt
+            }
+            public enum CodingKeys: String, CodingKey {
+                case id
+                case sourceId = "source_id"
+                case term
+                case meaning
+                case createdAt = "created_at"
+            }
+        }
+        /// What a word meant before it was changed or forgotten.
+        ///
+        /// - Remark: Generated from `#/components/schemas/DataMeaningVersion`.
+        public struct DataMeaningVersion: Codable, Hashable, Sendable {
+            /// - Remark: Generated from `#/components/schemas/DataMeaningVersion/id`.
+            public var id: Swift.String
+            /// - Remark: Generated from `#/components/schemas/DataMeaningVersion/term`.
+            public var term: Swift.String
+            /// - Remark: Generated from `#/components/schemas/DataMeaningVersion/meaning`.
+            public var meaning: Swift.String
+            /// The word was forgotten, not changed
+            ///
+            /// - Remark: Generated from `#/components/schemas/DataMeaningVersion/forgotten`.
+            public var forgotten: Swift.Bool?
+            /// - Remark: Generated from `#/components/schemas/DataMeaningVersion/changed_at`.
+            public var changedAt: Foundation.Date
+            /// Creates a new `DataMeaningVersion`.
+            ///
+            /// - Parameters:
+            ///   - id:
+            ///   - term:
+            ///   - meaning:
+            ///   - forgotten: The word was forgotten, not changed
+            ///   - changedAt:
+            public init(
+                id: Swift.String,
+                term: Swift.String,
+                meaning: Swift.String,
+                forgotten: Swift.Bool? = nil,
+                changedAt: Foundation.Date
+            ) {
+                self.id = id
+                self.term = term
+                self.meaning = meaning
+                self.forgotten = forgotten
+                self.changedAt = changedAt
+            }
+            public enum CodingKeys: String, CodingKey {
+                case id
+                case term
+                case meaning
+                case forgotten
+                case changedAt = "changed_at"
+            }
+        }
+        /// - Remark: Generated from `#/components/schemas/DataMeaningInput`.
+        public struct DataMeaningInput: Codable, Hashable, Sendable {
+            /// - Remark: Generated from `#/components/schemas/DataMeaningInput/term`.
+            public var term: Swift.String
+            /// - Remark: Generated from `#/components/schemas/DataMeaningInput/meaning`.
+            public var meaning: Swift.String
+            /// Creates a new `DataMeaningInput`.
+            ///
+            /// - Parameters:
+            ///   - term:
+            ///   - meaning:
+            public init(
+                term: Swift.String,
+                meaning: Swift.String
+            ) {
+                self.term = term
+                self.meaning = meaning
+            }
+            public enum CodingKeys: String, CodingKey {
+                case term
+                case meaning
             }
         }
         /// A source's text, as Toskar reads it.
@@ -29416,7 +31088,7 @@ public enum Operations {
             public var headers: Operations.SetRoleCapabilities.Input.Headers
             /// - Remark: Generated from `#/paths/api/v1/roles/{role}/capabilities/PUT/requestBody`.
             @frozen public enum Body: Sendable, Hashable {
-                /// Capability ids (files, pictures_in, make_pictures, make_video, voice, web, knowledge, knowledge_add, automations, changing_tools, choose_model, remote_access) to true (allowed) or false.
+                /// Capability ids (files, pictures_in, make_pictures, make_video, voice, web, knowledge, knowledge_add, automations, changing_tools, choose_model, remote_access, share_chats) to true (allowed) or false.
                 ///
                 /// - Remark: Generated from `#/paths/api/v1/roles/{role}/capabilities/PUT/requestBody/json`.
                 public struct JsonPayload: Codable, Hashable, Sendable {
@@ -39454,7 +41126,7 @@ public enum Operations {
     }
     /// Find your chats by what was said in them
     ///
-    /// Matches the words in q, in any case, against the messages of the caller's chats, and answers each chat once, with its newest matching message and the text around the match, newest first (#1365, contract 1.146). A q shorter than 2 characters answers an empty list.
+    /// Matches the words in q, in any case, against the messages of the caller's chats, and answers each chat once, with its newest matching message and the text around the match, newest first (#1365, contract 1.146). A q shorter than 2 characters answers an empty list. With an embedding model installed, chats about the same thing in other words follow, marked by_meaning (#1585, contract 1.151).
     ///
     /// - Remark: HTTP `GET /api/v1/conversations/search`.
     /// - Remark: Generated from `#/paths//api/v1/conversations/search/get(searchConversations)`.
@@ -42301,7 +43973,7 @@ public enum Operations {
             case undocumented(statusCode: Swift.Int, OpenAPIRuntime.UndocumentedPayload)
         }
     }
-    /// Change enabled, allow_sampling, always_offer, keywords, or per-tool policies (allow, ask, default)
+    /// Change enabled, allow_sampling, always_offer, share_paired, keywords, or per-tool policies (allow, ask, default)
     ///
     /// - Remark: HTTP `PATCH /api/v1/mcp/servers/{id}`.
     /// - Remark: Generated from `#/paths//api/v1/mcp/servers/{id}/patch(updateMCPServer)`.
@@ -45461,6 +47133,298 @@ public enum Operations {
             }
         }
     }
+    /// Turn automatic updates on or off for one dependency (#1574)
+    ///
+    /// For llama.cpp and reolink-cli, which Toskar updates by itself as it starts and weekly. off keeps the installed version until Update now or automatic again; the dependency_updates setting still turns them all off. Admins only (contract 1.149).
+    ///
+    /// - Remark: HTTP `PATCH /api/v1/dependencies/{id}`.
+    /// - Remark: Generated from `#/paths//api/v1/dependencies/{id}/patch(setDependencyUpdates)`.
+    public enum SetDependencyUpdates {
+        public static let id: Swift.String = "setDependencyUpdates"
+        public struct Input: Sendable, Hashable {
+            /// - Remark: Generated from `#/paths/api/v1/dependencies/{id}/PATCH/path`.
+            public struct Path: Sendable, Hashable {
+                /// - Remark: Generated from `#/paths/api/v1/dependencies/{id}/PATCH/path/id`.
+                public var id: Swift.String
+                /// Creates a new `Path`.
+                ///
+                /// - Parameters:
+                ///   - id:
+                public init(id: Swift.String) {
+                    self.id = id
+                }
+            }
+            public var path: Operations.SetDependencyUpdates.Input.Path
+            /// - Remark: Generated from `#/paths/api/v1/dependencies/{id}/PATCH/header`.
+            public struct Headers: Sendable, Hashable {
+                public var accept: [OpenAPIRuntime.AcceptHeaderContentType<Operations.SetDependencyUpdates.AcceptableContentType>]
+                /// Creates a new `Headers`.
+                ///
+                /// - Parameters:
+                ///   - accept:
+                public init(accept: [OpenAPIRuntime.AcceptHeaderContentType<Operations.SetDependencyUpdates.AcceptableContentType>] = .defaultValues()) {
+                    self.accept = accept
+                }
+            }
+            public var headers: Operations.SetDependencyUpdates.Input.Headers
+            /// - Remark: Generated from `#/paths/api/v1/dependencies/{id}/PATCH/requestBody`.
+            @frozen public enum Body: Sendable, Hashable {
+                /// - Remark: Generated from `#/paths/api/v1/dependencies/{id}/PATCH/requestBody/content/application\/json`.
+                case json(Components.Schemas.DependencyPatch)
+            }
+            public var body: Operations.SetDependencyUpdates.Input.Body
+            /// Creates a new `Input`.
+            ///
+            /// - Parameters:
+            ///   - path:
+            ///   - headers:
+            ///   - body:
+            public init(
+                path: Operations.SetDependencyUpdates.Input.Path,
+                headers: Operations.SetDependencyUpdates.Input.Headers = .init(),
+                body: Operations.SetDependencyUpdates.Input.Body
+            ) {
+                self.path = path
+                self.headers = headers
+                self.body = body
+            }
+        }
+        @frozen public enum Output: Sendable, Hashable {
+            public struct Ok: Sendable, Hashable {
+                /// - Remark: Generated from `#/paths/api/v1/dependencies/{id}/PATCH/responses/200/content`.
+                @frozen public enum Body: Sendable, Hashable {
+                    /// - Remark: Generated from `#/paths/api/v1/dependencies/{id}/PATCH/responses/200/content/application\/json`.
+                    case json(Components.Schemas.Dependency)
+                    /// The associated value of the enum case if `self` is `.json`.
+                    ///
+                    /// - Throws: An error if `self` is not `.json`.
+                    /// - SeeAlso: `.json`.
+                    public var json: Components.Schemas.Dependency {
+                        get throws {
+                            switch self {
+                            case let .json(body):
+                                return body
+                            }
+                        }
+                    }
+                }
+                /// Received HTTP response body
+                public var body: Operations.SetDependencyUpdates.Output.Ok.Body
+                /// Creates a new `Ok`.
+                ///
+                /// - Parameters:
+                ///   - body: Received HTTP response body
+                public init(body: Operations.SetDependencyUpdates.Output.Ok.Body) {
+                    self.body = body
+                }
+            }
+            /// The dependency
+            ///
+            /// - Remark: Generated from `#/paths//api/v1/dependencies/{id}/patch(setDependencyUpdates)/responses/200`.
+            ///
+            /// HTTP response code: `200 ok`.
+            case ok(Operations.SetDependencyUpdates.Output.Ok)
+            /// The associated value of the enum case if `self` is `.ok`.
+            ///
+            /// - Throws: An error if `self` is not `.ok`.
+            /// - SeeAlso: `.ok`.
+            public var ok: Operations.SetDependencyUpdates.Output.Ok {
+                get throws {
+                    switch self {
+                    case let .ok(response):
+                        return response
+                    default:
+                        try throwUnexpectedResponseStatus(
+                            expectedStatus: "ok",
+                            response: self
+                        )
+                    }
+                }
+            }
+            public struct BadRequest: Sendable, Hashable {
+                /// - Remark: Generated from `#/paths/api/v1/dependencies/{id}/PATCH/responses/400/content`.
+                @frozen public enum Body: Sendable, Hashable {
+                    /// - Remark: Generated from `#/paths/api/v1/dependencies/{id}/PATCH/responses/400/content/application\/json`.
+                    case json(Components.Schemas._Error)
+                    /// The associated value of the enum case if `self` is `.json`.
+                    ///
+                    /// - Throws: An error if `self` is not `.json`.
+                    /// - SeeAlso: `.json`.
+                    public var json: Components.Schemas._Error {
+                        get throws {
+                            switch self {
+                            case let .json(body):
+                                return body
+                            }
+                        }
+                    }
+                }
+                /// Received HTTP response body
+                public var body: Operations.SetDependencyUpdates.Output.BadRequest.Body
+                /// Creates a new `BadRequest`.
+                ///
+                /// - Parameters:
+                ///   - body: Received HTTP response body
+                public init(body: Operations.SetDependencyUpdates.Output.BadRequest.Body) {
+                    self.body = body
+                }
+            }
+            /// DEPENDENCY_UPDATES_INVALID
+            ///
+            /// - Remark: Generated from `#/paths//api/v1/dependencies/{id}/patch(setDependencyUpdates)/responses/400`.
+            ///
+            /// HTTP response code: `400 badRequest`.
+            case badRequest(Operations.SetDependencyUpdates.Output.BadRequest)
+            /// The associated value of the enum case if `self` is `.badRequest`.
+            ///
+            /// - Throws: An error if `self` is not `.badRequest`.
+            /// - SeeAlso: `.badRequest`.
+            public var badRequest: Operations.SetDependencyUpdates.Output.BadRequest {
+                get throws {
+                    switch self {
+                    case let .badRequest(response):
+                        return response
+                    default:
+                        try throwUnexpectedResponseStatus(
+                            expectedStatus: "badRequest",
+                            response: self
+                        )
+                    }
+                }
+            }
+            public struct NotFound: Sendable, Hashable {
+                /// - Remark: Generated from `#/paths/api/v1/dependencies/{id}/PATCH/responses/404/content`.
+                @frozen public enum Body: Sendable, Hashable {
+                    /// - Remark: Generated from `#/paths/api/v1/dependencies/{id}/PATCH/responses/404/content/application\/json`.
+                    case json(Components.Schemas._Error)
+                    /// The associated value of the enum case if `self` is `.json`.
+                    ///
+                    /// - Throws: An error if `self` is not `.json`.
+                    /// - SeeAlso: `.json`.
+                    public var json: Components.Schemas._Error {
+                        get throws {
+                            switch self {
+                            case let .json(body):
+                                return body
+                            }
+                        }
+                    }
+                }
+                /// Received HTTP response body
+                public var body: Operations.SetDependencyUpdates.Output.NotFound.Body
+                /// Creates a new `NotFound`.
+                ///
+                /// - Parameters:
+                ///   - body: Received HTTP response body
+                public init(body: Operations.SetDependencyUpdates.Output.NotFound.Body) {
+                    self.body = body
+                }
+            }
+            /// DEPENDENCY_UNKNOWN
+            ///
+            /// - Remark: Generated from `#/paths//api/v1/dependencies/{id}/patch(setDependencyUpdates)/responses/404`.
+            ///
+            /// HTTP response code: `404 notFound`.
+            case notFound(Operations.SetDependencyUpdates.Output.NotFound)
+            /// The associated value of the enum case if `self` is `.notFound`.
+            ///
+            /// - Throws: An error if `self` is not `.notFound`.
+            /// - SeeAlso: `.notFound`.
+            public var notFound: Operations.SetDependencyUpdates.Output.NotFound {
+                get throws {
+                    switch self {
+                    case let .notFound(response):
+                        return response
+                    default:
+                        try throwUnexpectedResponseStatus(
+                            expectedStatus: "notFound",
+                            response: self
+                        )
+                    }
+                }
+            }
+            public struct Conflict: Sendable, Hashable {
+                /// - Remark: Generated from `#/paths/api/v1/dependencies/{id}/PATCH/responses/409/content`.
+                @frozen public enum Body: Sendable, Hashable {
+                    /// - Remark: Generated from `#/paths/api/v1/dependencies/{id}/PATCH/responses/409/content/application\/json`.
+                    case json(Components.Schemas._Error)
+                    /// The associated value of the enum case if `self` is `.json`.
+                    ///
+                    /// - Throws: An error if `self` is not `.json`.
+                    /// - SeeAlso: `.json`.
+                    public var json: Components.Schemas._Error {
+                        get throws {
+                            switch self {
+                            case let .json(body):
+                                return body
+                            }
+                        }
+                    }
+                }
+                /// Received HTTP response body
+                public var body: Operations.SetDependencyUpdates.Output.Conflict.Body
+                /// Creates a new `Conflict`.
+                ///
+                /// - Parameters:
+                ///   - body: Received HTTP response body
+                public init(body: Operations.SetDependencyUpdates.Output.Conflict.Body) {
+                    self.body = body
+                }
+            }
+            /// DEPENDENCY_NOT_UPDATABLE, for one a Toskar update brings
+            ///
+            /// - Remark: Generated from `#/paths//api/v1/dependencies/{id}/patch(setDependencyUpdates)/responses/409`.
+            ///
+            /// HTTP response code: `409 conflict`.
+            case conflict(Operations.SetDependencyUpdates.Output.Conflict)
+            /// The associated value of the enum case if `self` is `.conflict`.
+            ///
+            /// - Throws: An error if `self` is not `.conflict`.
+            /// - SeeAlso: `.conflict`.
+            public var conflict: Operations.SetDependencyUpdates.Output.Conflict {
+                get throws {
+                    switch self {
+                    case let .conflict(response):
+                        return response
+                    default:
+                        try throwUnexpectedResponseStatus(
+                            expectedStatus: "conflict",
+                            response: self
+                        )
+                    }
+                }
+            }
+            /// Undocumented response.
+            ///
+            /// A response with a code that is not documented in the OpenAPI document.
+            case undocumented(statusCode: Swift.Int, OpenAPIRuntime.UndocumentedPayload)
+        }
+        @frozen public enum AcceptableContentType: AcceptableProtocol {
+            case json
+            case other(Swift.String)
+            public init?(rawValue: Swift.String) {
+                switch rawValue.lowercased() {
+                case "application/json":
+                    self = .json
+                default:
+                    self = .other(rawValue)
+                }
+            }
+            public var rawValue: Swift.String {
+                switch self {
+                case let .other(string):
+                    return string
+                case .json:
+                    return "application/json"
+                }
+            }
+            public static var allCases: [Self] {
+                [
+                    .json
+                ]
+            }
+        }
+    }
     /// Update one dependency now (#1564)
     ///
     /// Starts installing a newer release of llama.cpp, or the reolink-cli this Toskar was built with, and returns at once with the dependency in state updating; GET /api/v1/dependencies shows how it went. Admins only (contract 1.144).
@@ -45693,6 +47657,277 @@ public enum Operations {
             }
         }
     }
+    /// The person's latest look through their imported chats for things to remember (#1578)
+    ///
+    /// - Remark: HTTP `GET /api/v1/imports/chats/suggestions`.
+    /// - Remark: Generated from `#/paths//api/v1/imports/chats/suggestions/get(getImportSuggestions)`.
+    public enum GetImportSuggestions {
+        public static let id: Swift.String = "getImportSuggestions"
+        public struct Input: Sendable, Hashable {
+            /// - Remark: Generated from `#/paths/api/v1/imports/chats/suggestions/GET/header`.
+            public struct Headers: Sendable, Hashable {
+                public var accept: [OpenAPIRuntime.AcceptHeaderContentType<Operations.GetImportSuggestions.AcceptableContentType>]
+                /// Creates a new `Headers`.
+                ///
+                /// - Parameters:
+                ///   - accept:
+                public init(accept: [OpenAPIRuntime.AcceptHeaderContentType<Operations.GetImportSuggestions.AcceptableContentType>] = .defaultValues()) {
+                    self.accept = accept
+                }
+            }
+            public var headers: Operations.GetImportSuggestions.Input.Headers
+            /// Creates a new `Input`.
+            ///
+            /// - Parameters:
+            ///   - headers:
+            public init(headers: Operations.GetImportSuggestions.Input.Headers = .init()) {
+                self.headers = headers
+            }
+        }
+        @frozen public enum Output: Sendable, Hashable {
+            public struct Ok: Sendable, Hashable {
+                /// - Remark: Generated from `#/paths/api/v1/imports/chats/suggestions/GET/responses/200/content`.
+                @frozen public enum Body: Sendable, Hashable {
+                    /// - Remark: Generated from `#/paths/api/v1/imports/chats/suggestions/GET/responses/200/content/application\/json`.
+                    case json(Components.Schemas.MemorySuggestions)
+                    /// The associated value of the enum case if `self` is `.json`.
+                    ///
+                    /// - Throws: An error if `self` is not `.json`.
+                    /// - SeeAlso: `.json`.
+                    public var json: Components.Schemas.MemorySuggestions {
+                        get throws {
+                            switch self {
+                            case let .json(body):
+                                return body
+                            }
+                        }
+                    }
+                }
+                /// Received HTTP response body
+                public var body: Operations.GetImportSuggestions.Output.Ok.Body
+                /// Creates a new `Ok`.
+                ///
+                /// - Parameters:
+                ///   - body: Received HTTP response body
+                public init(body: Operations.GetImportSuggestions.Output.Ok.Body) {
+                    self.body = body
+                }
+            }
+            /// The look, and what it found so far
+            ///
+            /// - Remark: Generated from `#/paths//api/v1/imports/chats/suggestions/get(getImportSuggestions)/responses/200`.
+            ///
+            /// HTTP response code: `200 ok`.
+            case ok(Operations.GetImportSuggestions.Output.Ok)
+            /// The associated value of the enum case if `self` is `.ok`.
+            ///
+            /// - Throws: An error if `self` is not `.ok`.
+            /// - SeeAlso: `.ok`.
+            public var ok: Operations.GetImportSuggestions.Output.Ok {
+                get throws {
+                    switch self {
+                    case let .ok(response):
+                        return response
+                    default:
+                        try throwUnexpectedResponseStatus(
+                            expectedStatus: "ok",
+                            response: self
+                        )
+                    }
+                }
+            }
+            /// Undocumented response.
+            ///
+            /// A response with a code that is not documented in the OpenAPI document.
+            case undocumented(statusCode: Swift.Int, OpenAPIRuntime.UndocumentedPayload)
+        }
+        @frozen public enum AcceptableContentType: AcceptableProtocol {
+            case json
+            case other(Swift.String)
+            public init?(rawValue: Swift.String) {
+                switch rawValue.lowercased() {
+                case "application/json":
+                    self = .json
+                default:
+                    self = .other(rawValue)
+                }
+            }
+            public var rawValue: Swift.String {
+                switch self {
+                case let .other(string):
+                    return string
+                case .json:
+                    return "application/json"
+                }
+            }
+            public static var allCases: [Self] {
+                [
+                    .json
+                ]
+            }
+        }
+    }
+    /// Look through the person's imported chats with the main model for things to remember; nothing is saved (#1578)
+    ///
+    /// - Remark: HTTP `POST /api/v1/imports/chats/suggestions`.
+    /// - Remark: Generated from `#/paths//api/v1/imports/chats/suggestions/post(startImportSuggestions)`.
+    public enum StartImportSuggestions {
+        public static let id: Swift.String = "startImportSuggestions"
+        public struct Input: Sendable, Hashable {
+            /// - Remark: Generated from `#/paths/api/v1/imports/chats/suggestions/POST/header`.
+            public struct Headers: Sendable, Hashable {
+                public var accept: [OpenAPIRuntime.AcceptHeaderContentType<Operations.StartImportSuggestions.AcceptableContentType>]
+                /// Creates a new `Headers`.
+                ///
+                /// - Parameters:
+                ///   - accept:
+                public init(accept: [OpenAPIRuntime.AcceptHeaderContentType<Operations.StartImportSuggestions.AcceptableContentType>] = .defaultValues()) {
+                    self.accept = accept
+                }
+            }
+            public var headers: Operations.StartImportSuggestions.Input.Headers
+            /// Creates a new `Input`.
+            ///
+            /// - Parameters:
+            ///   - headers:
+            public init(headers: Operations.StartImportSuggestions.Input.Headers = .init()) {
+                self.headers = headers
+            }
+        }
+        @frozen public enum Output: Sendable, Hashable {
+            public struct Accepted: Sendable, Hashable {
+                /// - Remark: Generated from `#/paths/api/v1/imports/chats/suggestions/POST/responses/202/content`.
+                @frozen public enum Body: Sendable, Hashable {
+                    /// - Remark: Generated from `#/paths/api/v1/imports/chats/suggestions/POST/responses/202/content/application\/json`.
+                    case json(Components.Schemas.MemorySuggestions)
+                    /// The associated value of the enum case if `self` is `.json`.
+                    ///
+                    /// - Throws: An error if `self` is not `.json`.
+                    /// - SeeAlso: `.json`.
+                    public var json: Components.Schemas.MemorySuggestions {
+                        get throws {
+                            switch self {
+                            case let .json(body):
+                                return body
+                            }
+                        }
+                    }
+                }
+                /// Received HTTP response body
+                public var body: Operations.StartImportSuggestions.Output.Accepted.Body
+                /// Creates a new `Accepted`.
+                ///
+                /// - Parameters:
+                ///   - body: Received HTTP response body
+                public init(body: Operations.StartImportSuggestions.Output.Accepted.Body) {
+                    self.body = body
+                }
+            }
+            /// Started, or already running
+            ///
+            /// - Remark: Generated from `#/paths//api/v1/imports/chats/suggestions/post(startImportSuggestions)/responses/202`.
+            ///
+            /// HTTP response code: `202 accepted`.
+            case accepted(Operations.StartImportSuggestions.Output.Accepted)
+            /// The associated value of the enum case if `self` is `.accepted`.
+            ///
+            /// - Throws: An error if `self` is not `.accepted`.
+            /// - SeeAlso: `.accepted`.
+            public var accepted: Operations.StartImportSuggestions.Output.Accepted {
+                get throws {
+                    switch self {
+                    case let .accepted(response):
+                        return response
+                    default:
+                        try throwUnexpectedResponseStatus(
+                            expectedStatus: "accepted",
+                            response: self
+                        )
+                    }
+                }
+            }
+            public struct BadRequest: Sendable, Hashable {
+                /// - Remark: Generated from `#/paths/api/v1/imports/chats/suggestions/POST/responses/400/content`.
+                @frozen public enum Body: Sendable, Hashable {
+                    /// - Remark: Generated from `#/paths/api/v1/imports/chats/suggestions/POST/responses/400/content/application\/json`.
+                    case json(Components.Schemas._Error)
+                    /// The associated value of the enum case if `self` is `.json`.
+                    ///
+                    /// - Throws: An error if `self` is not `.json`.
+                    /// - SeeAlso: `.json`.
+                    public var json: Components.Schemas._Error {
+                        get throws {
+                            switch self {
+                            case let .json(body):
+                                return body
+                            }
+                        }
+                    }
+                }
+                /// Received HTTP response body
+                public var body: Operations.StartImportSuggestions.Output.BadRequest.Body
+                /// Creates a new `BadRequest`.
+                ///
+                /// - Parameters:
+                ///   - body: Received HTTP response body
+                public init(body: Operations.StartImportSuggestions.Output.BadRequest.Body) {
+                    self.body = body
+                }
+            }
+            /// No imported chats, or no main model
+            ///
+            /// - Remark: Generated from `#/paths//api/v1/imports/chats/suggestions/post(startImportSuggestions)/responses/400`.
+            ///
+            /// HTTP response code: `400 badRequest`.
+            case badRequest(Operations.StartImportSuggestions.Output.BadRequest)
+            /// The associated value of the enum case if `self` is `.badRequest`.
+            ///
+            /// - Throws: An error if `self` is not `.badRequest`.
+            /// - SeeAlso: `.badRequest`.
+            public var badRequest: Operations.StartImportSuggestions.Output.BadRequest {
+                get throws {
+                    switch self {
+                    case let .badRequest(response):
+                        return response
+                    default:
+                        try throwUnexpectedResponseStatus(
+                            expectedStatus: "badRequest",
+                            response: self
+                        )
+                    }
+                }
+            }
+            /// Undocumented response.
+            ///
+            /// A response with a code that is not documented in the OpenAPI document.
+            case undocumented(statusCode: Swift.Int, OpenAPIRuntime.UndocumentedPayload)
+        }
+        @frozen public enum AcceptableContentType: AcceptableProtocol {
+            case json
+            case other(Swift.String)
+            public init?(rawValue: Swift.String) {
+                switch rawValue.lowercased() {
+                case "application/json":
+                    self = .json
+                default:
+                    self = .other(rawValue)
+                }
+            }
+            public var rawValue: Swift.String {
+                switch self {
+                case let .other(string):
+                    return string
+                case .json:
+                    return "application/json"
+                }
+            }
+            public static var allCases: [Self] {
+                [
+                    .json
+                ]
+            }
+        }
+    }
     /// How many of your chats were imported (#1359)
     ///
     /// - Remark: HTTP `GET /api/v1/imports/chats`.
@@ -45822,20 +48057,27 @@ public enum Operations {
                 public var chats: Swift.String?
                 /// - Remark: Generated from `#/paths/api/v1/imports/chats/POST/query/project_id`.
                 public var projectId: Swift.String?
+                /// Make the export's projects the caller's, reusing one with the same name; chats the export puts in a project go in it unless project_id names another (#1578, contract 1.155)
+                ///
+                /// - Remark: Generated from `#/paths/api/v1/imports/chats/POST/query/projects`.
+                public var projects: Swift.Bool?
                 /// Creates a new `Query`.
                 ///
                 /// - Parameters:
                 ///   - preview:
                 ///   - chats: Comma-separated indices from the preview
                 ///   - projectId:
+                ///   - projects: Make the export's projects the caller's, reusing one with the same name; chats the export puts in a project go in it unless project_id names another (#1578, contract 1.155)
                 public init(
                     preview: Swift.Bool? = nil,
                     chats: Swift.String? = nil,
-                    projectId: Swift.String? = nil
+                    projectId: Swift.String? = nil,
+                    projects: Swift.Bool? = nil
                 ) {
                     self.preview = preview
                     self.chats = chats
                     self.projectId = projectId
+                    self.projects = projects
                 }
             }
             public var query: Operations.ImportChats.Input.Query
@@ -54065,7 +56307,7 @@ public enum Operations {
     }
     /// Start a backup now (Admin)
     ///
-    /// Returns at once with running true; GET /backup shows when it is done. Restoring is toskarctl restore while Toskar is stopped.
+    /// Returns at once with running true; GET /backup shows when it is done. To restore, POST /backup/restore, or toskarctl restore while Toskar is stopped.
     ///
     /// - Remark: HTTP `POST /api/v1/backup/run`.
     /// - Remark: Generated from `#/paths//api/v1/backup/run/post(runBackup)`.
@@ -54202,6 +56444,663 @@ public enum Operations {
             /// - Throws: An error if `self` is not `.forbidden`.
             /// - SeeAlso: `.forbidden`.
             public var forbidden: Operations.RunBackup.Output.Forbidden {
+                get throws {
+                    switch self {
+                    case let .forbidden(response):
+                        return response
+                    default:
+                        try throwUnexpectedResponseStatus(
+                            expectedStatus: "forbidden",
+                            response: self
+                        )
+                    }
+                }
+            }
+            /// Undocumented response.
+            ///
+            /// A response with a code that is not documented in the OpenAPI document.
+            case undocumented(statusCode: Swift.Int, OpenAPIRuntime.UndocumentedPayload)
+        }
+        @frozen public enum AcceptableContentType: AcceptableProtocol {
+            case json
+            case other(Swift.String)
+            public init?(rawValue: Swift.String) {
+                switch rawValue.lowercased() {
+                case "application/json":
+                    self = .json
+                default:
+                    self = .other(rawValue)
+                }
+            }
+            public var rawValue: Swift.String {
+                switch self {
+                case let .other(string):
+                    return string
+                case .json:
+                    return "application/json"
+                }
+            }
+            public static var allCases: [Self] {
+                [
+                    .json
+                ]
+            }
+        }
+    }
+    /// The backup waiting to be restored at Toskar's next start (Admin)
+    ///
+    /// - Remark: HTTP `GET /api/v1/backup/restore`.
+    /// - Remark: Generated from `#/paths//api/v1/backup/restore/get(getRestoreStatus)`.
+    public enum GetRestoreStatus {
+        public static let id: Swift.String = "getRestoreStatus"
+        public struct Input: Sendable, Hashable {
+            /// - Remark: Generated from `#/paths/api/v1/backup/restore/GET/header`.
+            public struct Headers: Sendable, Hashable {
+                public var accept: [OpenAPIRuntime.AcceptHeaderContentType<Operations.GetRestoreStatus.AcceptableContentType>]
+                /// Creates a new `Headers`.
+                ///
+                /// - Parameters:
+                ///   - accept:
+                public init(accept: [OpenAPIRuntime.AcceptHeaderContentType<Operations.GetRestoreStatus.AcceptableContentType>] = .defaultValues()) {
+                    self.accept = accept
+                }
+            }
+            public var headers: Operations.GetRestoreStatus.Input.Headers
+            /// Creates a new `Input`.
+            ///
+            /// - Parameters:
+            ///   - headers:
+            public init(headers: Operations.GetRestoreStatus.Input.Headers = .init()) {
+                self.headers = headers
+            }
+        }
+        @frozen public enum Output: Sendable, Hashable {
+            public struct Ok: Sendable, Hashable {
+                /// - Remark: Generated from `#/paths/api/v1/backup/restore/GET/responses/200/content`.
+                @frozen public enum Body: Sendable, Hashable {
+                    /// - Remark: Generated from `#/paths/api/v1/backup/restore/GET/responses/200/content/application\/json`.
+                    case json(Components.Schemas.RestoreStatus)
+                    /// The associated value of the enum case if `self` is `.json`.
+                    ///
+                    /// - Throws: An error if `self` is not `.json`.
+                    /// - SeeAlso: `.json`.
+                    public var json: Components.Schemas.RestoreStatus {
+                        get throws {
+                            switch self {
+                            case let .json(body):
+                                return body
+                            }
+                        }
+                    }
+                }
+                /// Received HTTP response body
+                public var body: Operations.GetRestoreStatus.Output.Ok.Body
+                /// Creates a new `Ok`.
+                ///
+                /// - Parameters:
+                ///   - body: Received HTTP response body
+                public init(body: Operations.GetRestoreStatus.Output.Ok.Body) {
+                    self.body = body
+                }
+            }
+            /// Staged or not
+            ///
+            /// - Remark: Generated from `#/paths//api/v1/backup/restore/get(getRestoreStatus)/responses/200`.
+            ///
+            /// HTTP response code: `200 ok`.
+            case ok(Operations.GetRestoreStatus.Output.Ok)
+            /// The associated value of the enum case if `self` is `.ok`.
+            ///
+            /// - Throws: An error if `self` is not `.ok`.
+            /// - SeeAlso: `.ok`.
+            public var ok: Operations.GetRestoreStatus.Output.Ok {
+                get throws {
+                    switch self {
+                    case let .ok(response):
+                        return response
+                    default:
+                        try throwUnexpectedResponseStatus(
+                            expectedStatus: "ok",
+                            response: self
+                        )
+                    }
+                }
+            }
+            public struct Forbidden: Sendable, Hashable {
+                /// Creates a new `Forbidden`.
+                public init() {}
+            }
+            /// Needs the admin role
+            ///
+            /// - Remark: Generated from `#/paths//api/v1/backup/restore/get(getRestoreStatus)/responses/403`.
+            ///
+            /// HTTP response code: `403 forbidden`.
+            case forbidden(Operations.GetRestoreStatus.Output.Forbidden)
+            /// Needs the admin role
+            ///
+            /// - Remark: Generated from `#/paths//api/v1/backup/restore/get(getRestoreStatus)/responses/403`.
+            ///
+            /// HTTP response code: `403 forbidden`.
+            public static var forbidden: Self {
+                .forbidden(.init())
+            }
+            /// The associated value of the enum case if `self` is `.forbidden`.
+            ///
+            /// - Throws: An error if `self` is not `.forbidden`.
+            /// - SeeAlso: `.forbidden`.
+            public var forbidden: Operations.GetRestoreStatus.Output.Forbidden {
+                get throws {
+                    switch self {
+                    case let .forbidden(response):
+                        return response
+                    default:
+                        try throwUnexpectedResponseStatus(
+                            expectedStatus: "forbidden",
+                            response: self
+                        )
+                    }
+                }
+            }
+            /// Undocumented response.
+            ///
+            /// A response with a code that is not documented in the OpenAPI document.
+            case undocumented(statusCode: Swift.Int, OpenAPIRuntime.UndocumentedPayload)
+        }
+        @frozen public enum AcceptableContentType: AcceptableProtocol {
+            case json
+            case other(Swift.String)
+            public init?(rawValue: Swift.String) {
+                switch rawValue.lowercased() {
+                case "application/json":
+                    self = .json
+                default:
+                    self = .other(rawValue)
+                }
+            }
+            public var rawValue: Swift.String {
+                switch self {
+                case let .other(string):
+                    return string
+                case .json:
+                    return "application/json"
+                }
+            }
+            public static var allCases: [Self] {
+                [
+                    .json
+                ]
+            }
+        }
+    }
+    /// Restore a backup (Admin)
+    ///
+    /// Unpacks and checks the backup while Toskar runs. It takes the place of this computer's data at the next start, which is right away with restart_now. What it replaces is kept in a pre-restore folder in the data folder.
+    ///
+    /// - Remark: HTTP `POST /api/v1/backup/restore`.
+    /// - Remark: Generated from `#/paths//api/v1/backup/restore/post(restoreBackup)`.
+    public enum RestoreBackup {
+        public static let id: Swift.String = "restoreBackup"
+        public struct Input: Sendable, Hashable {
+            /// - Remark: Generated from `#/paths/api/v1/backup/restore/POST/header`.
+            public struct Headers: Sendable, Hashable {
+                public var accept: [OpenAPIRuntime.AcceptHeaderContentType<Operations.RestoreBackup.AcceptableContentType>]
+                /// Creates a new `Headers`.
+                ///
+                /// - Parameters:
+                ///   - accept:
+                public init(accept: [OpenAPIRuntime.AcceptHeaderContentType<Operations.RestoreBackup.AcceptableContentType>] = .defaultValues()) {
+                    self.accept = accept
+                }
+            }
+            public var headers: Operations.RestoreBackup.Input.Headers
+            /// - Remark: Generated from `#/paths/api/v1/backup/restore/POST/requestBody`.
+            @frozen public enum Body: Sendable, Hashable {
+                /// - Remark: Generated from `#/paths/api/v1/backup/restore/POST/requestBody/content/application\/json`.
+                case json(Components.Schemas.RestoreInput)
+            }
+            public var body: Operations.RestoreBackup.Input.Body
+            /// Creates a new `Input`.
+            ///
+            /// - Parameters:
+            ///   - headers:
+            ///   - body:
+            public init(
+                headers: Operations.RestoreBackup.Input.Headers = .init(),
+                body: Operations.RestoreBackup.Input.Body
+            ) {
+                self.headers = headers
+                self.body = body
+            }
+        }
+        @frozen public enum Output: Sendable, Hashable {
+            public struct Ok: Sendable, Hashable {
+                /// - Remark: Generated from `#/paths/api/v1/backup/restore/POST/responses/200/content`.
+                @frozen public enum Body: Sendable, Hashable {
+                    /// - Remark: Generated from `#/paths/api/v1/backup/restore/POST/responses/200/content/application\/json`.
+                    case json(Components.Schemas.RestoreStatus)
+                    /// The associated value of the enum case if `self` is `.json`.
+                    ///
+                    /// - Throws: An error if `self` is not `.json`.
+                    /// - SeeAlso: `.json`.
+                    public var json: Components.Schemas.RestoreStatus {
+                        get throws {
+                            switch self {
+                            case let .json(body):
+                                return body
+                            }
+                        }
+                    }
+                }
+                /// Received HTTP response body
+                public var body: Operations.RestoreBackup.Output.Ok.Body
+                /// Creates a new `Ok`.
+                ///
+                /// - Parameters:
+                ///   - body: Received HTTP response body
+                public init(body: Operations.RestoreBackup.Output.Ok.Body) {
+                    self.body = body
+                }
+            }
+            /// Staged
+            ///
+            /// - Remark: Generated from `#/paths//api/v1/backup/restore/post(restoreBackup)/responses/200`.
+            ///
+            /// HTTP response code: `200 ok`.
+            case ok(Operations.RestoreBackup.Output.Ok)
+            /// The associated value of the enum case if `self` is `.ok`.
+            ///
+            /// - Throws: An error if `self` is not `.ok`.
+            /// - SeeAlso: `.ok`.
+            public var ok: Operations.RestoreBackup.Output.Ok {
+                get throws {
+                    switch self {
+                    case let .ok(response):
+                        return response
+                    default:
+                        try throwUnexpectedResponseStatus(
+                            expectedStatus: "ok",
+                            response: self
+                        )
+                    }
+                }
+            }
+            public struct BadRequest: Sendable, Hashable {
+                /// - Remark: Generated from `#/paths/api/v1/backup/restore/POST/responses/400/content`.
+                @frozen public enum Body: Sendable, Hashable {
+                    /// - Remark: Generated from `#/paths/api/v1/backup/restore/POST/responses/400/content/application\/json`.
+                    case json(Components.Schemas._Error)
+                    /// The associated value of the enum case if `self` is `.json`.
+                    ///
+                    /// - Throws: An error if `self` is not `.json`.
+                    /// - SeeAlso: `.json`.
+                    public var json: Components.Schemas._Error {
+                        get throws {
+                            switch self {
+                            case let .json(body):
+                                return body
+                            }
+                        }
+                    }
+                }
+                /// Received HTTP response body
+                public var body: Operations.RestoreBackup.Output.BadRequest.Body
+                /// Creates a new `BadRequest`.
+                ///
+                /// - Parameters:
+                ///   - body: Received HTTP response body
+                public init(body: Operations.RestoreBackup.Output.BadRequest.Body) {
+                    self.body = body
+                }
+            }
+            /// No such file, a wrong passphrase, or a damaged backup
+            ///
+            /// - Remark: Generated from `#/paths//api/v1/backup/restore/post(restoreBackup)/responses/400`.
+            ///
+            /// HTTP response code: `400 badRequest`.
+            case badRequest(Operations.RestoreBackup.Output.BadRequest)
+            /// The associated value of the enum case if `self` is `.badRequest`.
+            ///
+            /// - Throws: An error if `self` is not `.badRequest`.
+            /// - SeeAlso: `.badRequest`.
+            public var badRequest: Operations.RestoreBackup.Output.BadRequest {
+                get throws {
+                    switch self {
+                    case let .badRequest(response):
+                        return response
+                    default:
+                        try throwUnexpectedResponseStatus(
+                            expectedStatus: "badRequest",
+                            response: self
+                        )
+                    }
+                }
+            }
+            public struct Forbidden: Sendable, Hashable {
+                /// Creates a new `Forbidden`.
+                public init() {}
+            }
+            /// Needs the admin role
+            ///
+            /// - Remark: Generated from `#/paths//api/v1/backup/restore/post(restoreBackup)/responses/403`.
+            ///
+            /// HTTP response code: `403 forbidden`.
+            case forbidden(Operations.RestoreBackup.Output.Forbidden)
+            /// Needs the admin role
+            ///
+            /// - Remark: Generated from `#/paths//api/v1/backup/restore/post(restoreBackup)/responses/403`.
+            ///
+            /// HTTP response code: `403 forbidden`.
+            public static var forbidden: Self {
+                .forbidden(.init())
+            }
+            /// The associated value of the enum case if `self` is `.forbidden`.
+            ///
+            /// - Throws: An error if `self` is not `.forbidden`.
+            /// - SeeAlso: `.forbidden`.
+            public var forbidden: Operations.RestoreBackup.Output.Forbidden {
+                get throws {
+                    switch self {
+                    case let .forbidden(response):
+                        return response
+                    default:
+                        try throwUnexpectedResponseStatus(
+                            expectedStatus: "forbidden",
+                            response: self
+                        )
+                    }
+                }
+            }
+            /// Undocumented response.
+            ///
+            /// A response with a code that is not documented in the OpenAPI document.
+            case undocumented(statusCode: Swift.Int, OpenAPIRuntime.UndocumentedPayload)
+        }
+        @frozen public enum AcceptableContentType: AcceptableProtocol {
+            case json
+            case other(Swift.String)
+            public init?(rawValue: Swift.String) {
+                switch rawValue.lowercased() {
+                case "application/json":
+                    self = .json
+                default:
+                    self = .other(rawValue)
+                }
+            }
+            public var rawValue: Swift.String {
+                switch self {
+                case let .other(string):
+                    return string
+                case .json:
+                    return "application/json"
+                }
+            }
+            public static var allCases: [Self] {
+                [
+                    .json
+                ]
+            }
+        }
+    }
+    /// Cancel the backup waiting to be restored (Admin)
+    ///
+    /// - Remark: HTTP `DELETE /api/v1/backup/restore`.
+    /// - Remark: Generated from `#/paths//api/v1/backup/restore/delete(cancelRestore)`.
+    public enum CancelRestore {
+        public static let id: Swift.String = "cancelRestore"
+        public struct Input: Sendable, Hashable {
+            /// - Remark: Generated from `#/paths/api/v1/backup/restore/DELETE/header`.
+            public struct Headers: Sendable, Hashable {
+                public var accept: [OpenAPIRuntime.AcceptHeaderContentType<Operations.CancelRestore.AcceptableContentType>]
+                /// Creates a new `Headers`.
+                ///
+                /// - Parameters:
+                ///   - accept:
+                public init(accept: [OpenAPIRuntime.AcceptHeaderContentType<Operations.CancelRestore.AcceptableContentType>] = .defaultValues()) {
+                    self.accept = accept
+                }
+            }
+            public var headers: Operations.CancelRestore.Input.Headers
+            /// Creates a new `Input`.
+            ///
+            /// - Parameters:
+            ///   - headers:
+            public init(headers: Operations.CancelRestore.Input.Headers = .init()) {
+                self.headers = headers
+            }
+        }
+        @frozen public enum Output: Sendable, Hashable {
+            public struct Ok: Sendable, Hashable {
+                /// - Remark: Generated from `#/paths/api/v1/backup/restore/DELETE/responses/200/content`.
+                @frozen public enum Body: Sendable, Hashable {
+                    /// - Remark: Generated from `#/paths/api/v1/backup/restore/DELETE/responses/200/content/application\/json`.
+                    case json(Components.Schemas.RestoreStatus)
+                    /// The associated value of the enum case if `self` is `.json`.
+                    ///
+                    /// - Throws: An error if `self` is not `.json`.
+                    /// - SeeAlso: `.json`.
+                    public var json: Components.Schemas.RestoreStatus {
+                        get throws {
+                            switch self {
+                            case let .json(body):
+                                return body
+                            }
+                        }
+                    }
+                }
+                /// Received HTTP response body
+                public var body: Operations.CancelRestore.Output.Ok.Body
+                /// Creates a new `Ok`.
+                ///
+                /// - Parameters:
+                ///   - body: Received HTTP response body
+                public init(body: Operations.CancelRestore.Output.Ok.Body) {
+                    self.body = body
+                }
+            }
+            /// Nothing staged
+            ///
+            /// - Remark: Generated from `#/paths//api/v1/backup/restore/delete(cancelRestore)/responses/200`.
+            ///
+            /// HTTP response code: `200 ok`.
+            case ok(Operations.CancelRestore.Output.Ok)
+            /// The associated value of the enum case if `self` is `.ok`.
+            ///
+            /// - Throws: An error if `self` is not `.ok`.
+            /// - SeeAlso: `.ok`.
+            public var ok: Operations.CancelRestore.Output.Ok {
+                get throws {
+                    switch self {
+                    case let .ok(response):
+                        return response
+                    default:
+                        try throwUnexpectedResponseStatus(
+                            expectedStatus: "ok",
+                            response: self
+                        )
+                    }
+                }
+            }
+            public struct Forbidden: Sendable, Hashable {
+                /// Creates a new `Forbidden`.
+                public init() {}
+            }
+            /// Needs the admin role
+            ///
+            /// - Remark: Generated from `#/paths//api/v1/backup/restore/delete(cancelRestore)/responses/403`.
+            ///
+            /// HTTP response code: `403 forbidden`.
+            case forbidden(Operations.CancelRestore.Output.Forbidden)
+            /// Needs the admin role
+            ///
+            /// - Remark: Generated from `#/paths//api/v1/backup/restore/delete(cancelRestore)/responses/403`.
+            ///
+            /// HTTP response code: `403 forbidden`.
+            public static var forbidden: Self {
+                .forbidden(.init())
+            }
+            /// The associated value of the enum case if `self` is `.forbidden`.
+            ///
+            /// - Throws: An error if `self` is not `.forbidden`.
+            /// - SeeAlso: `.forbidden`.
+            public var forbidden: Operations.CancelRestore.Output.Forbidden {
+                get throws {
+                    switch self {
+                    case let .forbidden(response):
+                        return response
+                    default:
+                        try throwUnexpectedResponseStatus(
+                            expectedStatus: "forbidden",
+                            response: self
+                        )
+                    }
+                }
+            }
+            /// Undocumented response.
+            ///
+            /// A response with a code that is not documented in the OpenAPI document.
+            case undocumented(statusCode: Swift.Int, OpenAPIRuntime.UndocumentedPayload)
+        }
+        @frozen public enum AcceptableContentType: AcceptableProtocol {
+            case json
+            case other(Swift.String)
+            public init?(rawValue: Swift.String) {
+                switch rawValue.lowercased() {
+                case "application/json":
+                    self = .json
+                default:
+                    self = .other(rawValue)
+                }
+            }
+            public var rawValue: Swift.String {
+                switch self {
+                case let .other(string):
+                    return string
+                case .json:
+                    return "application/json"
+                }
+            }
+            public static var allCases: [Self] {
+                [
+                    .json
+                ]
+            }
+        }
+    }
+    /// Send a backup file to restore (Admin)
+    ///
+    /// The body is the .toskarbackup file itself. Returns the path to give POST /backup/restore; the copy is removed once it's restored.
+    ///
+    /// - Remark: HTTP `POST /api/v1/backup/upload`.
+    /// - Remark: Generated from `#/paths//api/v1/backup/upload/post(uploadBackup)`.
+    public enum UploadBackup {
+        public static let id: Swift.String = "uploadBackup"
+        public struct Input: Sendable, Hashable {
+            /// - Remark: Generated from `#/paths/api/v1/backup/upload/POST/header`.
+            public struct Headers: Sendable, Hashable {
+                public var accept: [OpenAPIRuntime.AcceptHeaderContentType<Operations.UploadBackup.AcceptableContentType>]
+                /// Creates a new `Headers`.
+                ///
+                /// - Parameters:
+                ///   - accept:
+                public init(accept: [OpenAPIRuntime.AcceptHeaderContentType<Operations.UploadBackup.AcceptableContentType>] = .defaultValues()) {
+                    self.accept = accept
+                }
+            }
+            public var headers: Operations.UploadBackup.Input.Headers
+            /// - Remark: Generated from `#/paths/api/v1/backup/upload/POST/requestBody`.
+            @frozen public enum Body: Sendable, Hashable {
+                /// - Remark: Generated from `#/paths/api/v1/backup/upload/POST/requestBody/content/application\/octet-stream`.
+                case binary(OpenAPIRuntime.HTTPBody)
+            }
+            public var body: Operations.UploadBackup.Input.Body
+            /// Creates a new `Input`.
+            ///
+            /// - Parameters:
+            ///   - headers:
+            ///   - body:
+            public init(
+                headers: Operations.UploadBackup.Input.Headers = .init(),
+                body: Operations.UploadBackup.Input.Body
+            ) {
+                self.headers = headers
+                self.body = body
+            }
+        }
+        @frozen public enum Output: Sendable, Hashable {
+            public struct Created: Sendable, Hashable {
+                /// - Remark: Generated from `#/paths/api/v1/backup/upload/POST/responses/201/content`.
+                @frozen public enum Body: Sendable, Hashable {
+                    /// - Remark: Generated from `#/paths/api/v1/backup/upload/POST/responses/201/content/application\/json`.
+                    case json(Components.Schemas.UploadedBackup)
+                    /// The associated value of the enum case if `self` is `.json`.
+                    ///
+                    /// - Throws: An error if `self` is not `.json`.
+                    /// - SeeAlso: `.json`.
+                    public var json: Components.Schemas.UploadedBackup {
+                        get throws {
+                            switch self {
+                            case let .json(body):
+                                return body
+                            }
+                        }
+                    }
+                }
+                /// Received HTTP response body
+                public var body: Operations.UploadBackup.Output.Created.Body
+                /// Creates a new `Created`.
+                ///
+                /// - Parameters:
+                ///   - body: Received HTTP response body
+                public init(body: Operations.UploadBackup.Output.Created.Body) {
+                    self.body = body
+                }
+            }
+            /// Kept
+            ///
+            /// - Remark: Generated from `#/paths//api/v1/backup/upload/post(uploadBackup)/responses/201`.
+            ///
+            /// HTTP response code: `201 created`.
+            case created(Operations.UploadBackup.Output.Created)
+            /// The associated value of the enum case if `self` is `.created`.
+            ///
+            /// - Throws: An error if `self` is not `.created`.
+            /// - SeeAlso: `.created`.
+            public var created: Operations.UploadBackup.Output.Created {
+                get throws {
+                    switch self {
+                    case let .created(response):
+                        return response
+                    default:
+                        try throwUnexpectedResponseStatus(
+                            expectedStatus: "created",
+                            response: self
+                        )
+                    }
+                }
+            }
+            public struct Forbidden: Sendable, Hashable {
+                /// Creates a new `Forbidden`.
+                public init() {}
+            }
+            /// Needs the admin role
+            ///
+            /// - Remark: Generated from `#/paths//api/v1/backup/upload/post(uploadBackup)/responses/403`.
+            ///
+            /// HTTP response code: `403 forbidden`.
+            case forbidden(Operations.UploadBackup.Output.Forbidden)
+            /// Needs the admin role
+            ///
+            /// - Remark: Generated from `#/paths//api/v1/backup/upload/post(uploadBackup)/responses/403`.
+            ///
+            /// HTTP response code: `403 forbidden`.
+            public static var forbidden: Self {
+                .forbidden(.init())
+            }
+            /// The associated value of the enum case if `self` is `.forbidden`.
+            ///
+            /// - Throws: An error if `self` is not `.forbidden`.
+            /// - SeeAlso: `.forbidden`.
+            public var forbidden: Operations.UploadBackup.Output.Forbidden {
                 get throws {
                     switch self {
                     case let .forbidden(response):
@@ -60411,6 +63310,18 @@ public enum Operations {
                     ///
                     /// - Remark: Generated from `#/paths/api/v1/chat/POST/requestBody/json/effort`.
                     public var effort: Swift.String?
+                    /// Where research effort looks: the web only, or the connected knowledge only; left out, both (#1583, contract 1.156) Known values: `web`, `knowledge`; others may be added.
+                    ///
+                    /// - Remark: Generated from `#/paths/api/v1/chat/POST/requestBody/json/research_sources`.
+                    public var researchSources: Swift.String?
+                    /// With research effort, answer with the planned questions only, in a research-plan block, to edit before the research starts (#1583, contract 1.157)
+                    ///
+                    /// - Remark: Generated from `#/paths/api/v1/chat/POST/requestBody/json/research_plan_first`.
+                    public var researchPlanFirst: Swift.Bool?
+                    /// With research effort, the questions to research, as the person edited them, instead of the planner's (#1583, contract 1.157)
+                    ///
+                    /// - Remark: Generated from `#/paths/api/v1/chat/POST/requestBody/json/research_plan`.
+                    public var researchPlan: [Swift.String]?
                     /// For the answer; 0 gives the same most likely answer every time (#839, contract 1.93)
                     ///
                     /// - Remark: Generated from `#/paths/api/v1/chat/POST/requestBody/json/temperature`.
@@ -60524,6 +63435,9 @@ public enum Operations {
                     ///   - profileId:
                     ///   - modelId: A model id, auto, or sai:<slug>
                     ///   - effort: Known values: `auto`, `fast`, `balanced`, `thorough`, `research`; others may be added.
+                    ///   - researchSources: Where research effort looks: the web only, or the connected knowledge only; left out, both (#1583, contract 1.156) Known values: `web`, `knowledge`; others may be added.
+                    ///   - researchPlanFirst: With research effort, answer with the planned questions only, in a research-plan block, to edit before the research starts (#1583, contract 1.157)
+                    ///   - researchPlan: With research effort, the questions to research, as the person edited them, instead of the planner's (#1583, contract 1.157)
                     ///   - temperature: For the answer; 0 gives the same most likely answer every time (#839, contract 1.93)
                     ///   - seed: As on /v1/chat/completions (#839, contract 1.93)
                     ///   - topP:
@@ -60550,6 +63464,9 @@ public enum Operations {
                         profileId: Swift.String? = nil,
                         modelId: Swift.String? = nil,
                         effort: Swift.String? = nil,
+                        researchSources: Swift.String? = nil,
+                        researchPlanFirst: Swift.Bool? = nil,
+                        researchPlan: [Swift.String]? = nil,
                         temperature: Swift.Double? = nil,
                         seed: Swift.Int? = nil,
                         topP: Swift.Double? = nil,
@@ -60576,6 +63493,9 @@ public enum Operations {
                         self.profileId = profileId
                         self.modelId = modelId
                         self.effort = effort
+                        self.researchSources = researchSources
+                        self.researchPlanFirst = researchPlanFirst
+                        self.researchPlan = researchPlan
                         self.temperature = temperature
                         self.seed = seed
                         self.topP = topP
@@ -60603,6 +63523,9 @@ public enum Operations {
                         case profileId = "profile_id"
                         case modelId = "model_id"
                         case effort
+                        case researchSources = "research_sources"
+                        case researchPlanFirst = "research_plan_first"
+                        case researchPlan = "research_plan"
                         case temperature
                         case seed
                         case topP = "top_p"
@@ -61827,6 +64750,944 @@ public enum Operations {
                     default:
                         try throwUnexpectedResponseStatus(
                             expectedStatus: "created",
+                            response: self
+                        )
+                    }
+                }
+            }
+            /// Undocumented response.
+            ///
+            /// A response with a code that is not documented in the OpenAPI document.
+            case undocumented(statusCode: Swift.Int, OpenAPIRuntime.UndocumentedPayload)
+        }
+        @frozen public enum AcceptableContentType: AcceptableProtocol {
+            case json
+            case other(Swift.String)
+            public init?(rawValue: Swift.String) {
+                switch rawValue.lowercased() {
+                case "application/json":
+                    self = .json
+                default:
+                    self = .other(rawValue)
+                }
+            }
+            public var rawValue: Swift.String {
+                switch self {
+                case let .other(string):
+                    return string
+                case .json:
+                    return "application/json"
+                }
+            }
+            public static var allCases: [Self] {
+                [
+                    .json
+                ]
+            }
+        }
+    }
+    /// A chat's read-only page on the network, empty when it isn't shared (contract 1.153)
+    ///
+    /// - Remark: HTTP `GET /api/v1/conversations/{id}/share`.
+    /// - Remark: Generated from `#/paths//api/v1/conversations/{id}/share/get(getChatShare)`.
+    public enum GetChatShare {
+        public static let id: Swift.String = "getChatShare"
+        public struct Input: Sendable, Hashable {
+            /// - Remark: Generated from `#/paths/api/v1/conversations/{id}/share/GET/path`.
+            public struct Path: Sendable, Hashable {
+                /// - Remark: Generated from `#/paths/api/v1/conversations/{id}/share/GET/path/id`.
+                public var id: Swift.String
+                /// Creates a new `Path`.
+                ///
+                /// - Parameters:
+                ///   - id:
+                public init(id: Swift.String) {
+                    self.id = id
+                }
+            }
+            public var path: Operations.GetChatShare.Input.Path
+            /// - Remark: Generated from `#/paths/api/v1/conversations/{id}/share/GET/header`.
+            public struct Headers: Sendable, Hashable {
+                public var accept: [OpenAPIRuntime.AcceptHeaderContentType<Operations.GetChatShare.AcceptableContentType>]
+                /// Creates a new `Headers`.
+                ///
+                /// - Parameters:
+                ///   - accept:
+                public init(accept: [OpenAPIRuntime.AcceptHeaderContentType<Operations.GetChatShare.AcceptableContentType>] = .defaultValues()) {
+                    self.accept = accept
+                }
+            }
+            public var headers: Operations.GetChatShare.Input.Headers
+            /// Creates a new `Input`.
+            ///
+            /// - Parameters:
+            ///   - path:
+            ///   - headers:
+            public init(
+                path: Operations.GetChatShare.Input.Path,
+                headers: Operations.GetChatShare.Input.Headers = .init()
+            ) {
+                self.path = path
+                self.headers = headers
+            }
+        }
+        @frozen public enum Output: Sendable, Hashable {
+            public struct Ok: Sendable, Hashable {
+                /// - Remark: Generated from `#/paths/api/v1/conversations/{id}/share/GET/responses/200/content`.
+                @frozen public enum Body: Sendable, Hashable {
+                    /// - Remark: Generated from `#/paths/api/v1/conversations/{id}/share/GET/responses/200/content/application\/json`.
+                    case json(Components.Schemas.ChatShare)
+                    /// The associated value of the enum case if `self` is `.json`.
+                    ///
+                    /// - Throws: An error if `self` is not `.json`.
+                    /// - SeeAlso: `.json`.
+                    public var json: Components.Schemas.ChatShare {
+                        get throws {
+                            switch self {
+                            case let .json(body):
+                                return body
+                            }
+                        }
+                    }
+                }
+                /// Received HTTP response body
+                public var body: Operations.GetChatShare.Output.Ok.Body
+                /// Creates a new `Ok`.
+                ///
+                /// - Parameters:
+                ///   - body: Received HTTP response body
+                public init(body: Operations.GetChatShare.Output.Ok.Body) {
+                    self.body = body
+                }
+            }
+            /// The share link, or an empty object
+            ///
+            /// - Remark: Generated from `#/paths//api/v1/conversations/{id}/share/get(getChatShare)/responses/200`.
+            ///
+            /// HTTP response code: `200 ok`.
+            case ok(Operations.GetChatShare.Output.Ok)
+            /// The associated value of the enum case if `self` is `.ok`.
+            ///
+            /// - Throws: An error if `self` is not `.ok`.
+            /// - SeeAlso: `.ok`.
+            public var ok: Operations.GetChatShare.Output.Ok {
+                get throws {
+                    switch self {
+                    case let .ok(response):
+                        return response
+                    default:
+                        try throwUnexpectedResponseStatus(
+                            expectedStatus: "ok",
+                            response: self
+                        )
+                    }
+                }
+            }
+            public struct NotFound: Sendable, Hashable {
+                /// - Remark: Generated from `#/paths/api/v1/conversations/{id}/share/GET/responses/404/content`.
+                @frozen public enum Body: Sendable, Hashable {
+                    /// - Remark: Generated from `#/paths/api/v1/conversations/{id}/share/GET/responses/404/content/application\/json`.
+                    case json(Components.Schemas._Error)
+                    /// The associated value of the enum case if `self` is `.json`.
+                    ///
+                    /// - Throws: An error if `self` is not `.json`.
+                    /// - SeeAlso: `.json`.
+                    public var json: Components.Schemas._Error {
+                        get throws {
+                            switch self {
+                            case let .json(body):
+                                return body
+                            }
+                        }
+                    }
+                }
+                /// Received HTTP response body
+                public var body: Operations.GetChatShare.Output.NotFound.Body
+                /// Creates a new `NotFound`.
+                ///
+                /// - Parameters:
+                ///   - body: Received HTTP response body
+                public init(body: Operations.GetChatShare.Output.NotFound.Body) {
+                    self.body = body
+                }
+            }
+            /// Not the caller's chat
+            ///
+            /// - Remark: Generated from `#/paths//api/v1/conversations/{id}/share/get(getChatShare)/responses/404`.
+            ///
+            /// HTTP response code: `404 notFound`.
+            case notFound(Operations.GetChatShare.Output.NotFound)
+            /// The associated value of the enum case if `self` is `.notFound`.
+            ///
+            /// - Throws: An error if `self` is not `.notFound`.
+            /// - SeeAlso: `.notFound`.
+            public var notFound: Operations.GetChatShare.Output.NotFound {
+                get throws {
+                    switch self {
+                    case let .notFound(response):
+                        return response
+                    default:
+                        try throwUnexpectedResponseStatus(
+                            expectedStatus: "notFound",
+                            response: self
+                        )
+                    }
+                }
+            }
+            /// Undocumented response.
+            ///
+            /// A response with a code that is not documented in the OpenAPI document.
+            case undocumented(statusCode: Swift.Int, OpenAPIRuntime.UndocumentedPayload)
+        }
+        @frozen public enum AcceptableContentType: AcceptableProtocol {
+            case json
+            case other(Swift.String)
+            public init?(rawValue: Swift.String) {
+                switch rawValue.lowercased() {
+                case "application/json":
+                    self = .json
+                default:
+                    self = .other(rawValue)
+                }
+            }
+            public var rawValue: Swift.String {
+                switch self {
+                case let .other(string):
+                    return string
+                case .json:
+                    return "application/json"
+                }
+            }
+            public static var allCases: [Self] {
+                [
+                    .json
+                ]
+            }
+        }
+    }
+    /// Share a chat as a read-only page on the network, or get the link it has (#1585)
+    ///
+    /// Members and Visitors need the share_chats capability, off until an Admin allows it.
+    ///
+    /// - Remark: HTTP `POST /api/v1/conversations/{id}/share`.
+    /// - Remark: Generated from `#/paths//api/v1/conversations/{id}/share/post(shareChat)`.
+    public enum ShareChat {
+        public static let id: Swift.String = "shareChat"
+        public struct Input: Sendable, Hashable {
+            /// - Remark: Generated from `#/paths/api/v1/conversations/{id}/share/POST/path`.
+            public struct Path: Sendable, Hashable {
+                /// - Remark: Generated from `#/paths/api/v1/conversations/{id}/share/POST/path/id`.
+                public var id: Swift.String
+                /// Creates a new `Path`.
+                ///
+                /// - Parameters:
+                ///   - id:
+                public init(id: Swift.String) {
+                    self.id = id
+                }
+            }
+            public var path: Operations.ShareChat.Input.Path
+            /// - Remark: Generated from `#/paths/api/v1/conversations/{id}/share/POST/header`.
+            public struct Headers: Sendable, Hashable {
+                public var accept: [OpenAPIRuntime.AcceptHeaderContentType<Operations.ShareChat.AcceptableContentType>]
+                /// Creates a new `Headers`.
+                ///
+                /// - Parameters:
+                ///   - accept:
+                public init(accept: [OpenAPIRuntime.AcceptHeaderContentType<Operations.ShareChat.AcceptableContentType>] = .defaultValues()) {
+                    self.accept = accept
+                }
+            }
+            public var headers: Operations.ShareChat.Input.Headers
+            /// Creates a new `Input`.
+            ///
+            /// - Parameters:
+            ///   - path:
+            ///   - headers:
+            public init(
+                path: Operations.ShareChat.Input.Path,
+                headers: Operations.ShareChat.Input.Headers = .init()
+            ) {
+                self.path = path
+                self.headers = headers
+            }
+        }
+        @frozen public enum Output: Sendable, Hashable {
+            public struct Ok: Sendable, Hashable {
+                /// - Remark: Generated from `#/paths/api/v1/conversations/{id}/share/POST/responses/200/content`.
+                @frozen public enum Body: Sendable, Hashable {
+                    /// - Remark: Generated from `#/paths/api/v1/conversations/{id}/share/POST/responses/200/content/application\/json`.
+                    case json(Components.Schemas.ChatShare)
+                    /// The associated value of the enum case if `self` is `.json`.
+                    ///
+                    /// - Throws: An error if `self` is not `.json`.
+                    /// - SeeAlso: `.json`.
+                    public var json: Components.Schemas.ChatShare {
+                        get throws {
+                            switch self {
+                            case let .json(body):
+                                return body
+                            }
+                        }
+                    }
+                }
+                /// Received HTTP response body
+                public var body: Operations.ShareChat.Output.Ok.Body
+                /// Creates a new `Ok`.
+                ///
+                /// - Parameters:
+                ///   - body: Received HTTP response body
+                public init(body: Operations.ShareChat.Output.Ok.Body) {
+                    self.body = body
+                }
+            }
+            /// The share link
+            ///
+            /// - Remark: Generated from `#/paths//api/v1/conversations/{id}/share/post(shareChat)/responses/200`.
+            ///
+            /// HTTP response code: `200 ok`.
+            case ok(Operations.ShareChat.Output.Ok)
+            /// The associated value of the enum case if `self` is `.ok`.
+            ///
+            /// - Throws: An error if `self` is not `.ok`.
+            /// - SeeAlso: `.ok`.
+            public var ok: Operations.ShareChat.Output.Ok {
+                get throws {
+                    switch self {
+                    case let .ok(response):
+                        return response
+                    default:
+                        try throwUnexpectedResponseStatus(
+                            expectedStatus: "ok",
+                            response: self
+                        )
+                    }
+                }
+            }
+            public struct Forbidden: Sendable, Hashable {
+                /// - Remark: Generated from `#/paths/api/v1/conversations/{id}/share/POST/responses/403/content`.
+                @frozen public enum Body: Sendable, Hashable {
+                    /// - Remark: Generated from `#/paths/api/v1/conversations/{id}/share/POST/responses/403/content/application\/json`.
+                    case json(Components.Schemas._Error)
+                    /// The associated value of the enum case if `self` is `.json`.
+                    ///
+                    /// - Throws: An error if `self` is not `.json`.
+                    /// - SeeAlso: `.json`.
+                    public var json: Components.Schemas._Error {
+                        get throws {
+                            switch self {
+                            case let .json(body):
+                                return body
+                            }
+                        }
+                    }
+                }
+                /// Received HTTP response body
+                public var body: Operations.ShareChat.Output.Forbidden.Body
+                /// Creates a new `Forbidden`.
+                ///
+                /// - Parameters:
+                ///   - body: Received HTTP response body
+                public init(body: Operations.ShareChat.Output.Forbidden.Body) {
+                    self.body = body
+                }
+            }
+            /// share_chats is off for the caller (CAPABILITY_OFF)
+            ///
+            /// - Remark: Generated from `#/paths//api/v1/conversations/{id}/share/post(shareChat)/responses/403`.
+            ///
+            /// HTTP response code: `403 forbidden`.
+            case forbidden(Operations.ShareChat.Output.Forbidden)
+            /// The associated value of the enum case if `self` is `.forbidden`.
+            ///
+            /// - Throws: An error if `self` is not `.forbidden`.
+            /// - SeeAlso: `.forbidden`.
+            public var forbidden: Operations.ShareChat.Output.Forbidden {
+                get throws {
+                    switch self {
+                    case let .forbidden(response):
+                        return response
+                    default:
+                        try throwUnexpectedResponseStatus(
+                            expectedStatus: "forbidden",
+                            response: self
+                        )
+                    }
+                }
+            }
+            public struct NotFound: Sendable, Hashable {
+                /// - Remark: Generated from `#/paths/api/v1/conversations/{id}/share/POST/responses/404/content`.
+                @frozen public enum Body: Sendable, Hashable {
+                    /// - Remark: Generated from `#/paths/api/v1/conversations/{id}/share/POST/responses/404/content/application\/json`.
+                    case json(Components.Schemas._Error)
+                    /// The associated value of the enum case if `self` is `.json`.
+                    ///
+                    /// - Throws: An error if `self` is not `.json`.
+                    /// - SeeAlso: `.json`.
+                    public var json: Components.Schemas._Error {
+                        get throws {
+                            switch self {
+                            case let .json(body):
+                                return body
+                            }
+                        }
+                    }
+                }
+                /// Received HTTP response body
+                public var body: Operations.ShareChat.Output.NotFound.Body
+                /// Creates a new `NotFound`.
+                ///
+                /// - Parameters:
+                ///   - body: Received HTTP response body
+                public init(body: Operations.ShareChat.Output.NotFound.Body) {
+                    self.body = body
+                }
+            }
+            /// Not the caller's chat
+            ///
+            /// - Remark: Generated from `#/paths//api/v1/conversations/{id}/share/post(shareChat)/responses/404`.
+            ///
+            /// HTTP response code: `404 notFound`.
+            case notFound(Operations.ShareChat.Output.NotFound)
+            /// The associated value of the enum case if `self` is `.notFound`.
+            ///
+            /// - Throws: An error if `self` is not `.notFound`.
+            /// - SeeAlso: `.notFound`.
+            public var notFound: Operations.ShareChat.Output.NotFound {
+                get throws {
+                    switch self {
+                    case let .notFound(response):
+                        return response
+                    default:
+                        try throwUnexpectedResponseStatus(
+                            expectedStatus: "notFound",
+                            response: self
+                        )
+                    }
+                }
+            }
+            /// Undocumented response.
+            ///
+            /// A response with a code that is not documented in the OpenAPI document.
+            case undocumented(statusCode: Swift.Int, OpenAPIRuntime.UndocumentedPayload)
+        }
+        @frozen public enum AcceptableContentType: AcceptableProtocol {
+            case json
+            case other(Swift.String)
+            public init?(rawValue: Swift.String) {
+                switch rawValue.lowercased() {
+                case "application/json":
+                    self = .json
+                default:
+                    self = .other(rawValue)
+                }
+            }
+            public var rawValue: Swift.String {
+                switch self {
+                case let .other(string):
+                    return string
+                case .json:
+                    return "application/json"
+                }
+            }
+            public static var allCases: [Self] {
+                [
+                    .json
+                ]
+            }
+        }
+    }
+    /// Switch a chat's share link off
+    ///
+    /// - Remark: HTTP `DELETE /api/v1/conversations/{id}/share`.
+    /// - Remark: Generated from `#/paths//api/v1/conversations/{id}/share/delete(stopSharingChat)`.
+    public enum StopSharingChat {
+        public static let id: Swift.String = "stopSharingChat"
+        public struct Input: Sendable, Hashable {
+            /// - Remark: Generated from `#/paths/api/v1/conversations/{id}/share/DELETE/path`.
+            public struct Path: Sendable, Hashable {
+                /// - Remark: Generated from `#/paths/api/v1/conversations/{id}/share/DELETE/path/id`.
+                public var id: Swift.String
+                /// Creates a new `Path`.
+                ///
+                /// - Parameters:
+                ///   - id:
+                public init(id: Swift.String) {
+                    self.id = id
+                }
+            }
+            public var path: Operations.StopSharingChat.Input.Path
+            /// - Remark: Generated from `#/paths/api/v1/conversations/{id}/share/DELETE/header`.
+            public struct Headers: Sendable, Hashable {
+                public var accept: [OpenAPIRuntime.AcceptHeaderContentType<Operations.StopSharingChat.AcceptableContentType>]
+                /// Creates a new `Headers`.
+                ///
+                /// - Parameters:
+                ///   - accept:
+                public init(accept: [OpenAPIRuntime.AcceptHeaderContentType<Operations.StopSharingChat.AcceptableContentType>] = .defaultValues()) {
+                    self.accept = accept
+                }
+            }
+            public var headers: Operations.StopSharingChat.Input.Headers
+            /// Creates a new `Input`.
+            ///
+            /// - Parameters:
+            ///   - path:
+            ///   - headers:
+            public init(
+                path: Operations.StopSharingChat.Input.Path,
+                headers: Operations.StopSharingChat.Input.Headers = .init()
+            ) {
+                self.path = path
+                self.headers = headers
+            }
+        }
+        @frozen public enum Output: Sendable, Hashable {
+            public struct NoContent: Sendable, Hashable {
+                /// Creates a new `NoContent`.
+                public init() {}
+            }
+            /// Switched off
+            ///
+            /// - Remark: Generated from `#/paths//api/v1/conversations/{id}/share/delete(stopSharingChat)/responses/204`.
+            ///
+            /// HTTP response code: `204 noContent`.
+            case noContent(Operations.StopSharingChat.Output.NoContent)
+            /// Switched off
+            ///
+            /// - Remark: Generated from `#/paths//api/v1/conversations/{id}/share/delete(stopSharingChat)/responses/204`.
+            ///
+            /// HTTP response code: `204 noContent`.
+            public static var noContent: Self {
+                .noContent(.init())
+            }
+            /// The associated value of the enum case if `self` is `.noContent`.
+            ///
+            /// - Throws: An error if `self` is not `.noContent`.
+            /// - SeeAlso: `.noContent`.
+            public var noContent: Operations.StopSharingChat.Output.NoContent {
+                get throws {
+                    switch self {
+                    case let .noContent(response):
+                        return response
+                    default:
+                        try throwUnexpectedResponseStatus(
+                            expectedStatus: "noContent",
+                            response: self
+                        )
+                    }
+                }
+            }
+            public struct NotFound: Sendable, Hashable {
+                /// - Remark: Generated from `#/paths/api/v1/conversations/{id}/share/DELETE/responses/404/content`.
+                @frozen public enum Body: Sendable, Hashable {
+                    /// - Remark: Generated from `#/paths/api/v1/conversations/{id}/share/DELETE/responses/404/content/application\/json`.
+                    case json(Components.Schemas._Error)
+                    /// The associated value of the enum case if `self` is `.json`.
+                    ///
+                    /// - Throws: An error if `self` is not `.json`.
+                    /// - SeeAlso: `.json`.
+                    public var json: Components.Schemas._Error {
+                        get throws {
+                            switch self {
+                            case let .json(body):
+                                return body
+                            }
+                        }
+                    }
+                }
+                /// Received HTTP response body
+                public var body: Operations.StopSharingChat.Output.NotFound.Body
+                /// Creates a new `NotFound`.
+                ///
+                /// - Parameters:
+                ///   - body: Received HTTP response body
+                public init(body: Operations.StopSharingChat.Output.NotFound.Body) {
+                    self.body = body
+                }
+            }
+            /// Not the caller's chat
+            ///
+            /// - Remark: Generated from `#/paths//api/v1/conversations/{id}/share/delete(stopSharingChat)/responses/404`.
+            ///
+            /// HTTP response code: `404 notFound`.
+            case notFound(Operations.StopSharingChat.Output.NotFound)
+            /// The associated value of the enum case if `self` is `.notFound`.
+            ///
+            /// - Throws: An error if `self` is not `.notFound`.
+            /// - SeeAlso: `.notFound`.
+            public var notFound: Operations.StopSharingChat.Output.NotFound {
+                get throws {
+                    switch self {
+                    case let .notFound(response):
+                        return response
+                    default:
+                        try throwUnexpectedResponseStatus(
+                            expectedStatus: "notFound",
+                            response: self
+                        )
+                    }
+                }
+            }
+            /// Undocumented response.
+            ///
+            /// A response with a code that is not documented in the OpenAPI document.
+            case undocumented(statusCode: Swift.Int, OpenAPIRuntime.UndocumentedPayload)
+        }
+        @frozen public enum AcceptableContentType: AcceptableProtocol {
+            case json
+            case other(Swift.String)
+            public init?(rawValue: Swift.String) {
+                switch rawValue.lowercased() {
+                case "application/json":
+                    self = .json
+                default:
+                    self = .other(rawValue)
+                }
+            }
+            public var rawValue: Swift.String {
+                switch self {
+                case let .other(string):
+                    return string
+                case .json:
+                    return "application/json"
+                }
+            }
+            public static var allCases: [Self] {
+                [
+                    .json
+                ]
+            }
+        }
+    }
+    /// The folders in a folder on this computer, for choosing one (#1581, contract 1.154)
+    ///
+    /// Admin only. Lists folders, never files; hidden folders are left out. With no path, the home folder.
+    ///
+    /// - Remark: HTTP `GET /api/v1/folders`.
+    /// - Remark: Generated from `#/paths//api/v1/folders/get(listFolders)`.
+    public enum ListFolders {
+        public static let id: Swift.String = "listFolders"
+        public struct Input: Sendable, Hashable {
+            /// - Remark: Generated from `#/paths/api/v1/folders/GET/query`.
+            public struct Query: Sendable, Hashable {
+                /// A full path, or one starting with ~
+                ///
+                /// - Remark: Generated from `#/paths/api/v1/folders/GET/query/path`.
+                public var path: Swift.String?
+                /// Creates a new `Query`.
+                ///
+                /// - Parameters:
+                ///   - path: A full path, or one starting with ~
+                public init(path: Swift.String? = nil) {
+                    self.path = path
+                }
+            }
+            public var query: Operations.ListFolders.Input.Query
+            /// - Remark: Generated from `#/paths/api/v1/folders/GET/header`.
+            public struct Headers: Sendable, Hashable {
+                public var accept: [OpenAPIRuntime.AcceptHeaderContentType<Operations.ListFolders.AcceptableContentType>]
+                /// Creates a new `Headers`.
+                ///
+                /// - Parameters:
+                ///   - accept:
+                public init(accept: [OpenAPIRuntime.AcceptHeaderContentType<Operations.ListFolders.AcceptableContentType>] = .defaultValues()) {
+                    self.accept = accept
+                }
+            }
+            public var headers: Operations.ListFolders.Input.Headers
+            /// Creates a new `Input`.
+            ///
+            /// - Parameters:
+            ///   - query:
+            ///   - headers:
+            public init(
+                query: Operations.ListFolders.Input.Query = .init(),
+                headers: Operations.ListFolders.Input.Headers = .init()
+            ) {
+                self.query = query
+                self.headers = headers
+            }
+        }
+        @frozen public enum Output: Sendable, Hashable {
+            public struct Ok: Sendable, Hashable {
+                /// - Remark: Generated from `#/paths/api/v1/folders/GET/responses/200/content`.
+                @frozen public enum Body: Sendable, Hashable {
+                    /// - Remark: Generated from `#/paths/api/v1/folders/GET/responses/200/content/application\/json`.
+                    case json(Components.Schemas.FolderList)
+                    /// The associated value of the enum case if `self` is `.json`.
+                    ///
+                    /// - Throws: An error if `self` is not `.json`.
+                    /// - SeeAlso: `.json`.
+                    public var json: Components.Schemas.FolderList {
+                        get throws {
+                            switch self {
+                            case let .json(body):
+                                return body
+                            }
+                        }
+                    }
+                }
+                /// Received HTTP response body
+                public var body: Operations.ListFolders.Output.Ok.Body
+                /// Creates a new `Ok`.
+                ///
+                /// - Parameters:
+                ///   - body: Received HTTP response body
+                public init(body: Operations.ListFolders.Output.Ok.Body) {
+                    self.body = body
+                }
+            }
+            /// The folders
+            ///
+            /// - Remark: Generated from `#/paths//api/v1/folders/get(listFolders)/responses/200`.
+            ///
+            /// HTTP response code: `200 ok`.
+            case ok(Operations.ListFolders.Output.Ok)
+            /// The associated value of the enum case if `self` is `.ok`.
+            ///
+            /// - Throws: An error if `self` is not `.ok`.
+            /// - SeeAlso: `.ok`.
+            public var ok: Operations.ListFolders.Output.Ok {
+                get throws {
+                    switch self {
+                    case let .ok(response):
+                        return response
+                    default:
+                        try throwUnexpectedResponseStatus(
+                            expectedStatus: "ok",
+                            response: self
+                        )
+                    }
+                }
+            }
+            public struct BadRequest: Sendable, Hashable {
+                /// - Remark: Generated from `#/paths/api/v1/folders/GET/responses/400/content`.
+                @frozen public enum Body: Sendable, Hashable {
+                    /// - Remark: Generated from `#/paths/api/v1/folders/GET/responses/400/content/application\/json`.
+                    case json(Components.Schemas._Error)
+                    /// The associated value of the enum case if `self` is `.json`.
+                    ///
+                    /// - Throws: An error if `self` is not `.json`.
+                    /// - SeeAlso: `.json`.
+                    public var json: Components.Schemas._Error {
+                        get throws {
+                            switch self {
+                            case let .json(body):
+                                return body
+                            }
+                        }
+                    }
+                }
+                /// Received HTTP response body
+                public var body: Operations.ListFolders.Output.BadRequest.Body
+                /// Creates a new `BadRequest`.
+                ///
+                /// - Parameters:
+                ///   - body: Received HTTP response body
+                public init(body: Operations.ListFolders.Output.BadRequest.Body) {
+                    self.body = body
+                }
+            }
+            /// Not a folder on this computer (NOT_A_FOLDER)
+            ///
+            /// - Remark: Generated from `#/paths//api/v1/folders/get(listFolders)/responses/400`.
+            ///
+            /// HTTP response code: `400 badRequest`.
+            case badRequest(Operations.ListFolders.Output.BadRequest)
+            /// The associated value of the enum case if `self` is `.badRequest`.
+            ///
+            /// - Throws: An error if `self` is not `.badRequest`.
+            /// - SeeAlso: `.badRequest`.
+            public var badRequest: Operations.ListFolders.Output.BadRequest {
+                get throws {
+                    switch self {
+                    case let .badRequest(response):
+                        return response
+                    default:
+                        try throwUnexpectedResponseStatus(
+                            expectedStatus: "badRequest",
+                            response: self
+                        )
+                    }
+                }
+            }
+            /// Undocumented response.
+            ///
+            /// A response with a code that is not documented in the OpenAPI document.
+            case undocumented(statusCode: Swift.Int, OpenAPIRuntime.UndocumentedPayload)
+        }
+        @frozen public enum AcceptableContentType: AcceptableProtocol {
+            case json
+            case other(Swift.String)
+            public init?(rawValue: Swift.String) {
+                switch rawValue.lowercased() {
+                case "application/json":
+                    self = .json
+                default:
+                    self = .other(rawValue)
+                }
+            }
+            public var rawValue: Swift.String {
+                switch self {
+                case let .other(string):
+                    return string
+                case .json:
+                    return "application/json"
+                }
+            }
+            public static var allCases: [Self] {
+                [
+                    .json
+                ]
+            }
+        }
+    }
+    /// A shared chat's page, for anyone on the network with the link (#1585)
+    ///
+    /// Needs no sign-in; the link is the proof. Not reachable from outside the home network. Each opening from another computer is recorded in what left this computer (kind shared_chat).
+    ///
+    /// - Remark: HTTP `GET /api/v1/shared/{token}`.
+    /// - Remark: Generated from `#/paths//api/v1/shared/{token}/get(getSharedChat)`.
+    public enum GetSharedChat {
+        public static let id: Swift.String = "getSharedChat"
+        public struct Input: Sendable, Hashable {
+            /// - Remark: Generated from `#/paths/api/v1/shared/{token}/GET/path`.
+            public struct Path: Sendable, Hashable {
+                /// - Remark: Generated from `#/paths/api/v1/shared/{token}/GET/path/token`.
+                public var token: Swift.String
+                /// Creates a new `Path`.
+                ///
+                /// - Parameters:
+                ///   - token:
+                public init(token: Swift.String) {
+                    self.token = token
+                }
+            }
+            public var path: Operations.GetSharedChat.Input.Path
+            /// - Remark: Generated from `#/paths/api/v1/shared/{token}/GET/header`.
+            public struct Headers: Sendable, Hashable {
+                public var accept: [OpenAPIRuntime.AcceptHeaderContentType<Operations.GetSharedChat.AcceptableContentType>]
+                /// Creates a new `Headers`.
+                ///
+                /// - Parameters:
+                ///   - accept:
+                public init(accept: [OpenAPIRuntime.AcceptHeaderContentType<Operations.GetSharedChat.AcceptableContentType>] = .defaultValues()) {
+                    self.accept = accept
+                }
+            }
+            public var headers: Operations.GetSharedChat.Input.Headers
+            /// Creates a new `Input`.
+            ///
+            /// - Parameters:
+            ///   - path:
+            ///   - headers:
+            public init(
+                path: Operations.GetSharedChat.Input.Path,
+                headers: Operations.GetSharedChat.Input.Headers = .init()
+            ) {
+                self.path = path
+                self.headers = headers
+            }
+        }
+        @frozen public enum Output: Sendable, Hashable {
+            public struct Ok: Sendable, Hashable {
+                /// - Remark: Generated from `#/paths/api/v1/shared/{token}/GET/responses/200/content`.
+                @frozen public enum Body: Sendable, Hashable {
+                    /// - Remark: Generated from `#/paths/api/v1/shared/{token}/GET/responses/200/content/application\/json`.
+                    case json(Components.Schemas.SharedChat)
+                    /// The associated value of the enum case if `self` is `.json`.
+                    ///
+                    /// - Throws: An error if `self` is not `.json`.
+                    /// - SeeAlso: `.json`.
+                    public var json: Components.Schemas.SharedChat {
+                        get throws {
+                            switch self {
+                            case let .json(body):
+                                return body
+                            }
+                        }
+                    }
+                }
+                /// Received HTTP response body
+                public var body: Operations.GetSharedChat.Output.Ok.Body
+                /// Creates a new `Ok`.
+                ///
+                /// - Parameters:
+                ///   - body: Received HTTP response body
+                public init(body: Operations.GetSharedChat.Output.Ok.Body) {
+                    self.body = body
+                }
+            }
+            /// The chat's title and messages
+            ///
+            /// - Remark: Generated from `#/paths//api/v1/shared/{token}/get(getSharedChat)/responses/200`.
+            ///
+            /// HTTP response code: `200 ok`.
+            case ok(Operations.GetSharedChat.Output.Ok)
+            /// The associated value of the enum case if `self` is `.ok`.
+            ///
+            /// - Throws: An error if `self` is not `.ok`.
+            /// - SeeAlso: `.ok`.
+            public var ok: Operations.GetSharedChat.Output.Ok {
+                get throws {
+                    switch self {
+                    case let .ok(response):
+                        return response
+                    default:
+                        try throwUnexpectedResponseStatus(
+                            expectedStatus: "ok",
+                            response: self
+                        )
+                    }
+                }
+            }
+            public struct NotFound: Sendable, Hashable {
+                /// - Remark: Generated from `#/paths/api/v1/shared/{token}/GET/responses/404/content`.
+                @frozen public enum Body: Sendable, Hashable {
+                    /// - Remark: Generated from `#/paths/api/v1/shared/{token}/GET/responses/404/content/application\/json`.
+                    case json(Components.Schemas._Error)
+                    /// The associated value of the enum case if `self` is `.json`.
+                    ///
+                    /// - Throws: An error if `self` is not `.json`.
+                    /// - SeeAlso: `.json`.
+                    public var json: Components.Schemas._Error {
+                        get throws {
+                            switch self {
+                            case let .json(body):
+                                return body
+                            }
+                        }
+                    }
+                }
+                /// Received HTTP response body
+                public var body: Operations.GetSharedChat.Output.NotFound.Body
+                /// Creates a new `NotFound`.
+                ///
+                /// - Parameters:
+                ///   - body: Received HTTP response body
+                public init(body: Operations.GetSharedChat.Output.NotFound.Body) {
+                    self.body = body
+                }
+            }
+            /// No such link, or it was switched off
+            ///
+            /// - Remark: Generated from `#/paths//api/v1/shared/{token}/get(getSharedChat)/responses/404`.
+            ///
+            /// HTTP response code: `404 notFound`.
+            case notFound(Operations.GetSharedChat.Output.NotFound)
+            /// The associated value of the enum case if `self` is `.notFound`.
+            ///
+            /// - Throws: An error if `self` is not `.notFound`.
+            /// - SeeAlso: `.notFound`.
+            public var notFound: Operations.GetSharedChat.Output.NotFound {
+                get throws {
+                    switch self {
+                    case let .notFound(response):
+                        return response
+                    default:
+                        try throwUnexpectedResponseStatus(
+                            expectedStatus: "notFound",
                             response: self
                         )
                     }
@@ -64931,6 +68792,608 @@ public enum Operations {
                     default:
                         try throwUnexpectedResponseStatus(
                             expectedStatus: "conflict",
+                            response: self
+                        )
+                    }
+                }
+            }
+            /// Undocumented response.
+            ///
+            /// A response with a code that is not documented in the OpenAPI document.
+            case undocumented(statusCode: Swift.Int, OpenAPIRuntime.UndocumentedPayload)
+        }
+        @frozen public enum AcceptableContentType: AcceptableProtocol {
+            case json
+            case other(Swift.String)
+            public init?(rawValue: Swift.String) {
+                switch rawValue.lowercased() {
+                case "application/json":
+                    self = .json
+                default:
+                    self = .other(rawValue)
+                }
+            }
+            public var rawValue: Swift.String {
+                switch self {
+                case let .other(string):
+                    return string
+                case .json:
+                    return "application/json"
+                }
+            }
+            public static var allCases: [Self] {
+                [
+                    .json
+                ]
+            }
+        }
+    }
+    /// Install voice cloning (#1319)
+    ///
+    /// Starts installing VoxCPM2 (Apache-2.0) in the background: its program, then the model, about 3 GB; MLX on Apple silicon, PyTorch elsewhere. GET /api/v1/speech/voices shows how it's going. Admins only (contract 1.160).
+    ///
+    /// - Remark: HTTP `POST /api/v1/speech/cloning`.
+    /// - Remark: Generated from `#/paths//api/v1/speech/cloning/post(installCloning)`.
+    public enum InstallCloning {
+        public static let id: Swift.String = "installCloning"
+        public struct Input: Sendable, Hashable {
+            /// - Remark: Generated from `#/paths/api/v1/speech/cloning/POST/header`.
+            public struct Headers: Sendable, Hashable {
+                public var accept: [OpenAPIRuntime.AcceptHeaderContentType<Operations.InstallCloning.AcceptableContentType>]
+                /// Creates a new `Headers`.
+                ///
+                /// - Parameters:
+                ///   - accept:
+                public init(accept: [OpenAPIRuntime.AcceptHeaderContentType<Operations.InstallCloning.AcceptableContentType>] = .defaultValues()) {
+                    self.accept = accept
+                }
+            }
+            public var headers: Operations.InstallCloning.Input.Headers
+            /// Creates a new `Input`.
+            ///
+            /// - Parameters:
+            ///   - headers:
+            public init(headers: Operations.InstallCloning.Input.Headers = .init()) {
+                self.headers = headers
+            }
+        }
+        @frozen public enum Output: Sendable, Hashable {
+            public struct Ok: Sendable, Hashable {
+                /// - Remark: Generated from `#/paths/api/v1/speech/cloning/POST/responses/200/content`.
+                @frozen public enum Body: Sendable, Hashable {
+                    /// - Remark: Generated from `#/paths/api/v1/speech/cloning/POST/responses/200/content/application\/json`.
+                    case json(Components.Schemas.VoiceSettings)
+                    /// The associated value of the enum case if `self` is `.json`.
+                    ///
+                    /// - Throws: An error if `self` is not `.json`.
+                    /// - SeeAlso: `.json`.
+                    public var json: Components.Schemas.VoiceSettings {
+                        get throws {
+                            switch self {
+                            case let .json(body):
+                                return body
+                            }
+                        }
+                    }
+                }
+                /// Received HTTP response body
+                public var body: Operations.InstallCloning.Output.Ok.Body
+                /// Creates a new `Ok`.
+                ///
+                /// - Parameters:
+                ///   - body: Received HTTP response body
+                public init(body: Operations.InstallCloning.Output.Ok.Body) {
+                    self.body = body
+                }
+            }
+            /// The Voice settings
+            ///
+            /// - Remark: Generated from `#/paths//api/v1/speech/cloning/post(installCloning)/responses/200`.
+            ///
+            /// HTTP response code: `200 ok`.
+            case ok(Operations.InstallCloning.Output.Ok)
+            /// The associated value of the enum case if `self` is `.ok`.
+            ///
+            /// - Throws: An error if `self` is not `.ok`.
+            /// - SeeAlso: `.ok`.
+            public var ok: Operations.InstallCloning.Output.Ok {
+                get throws {
+                    switch self {
+                    case let .ok(response):
+                        return response
+                    default:
+                        try throwUnexpectedResponseStatus(
+                            expectedStatus: "ok",
+                            response: self
+                        )
+                    }
+                }
+            }
+            /// Undocumented response.
+            ///
+            /// A response with a code that is not documented in the OpenAPI document.
+            case undocumented(statusCode: Swift.Int, OpenAPIRuntime.UndocumentedPayload)
+        }
+        @frozen public enum AcceptableContentType: AcceptableProtocol {
+            case json
+            case other(Swift.String)
+            public init?(rawValue: Swift.String) {
+                switch rawValue.lowercased() {
+                case "application/json":
+                    self = .json
+                default:
+                    self = .other(rawValue)
+                }
+            }
+            public var rawValue: Swift.String {
+                switch self {
+                case let .other(string):
+                    return string
+                case .json:
+                    return "application/json"
+                }
+            }
+            public static var allCases: [Self] {
+                [
+                    .json
+                ]
+            }
+        }
+    }
+    /// Remove voice cloning (#1319)
+    ///
+    /// Deletes its program and model; the voices made are kept and read in their languages' automatic voices until it's installed again. Admins only (contract 1.160).
+    ///
+    /// - Remark: HTTP `DELETE /api/v1/speech/cloning`.
+    /// - Remark: Generated from `#/paths//api/v1/speech/cloning/delete(removeCloning)`.
+    public enum RemoveCloning {
+        public static let id: Swift.String = "removeCloning"
+        public struct Input: Sendable, Hashable {
+            /// - Remark: Generated from `#/paths/api/v1/speech/cloning/DELETE/header`.
+            public struct Headers: Sendable, Hashable {
+                public var accept: [OpenAPIRuntime.AcceptHeaderContentType<Operations.RemoveCloning.AcceptableContentType>]
+                /// Creates a new `Headers`.
+                ///
+                /// - Parameters:
+                ///   - accept:
+                public init(accept: [OpenAPIRuntime.AcceptHeaderContentType<Operations.RemoveCloning.AcceptableContentType>] = .defaultValues()) {
+                    self.accept = accept
+                }
+            }
+            public var headers: Operations.RemoveCloning.Input.Headers
+            /// Creates a new `Input`.
+            ///
+            /// - Parameters:
+            ///   - headers:
+            public init(headers: Operations.RemoveCloning.Input.Headers = .init()) {
+                self.headers = headers
+            }
+        }
+        @frozen public enum Output: Sendable, Hashable {
+            public struct Ok: Sendable, Hashable {
+                /// - Remark: Generated from `#/paths/api/v1/speech/cloning/DELETE/responses/200/content`.
+                @frozen public enum Body: Sendable, Hashable {
+                    /// - Remark: Generated from `#/paths/api/v1/speech/cloning/DELETE/responses/200/content/application\/json`.
+                    case json(Components.Schemas.VoiceSettings)
+                    /// The associated value of the enum case if `self` is `.json`.
+                    ///
+                    /// - Throws: An error if `self` is not `.json`.
+                    /// - SeeAlso: `.json`.
+                    public var json: Components.Schemas.VoiceSettings {
+                        get throws {
+                            switch self {
+                            case let .json(body):
+                                return body
+                            }
+                        }
+                    }
+                }
+                /// Received HTTP response body
+                public var body: Operations.RemoveCloning.Output.Ok.Body
+                /// Creates a new `Ok`.
+                ///
+                /// - Parameters:
+                ///   - body: Received HTTP response body
+                public init(body: Operations.RemoveCloning.Output.Ok.Body) {
+                    self.body = body
+                }
+            }
+            /// The Voice settings
+            ///
+            /// - Remark: Generated from `#/paths//api/v1/speech/cloning/delete(removeCloning)/responses/200`.
+            ///
+            /// HTTP response code: `200 ok`.
+            case ok(Operations.RemoveCloning.Output.Ok)
+            /// The associated value of the enum case if `self` is `.ok`.
+            ///
+            /// - Throws: An error if `self` is not `.ok`.
+            /// - SeeAlso: `.ok`.
+            public var ok: Operations.RemoveCloning.Output.Ok {
+                get throws {
+                    switch self {
+                    case let .ok(response):
+                        return response
+                    default:
+                        try throwUnexpectedResponseStatus(
+                            expectedStatus: "ok",
+                            response: self
+                        )
+                    }
+                }
+            }
+            /// Undocumented response.
+            ///
+            /// A response with a code that is not documented in the OpenAPI document.
+            case undocumented(statusCode: Swift.Int, OpenAPIRuntime.UndocumentedPayload)
+        }
+        @frozen public enum AcceptableContentType: AcceptableProtocol {
+            case json
+            case other(Swift.String)
+            public init?(rawValue: Swift.String) {
+                switch rawValue.lowercased() {
+                case "application/json":
+                    self = .json
+                default:
+                    self = .other(rawValue)
+                }
+            }
+            public var rawValue: Swift.String {
+                switch self {
+                case let .other(string):
+                    return string
+                case .json:
+                    return "application/json"
+                }
+            }
+            public static var allCases: [Self] {
+                [
+                    .json
+                ]
+            }
+        }
+    }
+    /// Make a voice from a recording (#1319)
+    ///
+    /// audio is a 16-bit PCM WAV of one person speaking, 3 to 60 seconds, as base64; the first 20 seconds are kept, in mono at 24 kHz. The voice is then a choice for every language cloning speaks. Admins only (contract 1.160).
+    ///
+    /// - Remark: HTTP `POST /api/v1/speech/cloned-voices`.
+    /// - Remark: Generated from `#/paths//api/v1/speech/cloned-voices/post(addClonedVoice)`.
+    public enum AddClonedVoice {
+        public static let id: Swift.String = "addClonedVoice"
+        public struct Input: Sendable, Hashable {
+            /// - Remark: Generated from `#/paths/api/v1/speech/cloned-voices/POST/header`.
+            public struct Headers: Sendable, Hashable {
+                public var accept: [OpenAPIRuntime.AcceptHeaderContentType<Operations.AddClonedVoice.AcceptableContentType>]
+                /// Creates a new `Headers`.
+                ///
+                /// - Parameters:
+                ///   - accept:
+                public init(accept: [OpenAPIRuntime.AcceptHeaderContentType<Operations.AddClonedVoice.AcceptableContentType>] = .defaultValues()) {
+                    self.accept = accept
+                }
+            }
+            public var headers: Operations.AddClonedVoice.Input.Headers
+            /// - Remark: Generated from `#/paths/api/v1/speech/cloned-voices/POST/requestBody`.
+            @frozen public enum Body: Sendable, Hashable {
+                /// - Remark: Generated from `#/paths/api/v1/speech/cloned-voices/POST/requestBody/json`.
+                public struct JsonPayload: Codable, Hashable, Sendable {
+                    /// - Remark: Generated from `#/paths/api/v1/speech/cloned-voices/POST/requestBody/json/name`.
+                    public var name: Swift.String
+                    /// - Remark: Generated from `#/paths/api/v1/speech/cloned-voices/POST/requestBody/json/audio`.
+                    public var audio: OpenAPIRuntime.Base64EncodedData
+                    /// Creates a new `JsonPayload`.
+                    ///
+                    /// - Parameters:
+                    ///   - name:
+                    ///   - audio:
+                    public init(
+                        name: Swift.String,
+                        audio: OpenAPIRuntime.Base64EncodedData
+                    ) {
+                        self.name = name
+                        self.audio = audio
+                    }
+                    public enum CodingKeys: String, CodingKey {
+                        case name
+                        case audio
+                    }
+                }
+                /// - Remark: Generated from `#/paths/api/v1/speech/cloned-voices/POST/requestBody/content/application\/json`.
+                case json(Operations.AddClonedVoice.Input.Body.JsonPayload)
+            }
+            public var body: Operations.AddClonedVoice.Input.Body
+            /// Creates a new `Input`.
+            ///
+            /// - Parameters:
+            ///   - headers:
+            ///   - body:
+            public init(
+                headers: Operations.AddClonedVoice.Input.Headers = .init(),
+                body: Operations.AddClonedVoice.Input.Body
+            ) {
+                self.headers = headers
+                self.body = body
+            }
+        }
+        @frozen public enum Output: Sendable, Hashable {
+            public struct Ok: Sendable, Hashable {
+                /// - Remark: Generated from `#/paths/api/v1/speech/cloned-voices/POST/responses/200/content`.
+                @frozen public enum Body: Sendable, Hashable {
+                    /// - Remark: Generated from `#/paths/api/v1/speech/cloned-voices/POST/responses/200/content/application\/json`.
+                    case json(Components.Schemas.VoiceSettings)
+                    /// The associated value of the enum case if `self` is `.json`.
+                    ///
+                    /// - Throws: An error if `self` is not `.json`.
+                    /// - SeeAlso: `.json`.
+                    public var json: Components.Schemas.VoiceSettings {
+                        get throws {
+                            switch self {
+                            case let .json(body):
+                                return body
+                            }
+                        }
+                    }
+                }
+                /// Received HTTP response body
+                public var body: Operations.AddClonedVoice.Output.Ok.Body
+                /// Creates a new `Ok`.
+                ///
+                /// - Parameters:
+                ///   - body: Received HTTP response body
+                public init(body: Operations.AddClonedVoice.Output.Ok.Body) {
+                    self.body = body
+                }
+            }
+            /// The Voice settings
+            ///
+            /// - Remark: Generated from `#/paths//api/v1/speech/cloned-voices/post(addClonedVoice)/responses/200`.
+            ///
+            /// HTTP response code: `200 ok`.
+            case ok(Operations.AddClonedVoice.Output.Ok)
+            /// The associated value of the enum case if `self` is `.ok`.
+            ///
+            /// - Throws: An error if `self` is not `.ok`.
+            /// - SeeAlso: `.ok`.
+            public var ok: Operations.AddClonedVoice.Output.Ok {
+                get throws {
+                    switch self {
+                    case let .ok(response):
+                        return response
+                    default:
+                        try throwUnexpectedResponseStatus(
+                            expectedStatus: "ok",
+                            response: self
+                        )
+                    }
+                }
+            }
+            public struct BadRequest: Sendable, Hashable {
+                /// - Remark: Generated from `#/paths/api/v1/speech/cloned-voices/POST/responses/400/content`.
+                @frozen public enum Body: Sendable, Hashable {
+                    /// - Remark: Generated from `#/paths/api/v1/speech/cloned-voices/POST/responses/400/content/application\/json`.
+                    case json(Components.Schemas._Error)
+                    /// The associated value of the enum case if `self` is `.json`.
+                    ///
+                    /// - Throws: An error if `self` is not `.json`.
+                    /// - SeeAlso: `.json`.
+                    public var json: Components.Schemas._Error {
+                        get throws {
+                            switch self {
+                            case let .json(body):
+                                return body
+                            }
+                        }
+                    }
+                }
+                /// Received HTTP response body
+                public var body: Operations.AddClonedVoice.Output.BadRequest.Body
+                /// Creates a new `BadRequest`.
+                ///
+                /// - Parameters:
+                ///   - body: Received HTTP response body
+                public init(body: Operations.AddClonedVoice.Output.BadRequest.Body) {
+                    self.body = body
+                }
+            }
+            /// INVALID_AUDIO or INVALID_CLONED_VOICE
+            ///
+            /// - Remark: Generated from `#/paths//api/v1/speech/cloned-voices/post(addClonedVoice)/responses/400`.
+            ///
+            /// HTTP response code: `400 badRequest`.
+            case badRequest(Operations.AddClonedVoice.Output.BadRequest)
+            /// The associated value of the enum case if `self` is `.badRequest`.
+            ///
+            /// - Throws: An error if `self` is not `.badRequest`.
+            /// - SeeAlso: `.badRequest`.
+            public var badRequest: Operations.AddClonedVoice.Output.BadRequest {
+                get throws {
+                    switch self {
+                    case let .badRequest(response):
+                        return response
+                    default:
+                        try throwUnexpectedResponseStatus(
+                            expectedStatus: "badRequest",
+                            response: self
+                        )
+                    }
+                }
+            }
+            /// Undocumented response.
+            ///
+            /// A response with a code that is not documented in the OpenAPI document.
+            case undocumented(statusCode: Swift.Int, OpenAPIRuntime.UndocumentedPayload)
+        }
+        @frozen public enum AcceptableContentType: AcceptableProtocol {
+            case json
+            case other(Swift.String)
+            public init?(rawValue: Swift.String) {
+                switch rawValue.lowercased() {
+                case "application/json":
+                    self = .json
+                default:
+                    self = .other(rawValue)
+                }
+            }
+            public var rawValue: Swift.String {
+                switch self {
+                case let .other(string):
+                    return string
+                case .json:
+                    return "application/json"
+                }
+            }
+            public static var allCases: [Self] {
+                [
+                    .json
+                ]
+            }
+        }
+    }
+    /// Delete a voice made from a recording (#1319)
+    ///
+    /// Deletes the voice and its recording; a language set to it goes back to automatic. Admins only (contract 1.160).
+    ///
+    /// - Remark: HTTP `DELETE /api/v1/speech/cloned-voices/{id}`.
+    /// - Remark: Generated from `#/paths//api/v1/speech/cloned-voices/{id}/delete(removeClonedVoice)`.
+    public enum RemoveClonedVoice {
+        public static let id: Swift.String = "removeClonedVoice"
+        public struct Input: Sendable, Hashable {
+            /// - Remark: Generated from `#/paths/api/v1/speech/cloned-voices/{id}/DELETE/path`.
+            public struct Path: Sendable, Hashable {
+                /// - Remark: Generated from `#/paths/api/v1/speech/cloned-voices/{id}/DELETE/path/id`.
+                public var id: Swift.String
+                /// Creates a new `Path`.
+                ///
+                /// - Parameters:
+                ///   - id:
+                public init(id: Swift.String) {
+                    self.id = id
+                }
+            }
+            public var path: Operations.RemoveClonedVoice.Input.Path
+            /// - Remark: Generated from `#/paths/api/v1/speech/cloned-voices/{id}/DELETE/header`.
+            public struct Headers: Sendable, Hashable {
+                public var accept: [OpenAPIRuntime.AcceptHeaderContentType<Operations.RemoveClonedVoice.AcceptableContentType>]
+                /// Creates a new `Headers`.
+                ///
+                /// - Parameters:
+                ///   - accept:
+                public init(accept: [OpenAPIRuntime.AcceptHeaderContentType<Operations.RemoveClonedVoice.AcceptableContentType>] = .defaultValues()) {
+                    self.accept = accept
+                }
+            }
+            public var headers: Operations.RemoveClonedVoice.Input.Headers
+            /// Creates a new `Input`.
+            ///
+            /// - Parameters:
+            ///   - path:
+            ///   - headers:
+            public init(
+                path: Operations.RemoveClonedVoice.Input.Path,
+                headers: Operations.RemoveClonedVoice.Input.Headers = .init()
+            ) {
+                self.path = path
+                self.headers = headers
+            }
+        }
+        @frozen public enum Output: Sendable, Hashable {
+            public struct Ok: Sendable, Hashable {
+                /// - Remark: Generated from `#/paths/api/v1/speech/cloned-voices/{id}/DELETE/responses/200/content`.
+                @frozen public enum Body: Sendable, Hashable {
+                    /// - Remark: Generated from `#/paths/api/v1/speech/cloned-voices/{id}/DELETE/responses/200/content/application\/json`.
+                    case json(Components.Schemas.VoiceSettings)
+                    /// The associated value of the enum case if `self` is `.json`.
+                    ///
+                    /// - Throws: An error if `self` is not `.json`.
+                    /// - SeeAlso: `.json`.
+                    public var json: Components.Schemas.VoiceSettings {
+                        get throws {
+                            switch self {
+                            case let .json(body):
+                                return body
+                            }
+                        }
+                    }
+                }
+                /// Received HTTP response body
+                public var body: Operations.RemoveClonedVoice.Output.Ok.Body
+                /// Creates a new `Ok`.
+                ///
+                /// - Parameters:
+                ///   - body: Received HTTP response body
+                public init(body: Operations.RemoveClonedVoice.Output.Ok.Body) {
+                    self.body = body
+                }
+            }
+            /// The Voice settings
+            ///
+            /// - Remark: Generated from `#/paths//api/v1/speech/cloned-voices/{id}/delete(removeClonedVoice)/responses/200`.
+            ///
+            /// HTTP response code: `200 ok`.
+            case ok(Operations.RemoveClonedVoice.Output.Ok)
+            /// The associated value of the enum case if `self` is `.ok`.
+            ///
+            /// - Throws: An error if `self` is not `.ok`.
+            /// - SeeAlso: `.ok`.
+            public var ok: Operations.RemoveClonedVoice.Output.Ok {
+                get throws {
+                    switch self {
+                    case let .ok(response):
+                        return response
+                    default:
+                        try throwUnexpectedResponseStatus(
+                            expectedStatus: "ok",
+                            response: self
+                        )
+                    }
+                }
+            }
+            public struct NotFound: Sendable, Hashable {
+                /// - Remark: Generated from `#/paths/api/v1/speech/cloned-voices/{id}/DELETE/responses/404/content`.
+                @frozen public enum Body: Sendable, Hashable {
+                    /// - Remark: Generated from `#/paths/api/v1/speech/cloned-voices/{id}/DELETE/responses/404/content/application\/json`.
+                    case json(Components.Schemas._Error)
+                    /// The associated value of the enum case if `self` is `.json`.
+                    ///
+                    /// - Throws: An error if `self` is not `.json`.
+                    /// - SeeAlso: `.json`.
+                    public var json: Components.Schemas._Error {
+                        get throws {
+                            switch self {
+                            case let .json(body):
+                                return body
+                            }
+                        }
+                    }
+                }
+                /// Received HTTP response body
+                public var body: Operations.RemoveClonedVoice.Output.NotFound.Body
+                /// Creates a new `NotFound`.
+                ///
+                /// - Parameters:
+                ///   - body: Received HTTP response body
+                public init(body: Operations.RemoveClonedVoice.Output.NotFound.Body) {
+                    self.body = body
+                }
+            }
+            /// NOT_FOUND
+            ///
+            /// - Remark: Generated from `#/paths//api/v1/speech/cloned-voices/{id}/delete(removeClonedVoice)/responses/404`.
+            ///
+            /// HTTP response code: `404 notFound`.
+            case notFound(Operations.RemoveClonedVoice.Output.NotFound)
+            /// The associated value of the enum case if `self` is `.notFound`.
+            ///
+            /// - Throws: An error if `self` is not `.notFound`.
+            /// - SeeAlso: `.notFound`.
+            public var notFound: Operations.RemoveClonedVoice.Output.NotFound {
+                get throws {
+                    switch self {
+                    case let .notFound(response):
+                        return response
+                    default:
+                        try throwUnexpectedResponseStatus(
+                            expectedStatus: "notFound",
                             response: self
                         )
                     }
@@ -68582,16 +73045,32 @@ public enum Operations {
                 /// - Remark: Generated from `#/paths/api/v1/web-apis/preview/POST/requestBody/json`.
                 public struct JsonPayload: Codable, Hashable, Sendable {
                     /// - Remark: Generated from `#/paths/api/v1/web-apis/preview/POST/requestBody/json/openapi`.
-                    public var openapi: Swift.String
+                    public var openapi: Swift.String?
+                    /// Where to read the description instead
+                    ///
+                    /// - Remark: Generated from `#/paths/api/v1/web-apis/preview/POST/requestBody/json/openapi_url`.
+                    public var openapiUrl: Swift.String?
+                    /// - Remark: Generated from `#/paths/api/v1/web-apis/preview/POST/requestBody/json/local_network`.
+                    public var localNetwork: Swift.Bool?
                     /// Creates a new `JsonPayload`.
                     ///
                     /// - Parameters:
                     ///   - openapi:
-                    public init(openapi: Swift.String) {
+                    ///   - openapiUrl: Where to read the description instead
+                    ///   - localNetwork:
+                    public init(
+                        openapi: Swift.String? = nil,
+                        openapiUrl: Swift.String? = nil,
+                        localNetwork: Swift.Bool? = nil
+                    ) {
                         self.openapi = openapi
+                        self.openapiUrl = openapiUrl
+                        self.localNetwork = localNetwork
                     }
                     public enum CodingKeys: String, CodingKey {
                         case openapi
+                        case openapiUrl = "openapi_url"
+                        case localNetwork = "local_network"
                     }
                 }
                 /// - Remark: Generated from `#/paths/api/v1/web-apis/preview/POST/requestBody/content/application\/json`.
@@ -68709,6 +73188,557 @@ public enum Operations {
                     default:
                         try throwUnexpectedResponseStatus(
                             expectedStatus: "badRequest",
+                            response: self
+                        )
+                    }
+                }
+            }
+            /// Undocumented response.
+            ///
+            /// A response with a code that is not documented in the OpenAPI document.
+            case undocumented(statusCode: Swift.Int, OpenAPIRuntime.UndocumentedPayload)
+        }
+        @frozen public enum AcceptableContentType: AcceptableProtocol {
+            case json
+            case other(Swift.String)
+            public init?(rawValue: Swift.String) {
+                switch rawValue.lowercased() {
+                case "application/json":
+                    self = .json
+                default:
+                    self = .other(rawValue)
+                }
+            }
+            public var rawValue: Swift.String {
+                switch self {
+                case let .other(string):
+                    return string
+                case .json:
+                    return "application/json"
+                }
+            }
+            public static var allCases: [Self] {
+                [
+                    .json
+                ]
+            }
+        }
+    }
+    /// Where the provider sends the Admin's browser back after signing in to a web API (#1593); Admin. Redirects to Tools.
+    ///
+    /// - Remark: HTTP `GET /api/v1/web-apis/oauth/callback`.
+    /// - Remark: Generated from `#/paths//api/v1/web-apis/oauth/callback/get(webAPISignInCallback)`.
+    public enum WebAPISignInCallback {
+        public static let id: Swift.String = "webAPISignInCallback"
+        public struct Input: Sendable, Hashable {
+            /// - Remark: Generated from `#/paths/api/v1/web-apis/oauth/callback/GET/query`.
+            public struct Query: Sendable, Hashable {
+                /// - Remark: Generated from `#/paths/api/v1/web-apis/oauth/callback/GET/query/state`.
+                public var state: Swift.String?
+                /// - Remark: Generated from `#/paths/api/v1/web-apis/oauth/callback/GET/query/code`.
+                public var code: Swift.String?
+                /// - Remark: Generated from `#/paths/api/v1/web-apis/oauth/callback/GET/query/error`.
+                public var error: Swift.String?
+                /// Creates a new `Query`.
+                ///
+                /// - Parameters:
+                ///   - state:
+                ///   - code:
+                ///   - error:
+                public init(
+                    state: Swift.String? = nil,
+                    code: Swift.String? = nil,
+                    error: Swift.String? = nil
+                ) {
+                    self.state = state
+                    self.code = code
+                    self.error = error
+                }
+            }
+            public var query: Operations.WebAPISignInCallback.Input.Query
+            /// Creates a new `Input`.
+            ///
+            /// - Parameters:
+            ///   - query:
+            public init(query: Operations.WebAPISignInCallback.Input.Query = .init()) {
+                self.query = query
+            }
+        }
+        @frozen public enum Output: Sendable, Hashable {
+            public struct SeeOther: Sendable, Hashable {
+                /// Creates a new `SeeOther`.
+                public init() {}
+            }
+            /// Back to Tools, with signed_in or sign_in_error
+            ///
+            /// - Remark: Generated from `#/paths//api/v1/web-apis/oauth/callback/get(webAPISignInCallback)/responses/303`.
+            ///
+            /// HTTP response code: `303 seeOther`.
+            case seeOther(Operations.WebAPISignInCallback.Output.SeeOther)
+            /// Back to Tools, with signed_in or sign_in_error
+            ///
+            /// - Remark: Generated from `#/paths//api/v1/web-apis/oauth/callback/get(webAPISignInCallback)/responses/303`.
+            ///
+            /// HTTP response code: `303 seeOther`.
+            public static var seeOther: Self {
+                .seeOther(.init())
+            }
+            /// The associated value of the enum case if `self` is `.seeOther`.
+            ///
+            /// - Throws: An error if `self` is not `.seeOther`.
+            /// - SeeAlso: `.seeOther`.
+            public var seeOther: Operations.WebAPISignInCallback.Output.SeeOther {
+                get throws {
+                    switch self {
+                    case let .seeOther(response):
+                        return response
+                    default:
+                        try throwUnexpectedResponseStatus(
+                            expectedStatus: "seeOther",
+                            response: self
+                        )
+                    }
+                }
+            }
+            /// Undocumented response.
+            ///
+            /// A response with a code that is not documented in the OpenAPI document.
+            case undocumented(statusCode: Swift.Int, OpenAPIRuntime.UndocumentedPayload)
+        }
+    }
+    /// Start signing in to a web API that uses OAuth's authorization code grant (#1593); Admin
+    ///
+    /// - Remark: HTTP `POST /api/v1/web-apis/{id}/oauth/start`.
+    /// - Remark: Generated from `#/paths//api/v1/web-apis/{id}/oauth/start/post(startWebAPISignIn)`.
+    public enum StartWebAPISignIn {
+        public static let id: Swift.String = "startWebAPISignIn"
+        public struct Input: Sendable, Hashable {
+            /// - Remark: Generated from `#/paths/api/v1/web-apis/{id}/oauth/start/POST/path`.
+            public struct Path: Sendable, Hashable {
+                /// - Remark: Generated from `#/paths/api/v1/web-apis/{id}/oauth/start/POST/path/id`.
+                public var id: Swift.String
+                /// Creates a new `Path`.
+                ///
+                /// - Parameters:
+                ///   - id:
+                public init(id: Swift.String) {
+                    self.id = id
+                }
+            }
+            public var path: Operations.StartWebAPISignIn.Input.Path
+            /// - Remark: Generated from `#/paths/api/v1/web-apis/{id}/oauth/start/POST/header`.
+            public struct Headers: Sendable, Hashable {
+                public var accept: [OpenAPIRuntime.AcceptHeaderContentType<Operations.StartWebAPISignIn.AcceptableContentType>]
+                /// Creates a new `Headers`.
+                ///
+                /// - Parameters:
+                ///   - accept:
+                public init(accept: [OpenAPIRuntime.AcceptHeaderContentType<Operations.StartWebAPISignIn.AcceptableContentType>] = .defaultValues()) {
+                    self.accept = accept
+                }
+            }
+            public var headers: Operations.StartWebAPISignIn.Input.Headers
+            /// Creates a new `Input`.
+            ///
+            /// - Parameters:
+            ///   - path:
+            ///   - headers:
+            public init(
+                path: Operations.StartWebAPISignIn.Input.Path,
+                headers: Operations.StartWebAPISignIn.Input.Headers = .init()
+            ) {
+                self.path = path
+                self.headers = headers
+            }
+        }
+        @frozen public enum Output: Sendable, Hashable {
+            public struct Ok: Sendable, Hashable {
+                /// - Remark: Generated from `#/paths/api/v1/web-apis/{id}/oauth/start/POST/responses/200/content`.
+                @frozen public enum Body: Sendable, Hashable {
+                    /// - Remark: Generated from `#/paths/api/v1/web-apis/{id}/oauth/start/POST/responses/200/content/application\/json`.
+                    case json(Components.Schemas.WebAPISignIn)
+                    /// The associated value of the enum case if `self` is `.json`.
+                    ///
+                    /// - Throws: An error if `self` is not `.json`.
+                    /// - SeeAlso: `.json`.
+                    public var json: Components.Schemas.WebAPISignIn {
+                        get throws {
+                            switch self {
+                            case let .json(body):
+                                return body
+                            }
+                        }
+                    }
+                }
+                /// Received HTTP response body
+                public var body: Operations.StartWebAPISignIn.Output.Ok.Body
+                /// Creates a new `Ok`.
+                ///
+                /// - Parameters:
+                ///   - body: Received HTTP response body
+                public init(body: Operations.StartWebAPISignIn.Output.Ok.Body) {
+                    self.body = body
+                }
+            }
+            /// Where to send the browser
+            ///
+            /// - Remark: Generated from `#/paths//api/v1/web-apis/{id}/oauth/start/post(startWebAPISignIn)/responses/200`.
+            ///
+            /// HTTP response code: `200 ok`.
+            case ok(Operations.StartWebAPISignIn.Output.Ok)
+            /// The associated value of the enum case if `self` is `.ok`.
+            ///
+            /// - Throws: An error if `self` is not `.ok`.
+            /// - SeeAlso: `.ok`.
+            public var ok: Operations.StartWebAPISignIn.Output.Ok {
+                get throws {
+                    switch self {
+                    case let .ok(response):
+                        return response
+                    default:
+                        try throwUnexpectedResponseStatus(
+                            expectedStatus: "ok",
+                            response: self
+                        )
+                    }
+                }
+            }
+            public struct BadRequest: Sendable, Hashable {
+                /// - Remark: Generated from `#/paths/api/v1/web-apis/{id}/oauth/start/POST/responses/400/content`.
+                @frozen public enum Body: Sendable, Hashable {
+                    /// - Remark: Generated from `#/paths/api/v1/web-apis/{id}/oauth/start/POST/responses/400/content/application\/json`.
+                    case json(Components.Schemas._Error)
+                    /// The associated value of the enum case if `self` is `.json`.
+                    ///
+                    /// - Throws: An error if `self` is not `.json`.
+                    /// - SeeAlso: `.json`.
+                    public var json: Components.Schemas._Error {
+                        get throws {
+                            switch self {
+                            case let .json(body):
+                                return body
+                            }
+                        }
+                    }
+                }
+                /// Received HTTP response body
+                public var body: Operations.StartWebAPISignIn.Output.BadRequest.Body
+                /// Creates a new `BadRequest`.
+                ///
+                /// - Parameters:
+                ///   - body: Received HTTP response body
+                public init(body: Operations.StartWebAPISignIn.Output.BadRequest.Body) {
+                    self.body = body
+                }
+            }
+            /// The API doesn't sign in in the browser
+            ///
+            /// - Remark: Generated from `#/paths//api/v1/web-apis/{id}/oauth/start/post(startWebAPISignIn)/responses/400`.
+            ///
+            /// HTTP response code: `400 badRequest`.
+            case badRequest(Operations.StartWebAPISignIn.Output.BadRequest)
+            /// The associated value of the enum case if `self` is `.badRequest`.
+            ///
+            /// - Throws: An error if `self` is not `.badRequest`.
+            /// - SeeAlso: `.badRequest`.
+            public var badRequest: Operations.StartWebAPISignIn.Output.BadRequest {
+                get throws {
+                    switch self {
+                    case let .badRequest(response):
+                        return response
+                    default:
+                        try throwUnexpectedResponseStatus(
+                            expectedStatus: "badRequest",
+                            response: self
+                        )
+                    }
+                }
+            }
+            public struct NotFound: Sendable, Hashable {
+                /// - Remark: Generated from `#/paths/api/v1/web-apis/{id}/oauth/start/POST/responses/404/content`.
+                @frozen public enum Body: Sendable, Hashable {
+                    /// - Remark: Generated from `#/paths/api/v1/web-apis/{id}/oauth/start/POST/responses/404/content/application\/json`.
+                    case json(Components.Schemas._Error)
+                    /// The associated value of the enum case if `self` is `.json`.
+                    ///
+                    /// - Throws: An error if `self` is not `.json`.
+                    /// - SeeAlso: `.json`.
+                    public var json: Components.Schemas._Error {
+                        get throws {
+                            switch self {
+                            case let .json(body):
+                                return body
+                            }
+                        }
+                    }
+                }
+                /// Received HTTP response body
+                public var body: Operations.StartWebAPISignIn.Output.NotFound.Body
+                /// Creates a new `NotFound`.
+                ///
+                /// - Parameters:
+                ///   - body: Received HTTP response body
+                public init(body: Operations.StartWebAPISignIn.Output.NotFound.Body) {
+                    self.body = body
+                }
+            }
+            /// Not found
+            ///
+            /// - Remark: Generated from `#/paths//api/v1/web-apis/{id}/oauth/start/post(startWebAPISignIn)/responses/404`.
+            ///
+            /// HTTP response code: `404 notFound`.
+            case notFound(Operations.StartWebAPISignIn.Output.NotFound)
+            /// The associated value of the enum case if `self` is `.notFound`.
+            ///
+            /// - Throws: An error if `self` is not `.notFound`.
+            /// - SeeAlso: `.notFound`.
+            public var notFound: Operations.StartWebAPISignIn.Output.NotFound {
+                get throws {
+                    switch self {
+                    case let .notFound(response):
+                        return response
+                    default:
+                        try throwUnexpectedResponseStatus(
+                            expectedStatus: "notFound",
+                            response: self
+                        )
+                    }
+                }
+            }
+            /// Undocumented response.
+            ///
+            /// A response with a code that is not documented in the OpenAPI document.
+            case undocumented(statusCode: Swift.Int, OpenAPIRuntime.UndocumentedPayload)
+        }
+        @frozen public enum AcceptableContentType: AcceptableProtocol {
+            case json
+            case other(Swift.String)
+            public init?(rawValue: Swift.String) {
+                switch rawValue.lowercased() {
+                case "application/json":
+                    self = .json
+                default:
+                    self = .other(rawValue)
+                }
+            }
+            public var rawValue: Swift.String {
+                switch self {
+                case let .other(string):
+                    return string
+                case .json:
+                    return "application/json"
+                }
+            }
+            public static var allCases: [Self] {
+                [
+                    .json
+                ]
+            }
+        }
+    }
+    /// Change an added web API (name, address, key, which operations only read)
+    ///
+    /// - Remark: HTTP `PATCH /api/v1/web-apis/{id}`.
+    /// - Remark: Generated from `#/paths//api/v1/web-apis/{id}/patch(updateWebAPI)`.
+    public enum UpdateWebAPI {
+        public static let id: Swift.String = "updateWebAPI"
+        public struct Input: Sendable, Hashable {
+            /// - Remark: Generated from `#/paths/api/v1/web-apis/{id}/PATCH/path`.
+            public struct Path: Sendable, Hashable {
+                /// - Remark: Generated from `#/paths/api/v1/web-apis/{id}/PATCH/path/id`.
+                public var id: Swift.String
+                /// Creates a new `Path`.
+                ///
+                /// - Parameters:
+                ///   - id:
+                public init(id: Swift.String) {
+                    self.id = id
+                }
+            }
+            public var path: Operations.UpdateWebAPI.Input.Path
+            /// - Remark: Generated from `#/paths/api/v1/web-apis/{id}/PATCH/header`.
+            public struct Headers: Sendable, Hashable {
+                public var accept: [OpenAPIRuntime.AcceptHeaderContentType<Operations.UpdateWebAPI.AcceptableContentType>]
+                /// Creates a new `Headers`.
+                ///
+                /// - Parameters:
+                ///   - accept:
+                public init(accept: [OpenAPIRuntime.AcceptHeaderContentType<Operations.UpdateWebAPI.AcceptableContentType>] = .defaultValues()) {
+                    self.accept = accept
+                }
+            }
+            public var headers: Operations.UpdateWebAPI.Input.Headers
+            /// - Remark: Generated from `#/paths/api/v1/web-apis/{id}/PATCH/requestBody`.
+            @frozen public enum Body: Sendable, Hashable {
+                /// - Remark: Generated from `#/paths/api/v1/web-apis/{id}/PATCH/requestBody/content/application\/json`.
+                case json(Components.Schemas.WebAPIPatch)
+            }
+            public var body: Operations.UpdateWebAPI.Input.Body
+            /// Creates a new `Input`.
+            ///
+            /// - Parameters:
+            ///   - path:
+            ///   - headers:
+            ///   - body:
+            public init(
+                path: Operations.UpdateWebAPI.Input.Path,
+                headers: Operations.UpdateWebAPI.Input.Headers = .init(),
+                body: Operations.UpdateWebAPI.Input.Body
+            ) {
+                self.path = path
+                self.headers = headers
+                self.body = body
+            }
+        }
+        @frozen public enum Output: Sendable, Hashable {
+            public struct Ok: Sendable, Hashable {
+                /// - Remark: Generated from `#/paths/api/v1/web-apis/{id}/PATCH/responses/200/content`.
+                @frozen public enum Body: Sendable, Hashable {
+                    /// - Remark: Generated from `#/paths/api/v1/web-apis/{id}/PATCH/responses/200/content/application\/json`.
+                    case json(Components.Schemas.WebAPI)
+                    /// The associated value of the enum case if `self` is `.json`.
+                    ///
+                    /// - Throws: An error if `self` is not `.json`.
+                    /// - SeeAlso: `.json`.
+                    public var json: Components.Schemas.WebAPI {
+                        get throws {
+                            switch self {
+                            case let .json(body):
+                                return body
+                            }
+                        }
+                    }
+                }
+                /// Received HTTP response body
+                public var body: Operations.UpdateWebAPI.Output.Ok.Body
+                /// Creates a new `Ok`.
+                ///
+                /// - Parameters:
+                ///   - body: Received HTTP response body
+                public init(body: Operations.UpdateWebAPI.Output.Ok.Body) {
+                    self.body = body
+                }
+            }
+            /// The changed API
+            ///
+            /// - Remark: Generated from `#/paths//api/v1/web-apis/{id}/patch(updateWebAPI)/responses/200`.
+            ///
+            /// HTTP response code: `200 ok`.
+            case ok(Operations.UpdateWebAPI.Output.Ok)
+            /// The associated value of the enum case if `self` is `.ok`.
+            ///
+            /// - Throws: An error if `self` is not `.ok`.
+            /// - SeeAlso: `.ok`.
+            public var ok: Operations.UpdateWebAPI.Output.Ok {
+                get throws {
+                    switch self {
+                    case let .ok(response):
+                        return response
+                    default:
+                        try throwUnexpectedResponseStatus(
+                            expectedStatus: "ok",
+                            response: self
+                        )
+                    }
+                }
+            }
+            public struct BadRequest: Sendable, Hashable {
+                /// - Remark: Generated from `#/paths/api/v1/web-apis/{id}/PATCH/responses/400/content`.
+                @frozen public enum Body: Sendable, Hashable {
+                    /// - Remark: Generated from `#/paths/api/v1/web-apis/{id}/PATCH/responses/400/content/application\/json`.
+                    case json(Components.Schemas._Error)
+                    /// The associated value of the enum case if `self` is `.json`.
+                    ///
+                    /// - Throws: An error if `self` is not `.json`.
+                    /// - SeeAlso: `.json`.
+                    public var json: Components.Schemas._Error {
+                        get throws {
+                            switch self {
+                            case let .json(body):
+                                return body
+                            }
+                        }
+                    }
+                }
+                /// Received HTTP response body
+                public var body: Operations.UpdateWebAPI.Output.BadRequest.Body
+                /// Creates a new `BadRequest`.
+                ///
+                /// - Parameters:
+                ///   - body: Received HTTP response body
+                public init(body: Operations.UpdateWebAPI.Output.BadRequest.Body) {
+                    self.body = body
+                }
+            }
+            /// Not a change Toskar can make
+            ///
+            /// - Remark: Generated from `#/paths//api/v1/web-apis/{id}/patch(updateWebAPI)/responses/400`.
+            ///
+            /// HTTP response code: `400 badRequest`.
+            case badRequest(Operations.UpdateWebAPI.Output.BadRequest)
+            /// The associated value of the enum case if `self` is `.badRequest`.
+            ///
+            /// - Throws: An error if `self` is not `.badRequest`.
+            /// - SeeAlso: `.badRequest`.
+            public var badRequest: Operations.UpdateWebAPI.Output.BadRequest {
+                get throws {
+                    switch self {
+                    case let .badRequest(response):
+                        return response
+                    default:
+                        try throwUnexpectedResponseStatus(
+                            expectedStatus: "badRequest",
+                            response: self
+                        )
+                    }
+                }
+            }
+            public struct NotFound: Sendable, Hashable {
+                /// - Remark: Generated from `#/paths/api/v1/web-apis/{id}/PATCH/responses/404/content`.
+                @frozen public enum Body: Sendable, Hashable {
+                    /// - Remark: Generated from `#/paths/api/v1/web-apis/{id}/PATCH/responses/404/content/application\/json`.
+                    case json(Components.Schemas._Error)
+                    /// The associated value of the enum case if `self` is `.json`.
+                    ///
+                    /// - Throws: An error if `self` is not `.json`.
+                    /// - SeeAlso: `.json`.
+                    public var json: Components.Schemas._Error {
+                        get throws {
+                            switch self {
+                            case let .json(body):
+                                return body
+                            }
+                        }
+                    }
+                }
+                /// Received HTTP response body
+                public var body: Operations.UpdateWebAPI.Output.NotFound.Body
+                /// Creates a new `NotFound`.
+                ///
+                /// - Parameters:
+                ///   - body: Received HTTP response body
+                public init(body: Operations.UpdateWebAPI.Output.NotFound.Body) {
+                    self.body = body
+                }
+            }
+            /// Not found
+            ///
+            /// - Remark: Generated from `#/paths//api/v1/web-apis/{id}/patch(updateWebAPI)/responses/404`.
+            ///
+            /// HTTP response code: `404 notFound`.
+            case notFound(Operations.UpdateWebAPI.Output.NotFound)
+            /// The associated value of the enum case if `self` is `.notFound`.
+            ///
+            /// - Throws: An error if `self` is not `.notFound`.
+            /// - SeeAlso: `.notFound`.
+            public var notFound: Operations.UpdateWebAPI.Output.NotFound {
+                get throws {
+                    switch self {
+                    case let .notFound(response):
+                        return response
+                    default:
+                        try throwUnexpectedResponseStatus(
+                            expectedStatus: "notFound",
                             response: self
                         )
                     }
@@ -69732,6 +74762,452 @@ public enum Operations {
             /// - Throws: An error if `self` is not `.notFound`.
             /// - SeeAlso: `.notFound`.
             public var notFound: Operations.UndoMemoryChange.Output.NotFound {
+                get throws {
+                    switch self {
+                    case let .notFound(response):
+                        return response
+                    default:
+                        try throwUnexpectedResponseStatus(
+                            expectedStatus: "notFound",
+                            response: self
+                        )
+                    }
+                }
+            }
+            /// Undocumented response.
+            ///
+            /// A response with a code that is not documented in the OpenAPI document.
+            case undocumented(statusCode: Swift.Int, OpenAPIRuntime.UndocumentedPayload)
+        }
+        @frozen public enum AcceptableContentType: AcceptableProtocol {
+            case json
+            case other(Swift.String)
+            public init?(rawValue: Swift.String) {
+                switch rawValue.lowercased() {
+                case "application/json":
+                    self = .json
+                default:
+                    self = .other(rawValue)
+                }
+            }
+            public var rawValue: Swift.String {
+                switch self {
+                case let .other(string):
+                    return string
+                case .json:
+                    return "application/json"
+                }
+            }
+            public static var allCases: [Self] {
+                [
+                    .json
+                ]
+            }
+        }
+    }
+    /// Accept a suggested change to a memory you saved
+    ///
+    /// Learning never changes a memory the person saved on its own; it suggests the change (#1589, contract 1.152). Accepting makes it, and it can then be undone like a learned change.
+    ///
+    /// - Remark: HTTP `POST /api/v1/memory/changes/{id}/accept`.
+    /// - Remark: Generated from `#/paths//api/v1/memory/changes/{id}/accept/post(acceptMemoryChange)`.
+    public enum AcceptMemoryChange {
+        public static let id: Swift.String = "acceptMemoryChange"
+        public struct Input: Sendable, Hashable {
+            /// - Remark: Generated from `#/paths/api/v1/memory/changes/{id}/accept/POST/path`.
+            public struct Path: Sendable, Hashable {
+                /// - Remark: Generated from `#/paths/api/v1/memory/changes/{id}/accept/POST/path/id`.
+                public var id: Swift.String
+                /// Creates a new `Path`.
+                ///
+                /// - Parameters:
+                ///   - id:
+                public init(id: Swift.String) {
+                    self.id = id
+                }
+            }
+            public var path: Operations.AcceptMemoryChange.Input.Path
+            /// - Remark: Generated from `#/paths/api/v1/memory/changes/{id}/accept/POST/header`.
+            public struct Headers: Sendable, Hashable {
+                public var accept: [OpenAPIRuntime.AcceptHeaderContentType<Operations.AcceptMemoryChange.AcceptableContentType>]
+                /// Creates a new `Headers`.
+                ///
+                /// - Parameters:
+                ///   - accept:
+                public init(accept: [OpenAPIRuntime.AcceptHeaderContentType<Operations.AcceptMemoryChange.AcceptableContentType>] = .defaultValues()) {
+                    self.accept = accept
+                }
+            }
+            public var headers: Operations.AcceptMemoryChange.Input.Headers
+            /// Creates a new `Input`.
+            ///
+            /// - Parameters:
+            ///   - path:
+            ///   - headers:
+            public init(
+                path: Operations.AcceptMemoryChange.Input.Path,
+                headers: Operations.AcceptMemoryChange.Input.Headers = .init()
+            ) {
+                self.path = path
+                self.headers = headers
+            }
+        }
+        @frozen public enum Output: Sendable, Hashable {
+            public struct Ok: Sendable, Hashable {
+                /// - Remark: Generated from `#/paths/api/v1/memory/changes/{id}/accept/POST/responses/200/content`.
+                @frozen public enum Body: Sendable, Hashable {
+                    /// - Remark: Generated from `#/paths/api/v1/memory/changes/{id}/accept/POST/responses/200/content/application\/json`.
+                    case json(Components.Schemas.MemoryChange)
+                    /// The associated value of the enum case if `self` is `.json`.
+                    ///
+                    /// - Throws: An error if `self` is not `.json`.
+                    /// - SeeAlso: `.json`.
+                    public var json: Components.Schemas.MemoryChange {
+                        get throws {
+                            switch self {
+                            case let .json(body):
+                                return body
+                            }
+                        }
+                    }
+                }
+                /// Received HTTP response body
+                public var body: Operations.AcceptMemoryChange.Output.Ok.Body
+                /// Creates a new `Ok`.
+                ///
+                /// - Parameters:
+                ///   - body: Received HTTP response body
+                public init(body: Operations.AcceptMemoryChange.Output.Ok.Body) {
+                    self.body = body
+                }
+            }
+            /// Made
+            ///
+            /// - Remark: Generated from `#/paths//api/v1/memory/changes/{id}/accept/post(acceptMemoryChange)/responses/200`.
+            ///
+            /// HTTP response code: `200 ok`.
+            case ok(Operations.AcceptMemoryChange.Output.Ok)
+            /// The associated value of the enum case if `self` is `.ok`.
+            ///
+            /// - Throws: An error if `self` is not `.ok`.
+            /// - SeeAlso: `.ok`.
+            public var ok: Operations.AcceptMemoryChange.Output.Ok {
+                get throws {
+                    switch self {
+                    case let .ok(response):
+                        return response
+                    default:
+                        try throwUnexpectedResponseStatus(
+                            expectedStatus: "ok",
+                            response: self
+                        )
+                    }
+                }
+            }
+            public struct BadRequest: Sendable, Hashable {
+                /// - Remark: Generated from `#/paths/api/v1/memory/changes/{id}/accept/POST/responses/400/content`.
+                @frozen public enum Body: Sendable, Hashable {
+                    /// - Remark: Generated from `#/paths/api/v1/memory/changes/{id}/accept/POST/responses/400/content/application\/json`.
+                    case json(Components.Schemas._Error)
+                    /// The associated value of the enum case if `self` is `.json`.
+                    ///
+                    /// - Throws: An error if `self` is not `.json`.
+                    /// - SeeAlso: `.json`.
+                    public var json: Components.Schemas._Error {
+                        get throws {
+                            switch self {
+                            case let .json(body):
+                                return body
+                            }
+                        }
+                    }
+                }
+                /// Received HTTP response body
+                public var body: Operations.AcceptMemoryChange.Output.BadRequest.Body
+                /// Creates a new `BadRequest`.
+                ///
+                /// - Parameters:
+                ///   - body: Received HTTP response body
+                public init(body: Operations.AcceptMemoryChange.Output.BadRequest.Body) {
+                    self.body = body
+                }
+            }
+            /// Not a suggestion
+            ///
+            /// - Remark: Generated from `#/paths//api/v1/memory/changes/{id}/accept/post(acceptMemoryChange)/responses/400`.
+            ///
+            /// HTTP response code: `400 badRequest`.
+            case badRequest(Operations.AcceptMemoryChange.Output.BadRequest)
+            /// The associated value of the enum case if `self` is `.badRequest`.
+            ///
+            /// - Throws: An error if `self` is not `.badRequest`.
+            /// - SeeAlso: `.badRequest`.
+            public var badRequest: Operations.AcceptMemoryChange.Output.BadRequest {
+                get throws {
+                    switch self {
+                    case let .badRequest(response):
+                        return response
+                    default:
+                        try throwUnexpectedResponseStatus(
+                            expectedStatus: "badRequest",
+                            response: self
+                        )
+                    }
+                }
+            }
+            public struct NotFound: Sendable, Hashable {
+                /// - Remark: Generated from `#/paths/api/v1/memory/changes/{id}/accept/POST/responses/404/content`.
+                @frozen public enum Body: Sendable, Hashable {
+                    /// - Remark: Generated from `#/paths/api/v1/memory/changes/{id}/accept/POST/responses/404/content/application\/json`.
+                    case json(Components.Schemas._Error)
+                    /// The associated value of the enum case if `self` is `.json`.
+                    ///
+                    /// - Throws: An error if `self` is not `.json`.
+                    /// - SeeAlso: `.json`.
+                    public var json: Components.Schemas._Error {
+                        get throws {
+                            switch self {
+                            case let .json(body):
+                                return body
+                            }
+                        }
+                    }
+                }
+                /// Received HTTP response body
+                public var body: Operations.AcceptMemoryChange.Output.NotFound.Body
+                /// Creates a new `NotFound`.
+                ///
+                /// - Parameters:
+                ///   - body: Received HTTP response body
+                public init(body: Operations.AcceptMemoryChange.Output.NotFound.Body) {
+                    self.body = body
+                }
+            }
+            /// Not found
+            ///
+            /// - Remark: Generated from `#/paths//api/v1/memory/changes/{id}/accept/post(acceptMemoryChange)/responses/404`.
+            ///
+            /// HTTP response code: `404 notFound`.
+            case notFound(Operations.AcceptMemoryChange.Output.NotFound)
+            /// The associated value of the enum case if `self` is `.notFound`.
+            ///
+            /// - Throws: An error if `self` is not `.notFound`.
+            /// - SeeAlso: `.notFound`.
+            public var notFound: Operations.AcceptMemoryChange.Output.NotFound {
+                get throws {
+                    switch self {
+                    case let .notFound(response):
+                        return response
+                    default:
+                        try throwUnexpectedResponseStatus(
+                            expectedStatus: "notFound",
+                            response: self
+                        )
+                    }
+                }
+            }
+            /// Undocumented response.
+            ///
+            /// A response with a code that is not documented in the OpenAPI document.
+            case undocumented(statusCode: Swift.Int, OpenAPIRuntime.UndocumentedPayload)
+        }
+        @frozen public enum AcceptableContentType: AcceptableProtocol {
+            case json
+            case other(Swift.String)
+            public init?(rawValue: Swift.String) {
+                switch rawValue.lowercased() {
+                case "application/json":
+                    self = .json
+                default:
+                    self = .other(rawValue)
+                }
+            }
+            public var rawValue: Swift.String {
+                switch self {
+                case let .other(string):
+                    return string
+                case .json:
+                    return "application/json"
+                }
+            }
+            public static var allCases: [Self] {
+                [
+                    .json
+                ]
+            }
+        }
+    }
+    /// Turn a suggested change down
+    ///
+    /// - Remark: HTTP `POST /api/v1/memory/changes/{id}/dismiss`.
+    /// - Remark: Generated from `#/paths//api/v1/memory/changes/{id}/dismiss/post(dismissMemoryChange)`.
+    public enum DismissMemoryChange {
+        public static let id: Swift.String = "dismissMemoryChange"
+        public struct Input: Sendable, Hashable {
+            /// - Remark: Generated from `#/paths/api/v1/memory/changes/{id}/dismiss/POST/path`.
+            public struct Path: Sendable, Hashable {
+                /// - Remark: Generated from `#/paths/api/v1/memory/changes/{id}/dismiss/POST/path/id`.
+                public var id: Swift.String
+                /// Creates a new `Path`.
+                ///
+                /// - Parameters:
+                ///   - id:
+                public init(id: Swift.String) {
+                    self.id = id
+                }
+            }
+            public var path: Operations.DismissMemoryChange.Input.Path
+            /// - Remark: Generated from `#/paths/api/v1/memory/changes/{id}/dismiss/POST/header`.
+            public struct Headers: Sendable, Hashable {
+                public var accept: [OpenAPIRuntime.AcceptHeaderContentType<Operations.DismissMemoryChange.AcceptableContentType>]
+                /// Creates a new `Headers`.
+                ///
+                /// - Parameters:
+                ///   - accept:
+                public init(accept: [OpenAPIRuntime.AcceptHeaderContentType<Operations.DismissMemoryChange.AcceptableContentType>] = .defaultValues()) {
+                    self.accept = accept
+                }
+            }
+            public var headers: Operations.DismissMemoryChange.Input.Headers
+            /// Creates a new `Input`.
+            ///
+            /// - Parameters:
+            ///   - path:
+            ///   - headers:
+            public init(
+                path: Operations.DismissMemoryChange.Input.Path,
+                headers: Operations.DismissMemoryChange.Input.Headers = .init()
+            ) {
+                self.path = path
+                self.headers = headers
+            }
+        }
+        @frozen public enum Output: Sendable, Hashable {
+            public struct NoContent: Sendable, Hashable {
+                /// Creates a new `NoContent`.
+                public init() {}
+            }
+            /// Dismissed
+            ///
+            /// - Remark: Generated from `#/paths//api/v1/memory/changes/{id}/dismiss/post(dismissMemoryChange)/responses/204`.
+            ///
+            /// HTTP response code: `204 noContent`.
+            case noContent(Operations.DismissMemoryChange.Output.NoContent)
+            /// Dismissed
+            ///
+            /// - Remark: Generated from `#/paths//api/v1/memory/changes/{id}/dismiss/post(dismissMemoryChange)/responses/204`.
+            ///
+            /// HTTP response code: `204 noContent`.
+            public static var noContent: Self {
+                .noContent(.init())
+            }
+            /// The associated value of the enum case if `self` is `.noContent`.
+            ///
+            /// - Throws: An error if `self` is not `.noContent`.
+            /// - SeeAlso: `.noContent`.
+            public var noContent: Operations.DismissMemoryChange.Output.NoContent {
+                get throws {
+                    switch self {
+                    case let .noContent(response):
+                        return response
+                    default:
+                        try throwUnexpectedResponseStatus(
+                            expectedStatus: "noContent",
+                            response: self
+                        )
+                    }
+                }
+            }
+            public struct BadRequest: Sendable, Hashable {
+                /// - Remark: Generated from `#/paths/api/v1/memory/changes/{id}/dismiss/POST/responses/400/content`.
+                @frozen public enum Body: Sendable, Hashable {
+                    /// - Remark: Generated from `#/paths/api/v1/memory/changes/{id}/dismiss/POST/responses/400/content/application\/json`.
+                    case json(Components.Schemas._Error)
+                    /// The associated value of the enum case if `self` is `.json`.
+                    ///
+                    /// - Throws: An error if `self` is not `.json`.
+                    /// - SeeAlso: `.json`.
+                    public var json: Components.Schemas._Error {
+                        get throws {
+                            switch self {
+                            case let .json(body):
+                                return body
+                            }
+                        }
+                    }
+                }
+                /// Received HTTP response body
+                public var body: Operations.DismissMemoryChange.Output.BadRequest.Body
+                /// Creates a new `BadRequest`.
+                ///
+                /// - Parameters:
+                ///   - body: Received HTTP response body
+                public init(body: Operations.DismissMemoryChange.Output.BadRequest.Body) {
+                    self.body = body
+                }
+            }
+            /// Not a suggestion
+            ///
+            /// - Remark: Generated from `#/paths//api/v1/memory/changes/{id}/dismiss/post(dismissMemoryChange)/responses/400`.
+            ///
+            /// HTTP response code: `400 badRequest`.
+            case badRequest(Operations.DismissMemoryChange.Output.BadRequest)
+            /// The associated value of the enum case if `self` is `.badRequest`.
+            ///
+            /// - Throws: An error if `self` is not `.badRequest`.
+            /// - SeeAlso: `.badRequest`.
+            public var badRequest: Operations.DismissMemoryChange.Output.BadRequest {
+                get throws {
+                    switch self {
+                    case let .badRequest(response):
+                        return response
+                    default:
+                        try throwUnexpectedResponseStatus(
+                            expectedStatus: "badRequest",
+                            response: self
+                        )
+                    }
+                }
+            }
+            public struct NotFound: Sendable, Hashable {
+                /// - Remark: Generated from `#/paths/api/v1/memory/changes/{id}/dismiss/POST/responses/404/content`.
+                @frozen public enum Body: Sendable, Hashable {
+                    /// - Remark: Generated from `#/paths/api/v1/memory/changes/{id}/dismiss/POST/responses/404/content/application\/json`.
+                    case json(Components.Schemas._Error)
+                    /// The associated value of the enum case if `self` is `.json`.
+                    ///
+                    /// - Throws: An error if `self` is not `.json`.
+                    /// - SeeAlso: `.json`.
+                    public var json: Components.Schemas._Error {
+                        get throws {
+                            switch self {
+                            case let .json(body):
+                                return body
+                            }
+                        }
+                    }
+                }
+                /// Received HTTP response body
+                public var body: Operations.DismissMemoryChange.Output.NotFound.Body
+                /// Creates a new `NotFound`.
+                ///
+                /// - Parameters:
+                ///   - body: Received HTTP response body
+                public init(body: Operations.DismissMemoryChange.Output.NotFound.Body) {
+                    self.body = body
+                }
+            }
+            /// Not found
+            ///
+            /// - Remark: Generated from `#/paths//api/v1/memory/changes/{id}/dismiss/post(dismissMemoryChange)/responses/404`.
+            ///
+            /// HTTP response code: `404 notFound`.
+            case notFound(Operations.DismissMemoryChange.Output.NotFound)
+            /// The associated value of the enum case if `self` is `.notFound`.
+            ///
+            /// - Throws: An error if `self` is not `.notFound`.
+            /// - SeeAlso: `.notFound`.
+            public var notFound: Operations.DismissMemoryChange.Output.NotFound {
                 get throws {
                     switch self {
                     case let .notFound(response):
@@ -74258,6 +79734,840 @@ public enum Operations {
             }
         }
     }
+    /// What words mean in a data source, as Toskar saved them
+    ///
+    /// - Remark: HTTP `GET /api/v1/knowledge/sources/{id}/meanings`.
+    /// - Remark: Generated from `#/paths//api/v1/knowledge/sources/{id}/meanings/get(listDataMeanings)`.
+    public enum ListDataMeanings {
+        public static let id: Swift.String = "listDataMeanings"
+        public struct Input: Sendable, Hashable {
+            /// - Remark: Generated from `#/paths/api/v1/knowledge/sources/{id}/meanings/GET/path`.
+            public struct Path: Sendable, Hashable {
+                /// - Remark: Generated from `#/paths/api/v1/knowledge/sources/{id}/meanings/GET/path/id`.
+                public var id: Swift.String
+                /// Creates a new `Path`.
+                ///
+                /// - Parameters:
+                ///   - id:
+                public init(id: Swift.String) {
+                    self.id = id
+                }
+            }
+            public var path: Operations.ListDataMeanings.Input.Path
+            /// - Remark: Generated from `#/paths/api/v1/knowledge/sources/{id}/meanings/GET/header`.
+            public struct Headers: Sendable, Hashable {
+                public var accept: [OpenAPIRuntime.AcceptHeaderContentType<Operations.ListDataMeanings.AcceptableContentType>]
+                /// Creates a new `Headers`.
+                ///
+                /// - Parameters:
+                ///   - accept:
+                public init(accept: [OpenAPIRuntime.AcceptHeaderContentType<Operations.ListDataMeanings.AcceptableContentType>] = .defaultValues()) {
+                    self.accept = accept
+                }
+            }
+            public var headers: Operations.ListDataMeanings.Input.Headers
+            /// Creates a new `Input`.
+            ///
+            /// - Parameters:
+            ///   - path:
+            ///   - headers:
+            public init(
+                path: Operations.ListDataMeanings.Input.Path,
+                headers: Operations.ListDataMeanings.Input.Headers = .init()
+            ) {
+                self.path = path
+                self.headers = headers
+            }
+        }
+        @frozen public enum Output: Sendable, Hashable {
+            public struct Ok: Sendable, Hashable {
+                /// - Remark: Generated from `#/paths/api/v1/knowledge/sources/{id}/meanings/GET/responses/200/content`.
+                @frozen public enum Body: Sendable, Hashable {
+                    /// - Remark: Generated from `#/paths/api/v1/knowledge/sources/{id}/meanings/GET/responses/200/content/application\/json`.
+                    case json([Components.Schemas.DataMeaning])
+                    /// The associated value of the enum case if `self` is `.json`.
+                    ///
+                    /// - Throws: An error if `self` is not `.json`.
+                    /// - SeeAlso: `.json`.
+                    public var json: [Components.Schemas.DataMeaning] {
+                        get throws {
+                            switch self {
+                            case let .json(body):
+                                return body
+                            }
+                        }
+                    }
+                }
+                /// Received HTTP response body
+                public var body: Operations.ListDataMeanings.Output.Ok.Body
+                /// Creates a new `Ok`.
+                ///
+                /// - Parameters:
+                ///   - body: Received HTTP response body
+                public init(body: Operations.ListDataMeanings.Output.Ok.Body) {
+                    self.body = body
+                }
+            }
+            /// Saved meanings, oldest first
+            ///
+            /// - Remark: Generated from `#/paths//api/v1/knowledge/sources/{id}/meanings/get(listDataMeanings)/responses/200`.
+            ///
+            /// HTTP response code: `200 ok`.
+            case ok(Operations.ListDataMeanings.Output.Ok)
+            /// The associated value of the enum case if `self` is `.ok`.
+            ///
+            /// - Throws: An error if `self` is not `.ok`.
+            /// - SeeAlso: `.ok`.
+            public var ok: Operations.ListDataMeanings.Output.Ok {
+                get throws {
+                    switch self {
+                    case let .ok(response):
+                        return response
+                    default:
+                        try throwUnexpectedResponseStatus(
+                            expectedStatus: "ok",
+                            response: self
+                        )
+                    }
+                }
+            }
+            public struct NotFound: Sendable, Hashable {
+                /// - Remark: Generated from `#/paths/api/v1/knowledge/sources/{id}/meanings/GET/responses/404/content`.
+                @frozen public enum Body: Sendable, Hashable {
+                    /// - Remark: Generated from `#/paths/api/v1/knowledge/sources/{id}/meanings/GET/responses/404/content/application\/json`.
+                    case json(Components.Schemas._Error)
+                    /// The associated value of the enum case if `self` is `.json`.
+                    ///
+                    /// - Throws: An error if `self` is not `.json`.
+                    /// - SeeAlso: `.json`.
+                    public var json: Components.Schemas._Error {
+                        get throws {
+                            switch self {
+                            case let .json(body):
+                                return body
+                            }
+                        }
+                    }
+                }
+                /// Received HTTP response body
+                public var body: Operations.ListDataMeanings.Output.NotFound.Body
+                /// Creates a new `NotFound`.
+                ///
+                /// - Parameters:
+                ///   - body: Received HTTP response body
+                public init(body: Operations.ListDataMeanings.Output.NotFound.Body) {
+                    self.body = body
+                }
+            }
+            /// Not found
+            ///
+            /// - Remark: Generated from `#/paths//api/v1/knowledge/sources/{id}/meanings/get(listDataMeanings)/responses/404`.
+            ///
+            /// HTTP response code: `404 notFound`.
+            case notFound(Operations.ListDataMeanings.Output.NotFound)
+            /// The associated value of the enum case if `self` is `.notFound`.
+            ///
+            /// - Throws: An error if `self` is not `.notFound`.
+            /// - SeeAlso: `.notFound`.
+            public var notFound: Operations.ListDataMeanings.Output.NotFound {
+                get throws {
+                    switch self {
+                    case let .notFound(response):
+                        return response
+                    default:
+                        try throwUnexpectedResponseStatus(
+                            expectedStatus: "notFound",
+                            response: self
+                        )
+                    }
+                }
+            }
+            /// Undocumented response.
+            ///
+            /// A response with a code that is not documented in the OpenAPI document.
+            case undocumented(statusCode: Swift.Int, OpenAPIRuntime.UndocumentedPayload)
+        }
+        @frozen public enum AcceptableContentType: AcceptableProtocol {
+            case json
+            case other(Swift.String)
+            public init?(rawValue: Swift.String) {
+                switch rawValue.lowercased() {
+                case "application/json":
+                    self = .json
+                default:
+                    self = .other(rawValue)
+                }
+            }
+            public var rawValue: Swift.String {
+                switch self {
+                case let .other(string):
+                    return string
+                case .json:
+                    return "application/json"
+                }
+            }
+            public static var allCases: [Self] {
+                [
+                    .json
+                ]
+            }
+        }
+    }
+    /// Save what a word means in a data source, replacing what it meant
+    ///
+    /// - Remark: HTTP `PUT /api/v1/knowledge/sources/{id}/meanings`.
+    /// - Remark: Generated from `#/paths//api/v1/knowledge/sources/{id}/meanings/put(putDataMeaning)`.
+    public enum PutDataMeaning {
+        public static let id: Swift.String = "putDataMeaning"
+        public struct Input: Sendable, Hashable {
+            /// - Remark: Generated from `#/paths/api/v1/knowledge/sources/{id}/meanings/PUT/path`.
+            public struct Path: Sendable, Hashable {
+                /// - Remark: Generated from `#/paths/api/v1/knowledge/sources/{id}/meanings/PUT/path/id`.
+                public var id: Swift.String
+                /// Creates a new `Path`.
+                ///
+                /// - Parameters:
+                ///   - id:
+                public init(id: Swift.String) {
+                    self.id = id
+                }
+            }
+            public var path: Operations.PutDataMeaning.Input.Path
+            /// - Remark: Generated from `#/paths/api/v1/knowledge/sources/{id}/meanings/PUT/header`.
+            public struct Headers: Sendable, Hashable {
+                public var accept: [OpenAPIRuntime.AcceptHeaderContentType<Operations.PutDataMeaning.AcceptableContentType>]
+                /// Creates a new `Headers`.
+                ///
+                /// - Parameters:
+                ///   - accept:
+                public init(accept: [OpenAPIRuntime.AcceptHeaderContentType<Operations.PutDataMeaning.AcceptableContentType>] = .defaultValues()) {
+                    self.accept = accept
+                }
+            }
+            public var headers: Operations.PutDataMeaning.Input.Headers
+            /// - Remark: Generated from `#/paths/api/v1/knowledge/sources/{id}/meanings/PUT/requestBody`.
+            @frozen public enum Body: Sendable, Hashable {
+                /// - Remark: Generated from `#/paths/api/v1/knowledge/sources/{id}/meanings/PUT/requestBody/content/application\/json`.
+                case json(Components.Schemas.DataMeaningInput)
+            }
+            public var body: Operations.PutDataMeaning.Input.Body
+            /// Creates a new `Input`.
+            ///
+            /// - Parameters:
+            ///   - path:
+            ///   - headers:
+            ///   - body:
+            public init(
+                path: Operations.PutDataMeaning.Input.Path,
+                headers: Operations.PutDataMeaning.Input.Headers = .init(),
+                body: Operations.PutDataMeaning.Input.Body
+            ) {
+                self.path = path
+                self.headers = headers
+                self.body = body
+            }
+        }
+        @frozen public enum Output: Sendable, Hashable {
+            public struct Ok: Sendable, Hashable {
+                /// - Remark: Generated from `#/paths/api/v1/knowledge/sources/{id}/meanings/PUT/responses/200/content`.
+                @frozen public enum Body: Sendable, Hashable {
+                    /// - Remark: Generated from `#/paths/api/v1/knowledge/sources/{id}/meanings/PUT/responses/200/content/application\/json`.
+                    case json(Components.Schemas.DataMeaning)
+                    /// The associated value of the enum case if `self` is `.json`.
+                    ///
+                    /// - Throws: An error if `self` is not `.json`.
+                    /// - SeeAlso: `.json`.
+                    public var json: Components.Schemas.DataMeaning {
+                        get throws {
+                            switch self {
+                            case let .json(body):
+                                return body
+                            }
+                        }
+                    }
+                }
+                /// Received HTTP response body
+                public var body: Operations.PutDataMeaning.Output.Ok.Body
+                /// Creates a new `Ok`.
+                ///
+                /// - Parameters:
+                ///   - body: Received HTTP response body
+                public init(body: Operations.PutDataMeaning.Output.Ok.Body) {
+                    self.body = body
+                }
+            }
+            /// The saved meaning
+            ///
+            /// - Remark: Generated from `#/paths//api/v1/knowledge/sources/{id}/meanings/put(putDataMeaning)/responses/200`.
+            ///
+            /// HTTP response code: `200 ok`.
+            case ok(Operations.PutDataMeaning.Output.Ok)
+            /// The associated value of the enum case if `self` is `.ok`.
+            ///
+            /// - Throws: An error if `self` is not `.ok`.
+            /// - SeeAlso: `.ok`.
+            public var ok: Operations.PutDataMeaning.Output.Ok {
+                get throws {
+                    switch self {
+                    case let .ok(response):
+                        return response
+                    default:
+                        try throwUnexpectedResponseStatus(
+                            expectedStatus: "ok",
+                            response: self
+                        )
+                    }
+                }
+            }
+            public struct BadRequest: Sendable, Hashable {
+                /// - Remark: Generated from `#/paths/api/v1/knowledge/sources/{id}/meanings/PUT/responses/400/content`.
+                @frozen public enum Body: Sendable, Hashable {
+                    /// - Remark: Generated from `#/paths/api/v1/knowledge/sources/{id}/meanings/PUT/responses/400/content/application\/json`.
+                    case json(Components.Schemas._Error)
+                    /// The associated value of the enum case if `self` is `.json`.
+                    ///
+                    /// - Throws: An error if `self` is not `.json`.
+                    /// - SeeAlso: `.json`.
+                    public var json: Components.Schemas._Error {
+                        get throws {
+                            switch self {
+                            case let .json(body):
+                                return body
+                            }
+                        }
+                    }
+                }
+                /// Received HTTP response body
+                public var body: Operations.PutDataMeaning.Output.BadRequest.Body
+                /// Creates a new `BadRequest`.
+                ///
+                /// - Parameters:
+                ///   - body: Received HTTP response body
+                public init(body: Operations.PutDataMeaning.Output.BadRequest.Body) {
+                    self.body = body
+                }
+            }
+            /// No word or meaning, or too long
+            ///
+            /// - Remark: Generated from `#/paths//api/v1/knowledge/sources/{id}/meanings/put(putDataMeaning)/responses/400`.
+            ///
+            /// HTTP response code: `400 badRequest`.
+            case badRequest(Operations.PutDataMeaning.Output.BadRequest)
+            /// The associated value of the enum case if `self` is `.badRequest`.
+            ///
+            /// - Throws: An error if `self` is not `.badRequest`.
+            /// - SeeAlso: `.badRequest`.
+            public var badRequest: Operations.PutDataMeaning.Output.BadRequest {
+                get throws {
+                    switch self {
+                    case let .badRequest(response):
+                        return response
+                    default:
+                        try throwUnexpectedResponseStatus(
+                            expectedStatus: "badRequest",
+                            response: self
+                        )
+                    }
+                }
+            }
+            public struct NotFound: Sendable, Hashable {
+                /// - Remark: Generated from `#/paths/api/v1/knowledge/sources/{id}/meanings/PUT/responses/404/content`.
+                @frozen public enum Body: Sendable, Hashable {
+                    /// - Remark: Generated from `#/paths/api/v1/knowledge/sources/{id}/meanings/PUT/responses/404/content/application\/json`.
+                    case json(Components.Schemas._Error)
+                    /// The associated value of the enum case if `self` is `.json`.
+                    ///
+                    /// - Throws: An error if `self` is not `.json`.
+                    /// - SeeAlso: `.json`.
+                    public var json: Components.Schemas._Error {
+                        get throws {
+                            switch self {
+                            case let .json(body):
+                                return body
+                            }
+                        }
+                    }
+                }
+                /// Received HTTP response body
+                public var body: Operations.PutDataMeaning.Output.NotFound.Body
+                /// Creates a new `NotFound`.
+                ///
+                /// - Parameters:
+                ///   - body: Received HTTP response body
+                public init(body: Operations.PutDataMeaning.Output.NotFound.Body) {
+                    self.body = body
+                }
+            }
+            /// Not found
+            ///
+            /// - Remark: Generated from `#/paths//api/v1/knowledge/sources/{id}/meanings/put(putDataMeaning)/responses/404`.
+            ///
+            /// HTTP response code: `404 notFound`.
+            case notFound(Operations.PutDataMeaning.Output.NotFound)
+            /// The associated value of the enum case if `self` is `.notFound`.
+            ///
+            /// - Throws: An error if `self` is not `.notFound`.
+            /// - SeeAlso: `.notFound`.
+            public var notFound: Operations.PutDataMeaning.Output.NotFound {
+                get throws {
+                    switch self {
+                    case let .notFound(response):
+                        return response
+                    default:
+                        try throwUnexpectedResponseStatus(
+                            expectedStatus: "notFound",
+                            response: self
+                        )
+                    }
+                }
+            }
+            /// Undocumented response.
+            ///
+            /// A response with a code that is not documented in the OpenAPI document.
+            case undocumented(statusCode: Swift.Int, OpenAPIRuntime.UndocumentedPayload)
+        }
+        @frozen public enum AcceptableContentType: AcceptableProtocol {
+            case json
+            case other(Swift.String)
+            public init?(rawValue: Swift.String) {
+                switch rawValue.lowercased() {
+                case "application/json":
+                    self = .json
+                default:
+                    self = .other(rawValue)
+                }
+            }
+            public var rawValue: Swift.String {
+                switch self {
+                case let .other(string):
+                    return string
+                case .json:
+                    return "application/json"
+                }
+            }
+            public static var allCases: [Self] {
+                [
+                    .json
+                ]
+            }
+        }
+    }
+    /// What a word in a data source meant before, newest first
+    ///
+    /// - Remark: HTTP `GET /api/v1/knowledge/sources/{id}/meanings/versions`.
+    /// - Remark: Generated from `#/paths//api/v1/knowledge/sources/{id}/meanings/versions/get(listDataMeaningVersions)`.
+    public enum ListDataMeaningVersions {
+        public static let id: Swift.String = "listDataMeaningVersions"
+        public struct Input: Sendable, Hashable {
+            /// - Remark: Generated from `#/paths/api/v1/knowledge/sources/{id}/meanings/versions/GET/path`.
+            public struct Path: Sendable, Hashable {
+                /// - Remark: Generated from `#/paths/api/v1/knowledge/sources/{id}/meanings/versions/GET/path/id`.
+                public var id: Swift.String
+                /// Creates a new `Path`.
+                ///
+                /// - Parameters:
+                ///   - id:
+                public init(id: Swift.String) {
+                    self.id = id
+                }
+            }
+            public var path: Operations.ListDataMeaningVersions.Input.Path
+            /// - Remark: Generated from `#/paths/api/v1/knowledge/sources/{id}/meanings/versions/GET/query`.
+            public struct Query: Sendable, Hashable {
+                /// - Remark: Generated from `#/paths/api/v1/knowledge/sources/{id}/meanings/versions/GET/query/term`.
+                public var term: Swift.String
+                /// Creates a new `Query`.
+                ///
+                /// - Parameters:
+                ///   - term:
+                public init(term: Swift.String) {
+                    self.term = term
+                }
+            }
+            public var query: Operations.ListDataMeaningVersions.Input.Query
+            /// - Remark: Generated from `#/paths/api/v1/knowledge/sources/{id}/meanings/versions/GET/header`.
+            public struct Headers: Sendable, Hashable {
+                public var accept: [OpenAPIRuntime.AcceptHeaderContentType<Operations.ListDataMeaningVersions.AcceptableContentType>]
+                /// Creates a new `Headers`.
+                ///
+                /// - Parameters:
+                ///   - accept:
+                public init(accept: [OpenAPIRuntime.AcceptHeaderContentType<Operations.ListDataMeaningVersions.AcceptableContentType>] = .defaultValues()) {
+                    self.accept = accept
+                }
+            }
+            public var headers: Operations.ListDataMeaningVersions.Input.Headers
+            /// Creates a new `Input`.
+            ///
+            /// - Parameters:
+            ///   - path:
+            ///   - query:
+            ///   - headers:
+            public init(
+                path: Operations.ListDataMeaningVersions.Input.Path,
+                query: Operations.ListDataMeaningVersions.Input.Query,
+                headers: Operations.ListDataMeaningVersions.Input.Headers = .init()
+            ) {
+                self.path = path
+                self.query = query
+                self.headers = headers
+            }
+        }
+        @frozen public enum Output: Sendable, Hashable {
+            public struct Ok: Sendable, Hashable {
+                /// - Remark: Generated from `#/paths/api/v1/knowledge/sources/{id}/meanings/versions/GET/responses/200/content`.
+                @frozen public enum Body: Sendable, Hashable {
+                    /// - Remark: Generated from `#/paths/api/v1/knowledge/sources/{id}/meanings/versions/GET/responses/200/content/application\/json`.
+                    case json([Components.Schemas.DataMeaningVersion])
+                    /// The associated value of the enum case if `self` is `.json`.
+                    ///
+                    /// - Throws: An error if `self` is not `.json`.
+                    /// - SeeAlso: `.json`.
+                    public var json: [Components.Schemas.DataMeaningVersion] {
+                        get throws {
+                            switch self {
+                            case let .json(body):
+                                return body
+                            }
+                        }
+                    }
+                }
+                /// Received HTTP response body
+                public var body: Operations.ListDataMeaningVersions.Output.Ok.Body
+                /// Creates a new `Ok`.
+                ///
+                /// - Parameters:
+                ///   - body: Received HTTP response body
+                public init(body: Operations.ListDataMeaningVersions.Output.Ok.Body) {
+                    self.body = body
+                }
+            }
+            /// Earlier meanings; saving one again brings it back
+            ///
+            /// - Remark: Generated from `#/paths//api/v1/knowledge/sources/{id}/meanings/versions/get(listDataMeaningVersions)/responses/200`.
+            ///
+            /// HTTP response code: `200 ok`.
+            case ok(Operations.ListDataMeaningVersions.Output.Ok)
+            /// The associated value of the enum case if `self` is `.ok`.
+            ///
+            /// - Throws: An error if `self` is not `.ok`.
+            /// - SeeAlso: `.ok`.
+            public var ok: Operations.ListDataMeaningVersions.Output.Ok {
+                get throws {
+                    switch self {
+                    case let .ok(response):
+                        return response
+                    default:
+                        try throwUnexpectedResponseStatus(
+                            expectedStatus: "ok",
+                            response: self
+                        )
+                    }
+                }
+            }
+            public struct BadRequest: Sendable, Hashable {
+                /// - Remark: Generated from `#/paths/api/v1/knowledge/sources/{id}/meanings/versions/GET/responses/400/content`.
+                @frozen public enum Body: Sendable, Hashable {
+                    /// - Remark: Generated from `#/paths/api/v1/knowledge/sources/{id}/meanings/versions/GET/responses/400/content/application\/json`.
+                    case json(Components.Schemas._Error)
+                    /// The associated value of the enum case if `self` is `.json`.
+                    ///
+                    /// - Throws: An error if `self` is not `.json`.
+                    /// - SeeAlso: `.json`.
+                    public var json: Components.Schemas._Error {
+                        get throws {
+                            switch self {
+                            case let .json(body):
+                                return body
+                            }
+                        }
+                    }
+                }
+                /// Received HTTP response body
+                public var body: Operations.ListDataMeaningVersions.Output.BadRequest.Body
+                /// Creates a new `BadRequest`.
+                ///
+                /// - Parameters:
+                ///   - body: Received HTTP response body
+                public init(body: Operations.ListDataMeaningVersions.Output.BadRequest.Body) {
+                    self.body = body
+                }
+            }
+            /// No word given
+            ///
+            /// - Remark: Generated from `#/paths//api/v1/knowledge/sources/{id}/meanings/versions/get(listDataMeaningVersions)/responses/400`.
+            ///
+            /// HTTP response code: `400 badRequest`.
+            case badRequest(Operations.ListDataMeaningVersions.Output.BadRequest)
+            /// The associated value of the enum case if `self` is `.badRequest`.
+            ///
+            /// - Throws: An error if `self` is not `.badRequest`.
+            /// - SeeAlso: `.badRequest`.
+            public var badRequest: Operations.ListDataMeaningVersions.Output.BadRequest {
+                get throws {
+                    switch self {
+                    case let .badRequest(response):
+                        return response
+                    default:
+                        try throwUnexpectedResponseStatus(
+                            expectedStatus: "badRequest",
+                            response: self
+                        )
+                    }
+                }
+            }
+            public struct NotFound: Sendable, Hashable {
+                /// - Remark: Generated from `#/paths/api/v1/knowledge/sources/{id}/meanings/versions/GET/responses/404/content`.
+                @frozen public enum Body: Sendable, Hashable {
+                    /// - Remark: Generated from `#/paths/api/v1/knowledge/sources/{id}/meanings/versions/GET/responses/404/content/application\/json`.
+                    case json(Components.Schemas._Error)
+                    /// The associated value of the enum case if `self` is `.json`.
+                    ///
+                    /// - Throws: An error if `self` is not `.json`.
+                    /// - SeeAlso: `.json`.
+                    public var json: Components.Schemas._Error {
+                        get throws {
+                            switch self {
+                            case let .json(body):
+                                return body
+                            }
+                        }
+                    }
+                }
+                /// Received HTTP response body
+                public var body: Operations.ListDataMeaningVersions.Output.NotFound.Body
+                /// Creates a new `NotFound`.
+                ///
+                /// - Parameters:
+                ///   - body: Received HTTP response body
+                public init(body: Operations.ListDataMeaningVersions.Output.NotFound.Body) {
+                    self.body = body
+                }
+            }
+            /// Not found
+            ///
+            /// - Remark: Generated from `#/paths//api/v1/knowledge/sources/{id}/meanings/versions/get(listDataMeaningVersions)/responses/404`.
+            ///
+            /// HTTP response code: `404 notFound`.
+            case notFound(Operations.ListDataMeaningVersions.Output.NotFound)
+            /// The associated value of the enum case if `self` is `.notFound`.
+            ///
+            /// - Throws: An error if `self` is not `.notFound`.
+            /// - SeeAlso: `.notFound`.
+            public var notFound: Operations.ListDataMeaningVersions.Output.NotFound {
+                get throws {
+                    switch self {
+                    case let .notFound(response):
+                        return response
+                    default:
+                        try throwUnexpectedResponseStatus(
+                            expectedStatus: "notFound",
+                            response: self
+                        )
+                    }
+                }
+            }
+            /// Undocumented response.
+            ///
+            /// A response with a code that is not documented in the OpenAPI document.
+            case undocumented(statusCode: Swift.Int, OpenAPIRuntime.UndocumentedPayload)
+        }
+        @frozen public enum AcceptableContentType: AcceptableProtocol {
+            case json
+            case other(Swift.String)
+            public init?(rawValue: Swift.String) {
+                switch rawValue.lowercased() {
+                case "application/json":
+                    self = .json
+                default:
+                    self = .other(rawValue)
+                }
+            }
+            public var rawValue: Swift.String {
+                switch self {
+                case let .other(string):
+                    return string
+                case .json:
+                    return "application/json"
+                }
+            }
+            public static var allCases: [Self] {
+                [
+                    .json
+                ]
+            }
+        }
+    }
+    /// Forget a saved meaning
+    ///
+    /// - Remark: HTTP `DELETE /api/v1/knowledge/sources/{id}/meanings/{mid}`.
+    /// - Remark: Generated from `#/paths//api/v1/knowledge/sources/{id}/meanings/{mid}/delete(deleteDataMeaning)`.
+    public enum DeleteDataMeaning {
+        public static let id: Swift.String = "deleteDataMeaning"
+        public struct Input: Sendable, Hashable {
+            /// - Remark: Generated from `#/paths/api/v1/knowledge/sources/{id}/meanings/{mid}/DELETE/path`.
+            public struct Path: Sendable, Hashable {
+                /// - Remark: Generated from `#/paths/api/v1/knowledge/sources/{id}/meanings/{mid}/DELETE/path/id`.
+                public var id: Swift.String
+                /// - Remark: Generated from `#/paths/api/v1/knowledge/sources/{id}/meanings/{mid}/DELETE/path/mid`.
+                public var mid: Swift.String
+                /// Creates a new `Path`.
+                ///
+                /// - Parameters:
+                ///   - id:
+                ///   - mid:
+                public init(
+                    id: Swift.String,
+                    mid: Swift.String
+                ) {
+                    self.id = id
+                    self.mid = mid
+                }
+            }
+            public var path: Operations.DeleteDataMeaning.Input.Path
+            /// - Remark: Generated from `#/paths/api/v1/knowledge/sources/{id}/meanings/{mid}/DELETE/header`.
+            public struct Headers: Sendable, Hashable {
+                public var accept: [OpenAPIRuntime.AcceptHeaderContentType<Operations.DeleteDataMeaning.AcceptableContentType>]
+                /// Creates a new `Headers`.
+                ///
+                /// - Parameters:
+                ///   - accept:
+                public init(accept: [OpenAPIRuntime.AcceptHeaderContentType<Operations.DeleteDataMeaning.AcceptableContentType>] = .defaultValues()) {
+                    self.accept = accept
+                }
+            }
+            public var headers: Operations.DeleteDataMeaning.Input.Headers
+            /// Creates a new `Input`.
+            ///
+            /// - Parameters:
+            ///   - path:
+            ///   - headers:
+            public init(
+                path: Operations.DeleteDataMeaning.Input.Path,
+                headers: Operations.DeleteDataMeaning.Input.Headers = .init()
+            ) {
+                self.path = path
+                self.headers = headers
+            }
+        }
+        @frozen public enum Output: Sendable, Hashable {
+            public struct NoContent: Sendable, Hashable {
+                /// Creates a new `NoContent`.
+                public init() {}
+            }
+            /// Forgotten
+            ///
+            /// - Remark: Generated from `#/paths//api/v1/knowledge/sources/{id}/meanings/{mid}/delete(deleteDataMeaning)/responses/204`.
+            ///
+            /// HTTP response code: `204 noContent`.
+            case noContent(Operations.DeleteDataMeaning.Output.NoContent)
+            /// Forgotten
+            ///
+            /// - Remark: Generated from `#/paths//api/v1/knowledge/sources/{id}/meanings/{mid}/delete(deleteDataMeaning)/responses/204`.
+            ///
+            /// HTTP response code: `204 noContent`.
+            public static var noContent: Self {
+                .noContent(.init())
+            }
+            /// The associated value of the enum case if `self` is `.noContent`.
+            ///
+            /// - Throws: An error if `self` is not `.noContent`.
+            /// - SeeAlso: `.noContent`.
+            public var noContent: Operations.DeleteDataMeaning.Output.NoContent {
+                get throws {
+                    switch self {
+                    case let .noContent(response):
+                        return response
+                    default:
+                        try throwUnexpectedResponseStatus(
+                            expectedStatus: "noContent",
+                            response: self
+                        )
+                    }
+                }
+            }
+            public struct NotFound: Sendable, Hashable {
+                /// - Remark: Generated from `#/paths/api/v1/knowledge/sources/{id}/meanings/{mid}/DELETE/responses/404/content`.
+                @frozen public enum Body: Sendable, Hashable {
+                    /// - Remark: Generated from `#/paths/api/v1/knowledge/sources/{id}/meanings/{mid}/DELETE/responses/404/content/application\/json`.
+                    case json(Components.Schemas._Error)
+                    /// The associated value of the enum case if `self` is `.json`.
+                    ///
+                    /// - Throws: An error if `self` is not `.json`.
+                    /// - SeeAlso: `.json`.
+                    public var json: Components.Schemas._Error {
+                        get throws {
+                            switch self {
+                            case let .json(body):
+                                return body
+                            }
+                        }
+                    }
+                }
+                /// Received HTTP response body
+                public var body: Operations.DeleteDataMeaning.Output.NotFound.Body
+                /// Creates a new `NotFound`.
+                ///
+                /// - Parameters:
+                ///   - body: Received HTTP response body
+                public init(body: Operations.DeleteDataMeaning.Output.NotFound.Body) {
+                    self.body = body
+                }
+            }
+            /// Not found
+            ///
+            /// - Remark: Generated from `#/paths//api/v1/knowledge/sources/{id}/meanings/{mid}/delete(deleteDataMeaning)/responses/404`.
+            ///
+            /// HTTP response code: `404 notFound`.
+            case notFound(Operations.DeleteDataMeaning.Output.NotFound)
+            /// The associated value of the enum case if `self` is `.notFound`.
+            ///
+            /// - Throws: An error if `self` is not `.notFound`.
+            /// - SeeAlso: `.notFound`.
+            public var notFound: Operations.DeleteDataMeaning.Output.NotFound {
+                get throws {
+                    switch self {
+                    case let .notFound(response):
+                        return response
+                    default:
+                        try throwUnexpectedResponseStatus(
+                            expectedStatus: "notFound",
+                            response: self
+                        )
+                    }
+                }
+            }
+            /// Undocumented response.
+            ///
+            /// A response with a code that is not documented in the OpenAPI document.
+            case undocumented(statusCode: Swift.Int, OpenAPIRuntime.UndocumentedPayload)
+        }
+        @frozen public enum AcceptableContentType: AcceptableProtocol {
+            case json
+            case other(Swift.String)
+            public init?(rawValue: Swift.String) {
+                switch rawValue.lowercased() {
+                case "application/json":
+                    self = .json
+                default:
+                    self = .other(rawValue)
+                }
+            }
+            public var rawValue: Swift.String {
+                switch self {
+                case let .other(string):
+                    return string
+                case .json:
+                    return "application/json"
+                }
+            }
+            public static var allCases: [Self] {
+                [
+                    .json
+                ]
+            }
+        }
+    }
     /// Reindex a source; a failure is recorded on the source
     ///
     /// - Remark: HTTP `POST /api/v1/knowledge/sources/{id}/refresh`.
@@ -74934,6 +81244,362 @@ public enum Operations {
                     default:
                         try throwUnexpectedResponseStatus(
                             expectedStatus: "ok",
+                            response: self
+                        )
+                    }
+                }
+            }
+            /// Undocumented response.
+            ///
+            /// A response with a code that is not documented in the OpenAPI document.
+            case undocumented(statusCode: Swift.Int, OpenAPIRuntime.UndocumentedPayload)
+        }
+        @frozen public enum AcceptableContentType: AcceptableProtocol {
+            case json
+            case other(Swift.String)
+            public init?(rawValue: Swift.String) {
+                switch rawValue.lowercased() {
+                case "application/json":
+                    self = .json
+                default:
+                    self = .other(rawValue)
+                }
+            }
+            public var rawValue: Swift.String {
+                switch self {
+                case let .other(string):
+                    return string
+                case .json:
+                    return "application/json"
+                }
+            }
+            public static var allCases: [Self] {
+                [
+                    .json
+                ]
+            }
+        }
+    }
+    /// Who gets each connected source's tools (Admin)
+    ///
+    /// A source not listed is everyone's. Sources are webapi:<id> and mcp:<id>.
+    ///
+    /// - Remark: HTTP `GET /api/v1/tools/access`.
+    /// - Remark: Generated from `#/paths//api/v1/tools/access/get(getToolAccess)`.
+    public enum GetToolAccess {
+        public static let id: Swift.String = "getToolAccess"
+        public struct Input: Sendable, Hashable {
+            /// - Remark: Generated from `#/paths/api/v1/tools/access/GET/header`.
+            public struct Headers: Sendable, Hashable {
+                public var accept: [OpenAPIRuntime.AcceptHeaderContentType<Operations.GetToolAccess.AcceptableContentType>]
+                /// Creates a new `Headers`.
+                ///
+                /// - Parameters:
+                ///   - accept:
+                public init(accept: [OpenAPIRuntime.AcceptHeaderContentType<Operations.GetToolAccess.AcceptableContentType>] = .defaultValues()) {
+                    self.accept = accept
+                }
+            }
+            public var headers: Operations.GetToolAccess.Input.Headers
+            /// Creates a new `Input`.
+            ///
+            /// - Parameters:
+            ///   - headers:
+            public init(headers: Operations.GetToolAccess.Input.Headers = .init()) {
+                self.headers = headers
+            }
+        }
+        @frozen public enum Output: Sendable, Hashable {
+            public struct Ok: Sendable, Hashable {
+                /// - Remark: Generated from `#/paths/api/v1/tools/access/GET/responses/200/content`.
+                @frozen public enum Body: Sendable, Hashable {
+                    /// - Remark: Generated from `#/paths/api/v1/tools/access/GET/responses/200/content/application\/json`.
+                    case json(Components.Schemas.ToolAccessList)
+                    /// The associated value of the enum case if `self` is `.json`.
+                    ///
+                    /// - Throws: An error if `self` is not `.json`.
+                    /// - SeeAlso: `.json`.
+                    public var json: Components.Schemas.ToolAccessList {
+                        get throws {
+                            switch self {
+                            case let .json(body):
+                                return body
+                            }
+                        }
+                    }
+                }
+                /// Received HTTP response body
+                public var body: Operations.GetToolAccess.Output.Ok.Body
+                /// Creates a new `Ok`.
+                ///
+                /// - Parameters:
+                ///   - body: Received HTTP response body
+                public init(body: Operations.GetToolAccess.Output.Ok.Body) {
+                    self.body = body
+                }
+            }
+            /// Rules by source
+            ///
+            /// - Remark: Generated from `#/paths//api/v1/tools/access/get(getToolAccess)/responses/200`.
+            ///
+            /// HTTP response code: `200 ok`.
+            case ok(Operations.GetToolAccess.Output.Ok)
+            /// The associated value of the enum case if `self` is `.ok`.
+            ///
+            /// - Throws: An error if `self` is not `.ok`.
+            /// - SeeAlso: `.ok`.
+            public var ok: Operations.GetToolAccess.Output.Ok {
+                get throws {
+                    switch self {
+                    case let .ok(response):
+                        return response
+                    default:
+                        try throwUnexpectedResponseStatus(
+                            expectedStatus: "ok",
+                            response: self
+                        )
+                    }
+                }
+            }
+            public struct Forbidden: Sendable, Hashable {
+                /// Creates a new `Forbidden`.
+                public init() {}
+            }
+            /// Needs the admin role
+            ///
+            /// - Remark: Generated from `#/paths//api/v1/tools/access/get(getToolAccess)/responses/403`.
+            ///
+            /// HTTP response code: `403 forbidden`.
+            case forbidden(Operations.GetToolAccess.Output.Forbidden)
+            /// Needs the admin role
+            ///
+            /// - Remark: Generated from `#/paths//api/v1/tools/access/get(getToolAccess)/responses/403`.
+            ///
+            /// HTTP response code: `403 forbidden`.
+            public static var forbidden: Self {
+                .forbidden(.init())
+            }
+            /// The associated value of the enum case if `self` is `.forbidden`.
+            ///
+            /// - Throws: An error if `self` is not `.forbidden`.
+            /// - SeeAlso: `.forbidden`.
+            public var forbidden: Operations.GetToolAccess.Output.Forbidden {
+                get throws {
+                    switch self {
+                    case let .forbidden(response):
+                        return response
+                    default:
+                        try throwUnexpectedResponseStatus(
+                            expectedStatus: "forbidden",
+                            response: self
+                        )
+                    }
+                }
+            }
+            /// Undocumented response.
+            ///
+            /// A response with a code that is not documented in the OpenAPI document.
+            case undocumented(statusCode: Swift.Int, OpenAPIRuntime.UndocumentedPayload)
+        }
+        @frozen public enum AcceptableContentType: AcceptableProtocol {
+            case json
+            case other(Swift.String)
+            public init?(rawValue: Swift.String) {
+                switch rawValue.lowercased() {
+                case "application/json":
+                    self = .json
+                default:
+                    self = .other(rawValue)
+                }
+            }
+            public var rawValue: Swift.String {
+                switch self {
+                case let .other(string):
+                    return string
+                case .json:
+                    return "application/json"
+                }
+            }
+            public static var allCases: [Self] {
+                [
+                    .json
+                ]
+            }
+        }
+    }
+    /// Set who gets one source's tools (Admin)
+    ///
+    /// who is everyone (removes the rule), admins, or chosen (Admins and the people and profiles listed).
+    ///
+    /// - Remark: HTTP `PUT /api/v1/tools/access`.
+    /// - Remark: Generated from `#/paths//api/v1/tools/access/put(setToolAccess)`.
+    public enum SetToolAccess {
+        public static let id: Swift.String = "setToolAccess"
+        public struct Input: Sendable, Hashable {
+            /// - Remark: Generated from `#/paths/api/v1/tools/access/PUT/header`.
+            public struct Headers: Sendable, Hashable {
+                public var accept: [OpenAPIRuntime.AcceptHeaderContentType<Operations.SetToolAccess.AcceptableContentType>]
+                /// Creates a new `Headers`.
+                ///
+                /// - Parameters:
+                ///   - accept:
+                public init(accept: [OpenAPIRuntime.AcceptHeaderContentType<Operations.SetToolAccess.AcceptableContentType>] = .defaultValues()) {
+                    self.accept = accept
+                }
+            }
+            public var headers: Operations.SetToolAccess.Input.Headers
+            /// - Remark: Generated from `#/paths/api/v1/tools/access/PUT/requestBody`.
+            @frozen public enum Body: Sendable, Hashable {
+                /// - Remark: Generated from `#/paths/api/v1/tools/access/PUT/requestBody/content/application\/json`.
+                case json(Components.Schemas.ToolAccessInput)
+            }
+            public var body: Operations.SetToolAccess.Input.Body
+            /// Creates a new `Input`.
+            ///
+            /// - Parameters:
+            ///   - headers:
+            ///   - body:
+            public init(
+                headers: Operations.SetToolAccess.Input.Headers = .init(),
+                body: Operations.SetToolAccess.Input.Body
+            ) {
+                self.headers = headers
+                self.body = body
+            }
+        }
+        @frozen public enum Output: Sendable, Hashable {
+            public struct Ok: Sendable, Hashable {
+                /// - Remark: Generated from `#/paths/api/v1/tools/access/PUT/responses/200/content`.
+                @frozen public enum Body: Sendable, Hashable {
+                    /// - Remark: Generated from `#/paths/api/v1/tools/access/PUT/responses/200/content/application\/json`.
+                    case json(Components.Schemas.ToolAccessList)
+                    /// The associated value of the enum case if `self` is `.json`.
+                    ///
+                    /// - Throws: An error if `self` is not `.json`.
+                    /// - SeeAlso: `.json`.
+                    public var json: Components.Schemas.ToolAccessList {
+                        get throws {
+                            switch self {
+                            case let .json(body):
+                                return body
+                            }
+                        }
+                    }
+                }
+                /// Received HTTP response body
+                public var body: Operations.SetToolAccess.Output.Ok.Body
+                /// Creates a new `Ok`.
+                ///
+                /// - Parameters:
+                ///   - body: Received HTTP response body
+                public init(body: Operations.SetToolAccess.Output.Ok.Body) {
+                    self.body = body
+                }
+            }
+            /// Rules by source
+            ///
+            /// - Remark: Generated from `#/paths//api/v1/tools/access/put(setToolAccess)/responses/200`.
+            ///
+            /// HTTP response code: `200 ok`.
+            case ok(Operations.SetToolAccess.Output.Ok)
+            /// The associated value of the enum case if `self` is `.ok`.
+            ///
+            /// - Throws: An error if `self` is not `.ok`.
+            /// - SeeAlso: `.ok`.
+            public var ok: Operations.SetToolAccess.Output.Ok {
+                get throws {
+                    switch self {
+                    case let .ok(response):
+                        return response
+                    default:
+                        try throwUnexpectedResponseStatus(
+                            expectedStatus: "ok",
+                            response: self
+                        )
+                    }
+                }
+            }
+            public struct BadRequest: Sendable, Hashable {
+                /// - Remark: Generated from `#/paths/api/v1/tools/access/PUT/responses/400/content`.
+                @frozen public enum Body: Sendable, Hashable {
+                    /// - Remark: Generated from `#/paths/api/v1/tools/access/PUT/responses/400/content/application\/json`.
+                    case json(Components.Schemas._Error)
+                    /// The associated value of the enum case if `self` is `.json`.
+                    ///
+                    /// - Throws: An error if `self` is not `.json`.
+                    /// - SeeAlso: `.json`.
+                    public var json: Components.Schemas._Error {
+                        get throws {
+                            switch self {
+                            case let .json(body):
+                                return body
+                            }
+                        }
+                    }
+                }
+                /// Received HTTP response body
+                public var body: Operations.SetToolAccess.Output.BadRequest.Body
+                /// Creates a new `BadRequest`.
+                ///
+                /// - Parameters:
+                ///   - body: Received HTTP response body
+                public init(body: Operations.SetToolAccess.Output.BadRequest.Body) {
+                    self.body = body
+                }
+            }
+            /// Not a connected source, or an unknown who
+            ///
+            /// - Remark: Generated from `#/paths//api/v1/tools/access/put(setToolAccess)/responses/400`.
+            ///
+            /// HTTP response code: `400 badRequest`.
+            case badRequest(Operations.SetToolAccess.Output.BadRequest)
+            /// The associated value of the enum case if `self` is `.badRequest`.
+            ///
+            /// - Throws: An error if `self` is not `.badRequest`.
+            /// - SeeAlso: `.badRequest`.
+            public var badRequest: Operations.SetToolAccess.Output.BadRequest {
+                get throws {
+                    switch self {
+                    case let .badRequest(response):
+                        return response
+                    default:
+                        try throwUnexpectedResponseStatus(
+                            expectedStatus: "badRequest",
+                            response: self
+                        )
+                    }
+                }
+            }
+            public struct Forbidden: Sendable, Hashable {
+                /// Creates a new `Forbidden`.
+                public init() {}
+            }
+            /// Needs the admin role
+            ///
+            /// - Remark: Generated from `#/paths//api/v1/tools/access/put(setToolAccess)/responses/403`.
+            ///
+            /// HTTP response code: `403 forbidden`.
+            case forbidden(Operations.SetToolAccess.Output.Forbidden)
+            /// Needs the admin role
+            ///
+            /// - Remark: Generated from `#/paths//api/v1/tools/access/put(setToolAccess)/responses/403`.
+            ///
+            /// HTTP response code: `403 forbidden`.
+            public static var forbidden: Self {
+                .forbidden(.init())
+            }
+            /// The associated value of the enum case if `self` is `.forbidden`.
+            ///
+            /// - Throws: An error if `self` is not `.forbidden`.
+            /// - SeeAlso: `.forbidden`.
+            public var forbidden: Operations.SetToolAccess.Output.Forbidden {
+                get throws {
+                    switch self {
+                    case let .forbidden(response):
+                        return response
+                    default:
+                        try throwUnexpectedResponseStatus(
+                            expectedStatus: "forbidden",
                             response: self
                         )
                     }
