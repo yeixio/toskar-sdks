@@ -7,7 +7,7 @@
 //     import { Toskar, pair } from 'toskar/node'
 
 import { X509Certificate, createDecipheriv, createHash, hkdfSync, verify as verifySignature } from 'node:crypto'
-import { connect as tlsConnect, type TLSSocket } from 'node:tls'
+import { connect as tlsConnect, createSecureContext, type TLSSocket } from 'node:tls'
 
 import { Agent, buildConnector, fetch as undiciFetch, type Dispatcher } from 'undici'
 
@@ -84,13 +84,29 @@ const pinnedFetch = (url: string | URL, init: RequestInit, dispatcher: Dispatche
   undiciFetch(url, { ...(init as object), dispatcher } as Parameters<typeof undiciFetch>[1]) as unknown as Promise<Response>
 
 /**
+ * How connections agree their keys: X25519MLKEM768 first, so what's recorded
+ * today can't be read by a quantum computer later. Node 24 offers it by
+ * itself, and Electron knows it but doesn't offer it unless asked. An older
+ * Node doesn't know it, and keeps its own choice.
+ */
+const keyExchange: { ecdhCurve?: string } = (() => {
+  const ecdhCurve = 'X25519MLKEM768:X25519:P-256:P-384'
+  try {
+    createSecureContext({ ecdhCurve })
+    return { ecdhCurve }
+  } catch {
+    return {}
+  }
+})()
+
+/**
  * An undici dispatcher that trusts exactly the certificate with pin: names,
  * dates, and signers aren't checked, and the pin is checked once the TLS
  * handshake is done, before any request is sent.
  */
 export function pinnedDispatcher(pin: string): Dispatcher {
   // No TLS session resumption: a resumed session shows no certificate to check.
-  const base = buildConnector({ rejectUnauthorized: false, maxCachedSessions: 0 })
+  const base = buildConnector({ ...keyExchange, rejectUnauthorized: false, maxCachedSessions: 0 })
   return new Agent({
     connect(options, callback) {
       base(options, (err, socket) => {
@@ -110,7 +126,7 @@ export function pinnedDispatcher(pin: string): Dispatcher {
 function certificatePin(address: string, timeoutMs: number): Promise<string> {
   const { host, port } = split(address)
   return new Promise((resolve, reject) => {
-    const socket = tlsConnect({ host, port, rejectUnauthorized: false, servername: /^[\d.:]+$/.test(host) ? undefined : host })
+    const socket = tlsConnect({ host, port, ...keyExchange, rejectUnauthorized: false, servername: /^[\d.:]+$/.test(host) ? undefined : host })
     socket.setTimeout(timeoutMs, () => socket.destroy(new Error(`${address} didn't answer`)))
     socket.once('secureConnect', () => {
       const raw = socket.getPeerCertificate(true).raw
