@@ -155,6 +155,12 @@ Every connection checks the computer's certificate before anything is sent. A di
 
 Address records signed with an Ed25519 certificate need Java 15 or later (Android 13); Toskar Core's own certificates are ECDSA.
 
+## Encryption that outlasts quantum computers
+
+Toskar Core offers X25519MLKEM768, a key exchange a future quantum computer can't undo. Java has it from version 27. On Android and older Java, add [Conscrypt](https://github.com/google/conscrypt) 2.10 or later, `org.conscrypt:conscrypt-android` or `org.conscrypt:conscrypt-openjdk-uber`, and put it first when your app starts, before any connection: `Security.insertProviderAt(Conscrypt.newProvider(), 1)`.
+
+Without it, connections work as before, with X25519 alone.
+
 ## Find computers on the network
 
 Computers running Toskar announce themselves on the home network (mDNS, `_localai._tcp`). `Toskar.find` lists them, so a person can pick one instead of typing an address. It needs no other library:

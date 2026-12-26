@@ -29,6 +29,22 @@ Releases: [RELEASING.md](RELEASING.md). One tag publishes every SDK at one versi
 
 Each SDK release names the client contract it was built for (`CONTRACT_VERSION`, now 1.147) and sends it as `Toskar-Client-Contract`. Toskar Core answers `426 CONTRACT_MISMATCH` to a client built for another major version. A Core with an older minor version may lack newer routes and fields.
 
+## Encryption that outlasts quantum computers
+
+Toskar Core offers **X25519MLKEM768** on every HTTPS connection: a key exchange a future quantum computer can't undo, so traffic recorded today stays private. An SDK uses it when the system it runs on has it. Otherwise the connection still works, with X25519 alone.
+
+| SDK | Has it |
+| --- | --- |
+| Rust | Always, for a paired device |
+| Go | Always, unless your own `tls.Config` sets `CurvePreferences` |
+| TypeScript, paired (`toskar/node`) | Node 24 or later, or any Node with OpenSSL 3.5, and Electron |
+| Python | A Python with OpenSSL 3.5 or later (`ssl.OPENSSL_VERSION`) |
+| Swift | iOS 26, macOS 26, and later |
+| Kotlin and Java | Java 27 or later. On Android and older Java, [add Conscrypt](kotlin/README.md#encryption-that-outlasts-quantum-computers) |
+| .NET | Linux with OpenSSL 3.5 or later. Windows 11 has it turned off in its settings |
+
+More in Core's [post-quantum page](https://github.com/yeixio/toskar-core/blob/main/docs/post-quantum.md).
+
 ## Support Toskar
 
 The Toskar SDKs are free and open source. If they're useful to you, you can [donate to Toskar](https://yeix.io/donate/toskar), once or monthly, by card. Donations pay for its development. Nothing is held back for donors.

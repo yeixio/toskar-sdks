@@ -139,6 +139,8 @@ type Sent = Arc<Mutex<Vec<(String, Option<String>)>>>;
 struct Server {
     address: String,
     sent: Sent,
+    /// How each connection agreed its keys.
+    agreed: Arc<Mutex<Vec<rustls::NamedGroup>>>,
 }
 
 impl Server {
@@ -158,12 +160,18 @@ impl Server {
         let address = listener.local_addr().unwrap().to_string();
         let sent: Sent = Arc::new(Mutex::new(Vec::new()));
         let kept = sent.clone();
+        let agreed = Arc::new(Mutex::new(Vec::new()));
+        let groups = agreed.clone();
         tokio::spawn(async move {
             while let Ok((socket, _)) = listener.accept().await {
-                let (acceptor, answer, kept) = (acceptor.clone(), answer.clone(), kept.clone());
+                let (acceptor, answer, kept, groups) = (acceptor.clone(), answer.clone(), kept.clone(), groups.clone());
                 tokio::spawn(async move {
                     // A client that refused the certificate just hangs up.
                     let Ok(tls) = acceptor.accept(socket).await else { return };
+                    groups
+                        .lock()
+                        .unwrap()
+                        .extend(tls.get_ref().1.negotiated_key_exchange_group().map(|g| g.name()));
                     let mut tls = BufReader::new(tls);
                     loop {
                         let mut line = String::new();
@@ -199,7 +207,7 @@ impl Server {
                 });
             }
         });
-        Self { address, sent }
+        Self { address, sent, agreed }
     }
 
     fn sent(&self) -> Vec<(String, Option<String>)> {
@@ -340,6 +348,18 @@ async fn reaches_it_directly_from_its_record() {
             format!("/v1/routes/{}/record", records::route_id(&away.secret).unwrap()),
             Some("Bearer rt".into())
         )
+    );
+}
+
+#[tokio::test]
+async fn keys_are_agreed_with_ml_kem() {
+    let away = Away::new().await;
+    let toskar = away.client(away.device(&away.computer.address, "relay.test", Some("rt")));
+    toskar.version().await.unwrap();
+    let agreed = away.computer.agreed.lock().unwrap().clone();
+    assert!(
+        !agreed.is_empty() && agreed.iter().all(|g| *g == rustls::NamedGroup::X25519MLKEM768),
+        "{agreed:?}"
     );
 }
 

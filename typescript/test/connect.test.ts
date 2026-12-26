@@ -43,12 +43,12 @@ describe('connection test vectors', () => {
 type Computer = { address: string; pin: string; keys: number; tokens: string[]; der: Buffer; keyPem: string; server: Server }
 const running: Server[] = []
 
-async function computer(name: 'mine' | 'other', pairAnswer?: (pin: string) => unknown, record?: () => Buffer): Promise<Computer> {
+async function computer(name: 'mine' | 'other', pairAnswer?: (pin: string) => unknown, record?: () => Buffer, ecdhCurve?: string): Promise<Computer> {
   const cert = readFileSync(join(here, 'fixtures', `${name}.crt`), 'utf8')
   const keyPem = readFileSync(join(here, 'fixtures', `${name}.key`), 'utf8')
   const der = Buffer.from(new X509Certificate(cert).raw)
   const c = { pin: pinOf(der), keys: 0, tokens: [] as string[], der, keyPem } as Computer
-  c.server = createServer({ cert, key: keyPem }, (req, res) => {
+  c.server = createServer({ cert, key: keyPem, ecdhCurve }, (req, res) => {
     if (req.headers.authorization) c.keys++
     const send = (status: number, body: unknown, type = 'application/json') => {
       res.writeHead(status, { 'Content-Type': type })
@@ -117,7 +117,19 @@ describe('pairing', () => {
   })
 })
 
+// Whether this Node's OpenSSL (3.5 and later) knows the hybrid exchange.
+const hybrid = Number(process.versions.openssl.split('.')[0]) * 100 + Number(process.versions.openssl.split('.')[1]) >= 305
+
 describe('a paired device', () => {
+  it.runIf(hybrid)('agrees keys with ML-KEM, and without it with an older computer', async () => {
+    for (const curve of ['X25519MLKEM768', 'P-256']) {
+      const c = await computer('mine', paired, undefined, curve)
+      const device = await pair(c.address, '123456', 'Test')
+      const { response } = await new Toskar({ device, retries: 0 }).api.GET('/api/v1/models')
+      expect(response.status).toBe(200)
+    }
+  })
+
   it('never sends its key to another certificate', async () => {
     const mine = await computer('mine')
     const other = await computer('other')

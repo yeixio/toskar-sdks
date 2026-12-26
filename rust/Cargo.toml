@@ -23,7 +23,8 @@ futures-util = { version = "0.3.34", default-features = false, features = ["std"
 if-addrs = "0.15.0"
 reqwest = { version = "0.13.5", features = ["json", "stream"] }
 # Pinning: reqwest's own rustls, with a verifier that checks the pin.
-rustls = { version = "0.23.46", default-features = false, features = ["aws_lc_rs", "std", "tls12"] }
+# prefer-post-quantum offers X25519MLKEM768 first, for every connection.
+rustls = { version = "0.23.46", default-features = false, features = ["aws_lc_rs", "prefer-post-quantum", "std", "tls12"] }
 serde = { version = "1.0.229", features = ["derive"] }
 serde_json = "1.0.154"
 socket2 = { version = "0.6.5", features = ["all"] }
