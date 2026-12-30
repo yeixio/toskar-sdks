@@ -145,6 +145,7 @@ events(init?): AsyncGenerator<{
   payload?: {
    [key: string]: unknown;
   };
+  request_id?: string;
   task_id?: string;
   timestamp: string;
   type: string;
@@ -170,6 +171,7 @@ automations running, until the signal aborts.
   `payload?`: \{
    \[`key`: `string`\]: `unknown`;
   \};
+  `request_id?`: `string`;
   `task_id?`: `string`;
   `timestamp`: `string`;
   `type`: `string`;
@@ -531,7 +533,7 @@ Milliseconds to wait for an answer to start. Default 60000; 0 waits as long as i
 ### CONTRACT\_VERSION
 
 ```ts
-const CONTRACT_VERSION: "1.162" = '1.162';
+const CONTRACT_VERSION: "1.222" = '1.222';
 ```
 
 The client contract this SDK was built for.
@@ -693,6 +695,54 @@ readonly BENCHMARK_LIST_FAILED: "BENCHMARK_LIST_FAILED" = 'BENCHMARK_LIST_FAILED
 
 Couldn't list benchmarks.
 
+##### BENCHMARK\_NOT\_DONE
+
+```ts
+readonly BENCHMARK_NOT_DONE: "BENCHMARK_NOT_DONE" = 'BENCHMARK_NOT_DONE';
+```
+
+This benchmark isn’t done yet, so there is nothing to share.
+
+##### BENCHMARK\_NOT\_SHAREABLE
+
+```ts
+readonly BENCHMARK_NOT_SHAREABLE: "BENCHMARK_NOT_SHAREABLE" = 'BENCHMARK_NOT_SHAREABLE';
+```
+
+These speeds can’t be compared with others’, so there is nothing to share.
+
+##### BENCHMARK\_NOT\_SHARED
+
+```ts
+readonly BENCHMARK_NOT_SHARED: "BENCHMARK_NOT_SHARED" = 'BENCHMARK_NOT_SHARED';
+```
+
+No results of this model are shared.
+
+##### BENCHMARK\_SHARE\_FAILED
+
+```ts
+readonly BENCHMARK_SHARE_FAILED: "BENCHMARK_SHARE_FAILED" = 'BENCHMARK_SHARE_FAILED';
+```
+
+{{detail}}
+
+##### BENCHMARK\_SHARE\_UNREACHABLE
+
+```ts
+readonly BENCHMARK_SHARE_UNREACHABLE: "BENCHMARK_SHARE_UNREACHABLE" = 'BENCHMARK_SHARE_UNREACHABLE';
+```
+
+The ratings service couldn’t be reached. Try again later.
+
+##### BENCHMARK\_SHARE\_UNSUPPORTED
+
+```ts
+readonly BENCHMARK_SHARE_UNSUPPORTED: "BENCHMARK_SHARE_UNSUPPORTED" = 'BENCHMARK_SHARE_UNSUPPORTED';
+```
+
+The ratings service doesn’t take benchmarks yet. Try again after its next update.
+
 ##### BENCHMARK\_START\_FAILED
 
 ```ts
@@ -725,6 +775,38 @@ readonly BROWSE_FAILED: "BROWSE_FAILED" = 'BROWSE_FAILED';
 
 {{detail}}
 
+##### BROWSER\_INPUT\_FAILED
+
+```ts
+readonly BROWSER_INPUT_FAILED: "BROWSER_INPUT_FAILED" = 'BROWSER_INPUT_FAILED';
+```
+
+The page didn't take that. Try again.
+
+##### BROWSER\_NOT\_OPEN
+
+```ts
+readonly BROWSER_NOT_OPEN: "BROWSER_NOT_OPEN" = 'BROWSER_NOT_OPEN';
+```
+
+No page is open in this chat's browser anymore.
+
+##### BROWSER\_NOT\_TAKEN\_OVER
+
+```ts
+readonly BROWSER_NOT_TAKEN_OVER: "BROWSER_NOT_TAKEN_OVER" = 'BROWSER_NOT_TAKEN_OVER';
+```
+
+Take over the page before using it.
+
+##### BROWSER\_UNAVAILABLE
+
+```ts
+readonly BROWSER_UNAVAILABLE: "BROWSER_UNAVAILABLE" = 'BROWSER_UNAVAILABLE';
+```
+
+The browser isn't available here.
+
 ##### CACHE\_NOT\_FOUND
 
 ```ts
@@ -740,6 +822,22 @@ readonly CAMERA_ADDRESS: "CAMERA_ADDRESS" = 'CAMERA_ADDRESS';
 ```
 
 Enter the camera's address, such as 192.168.1.50.
+
+##### CAMERA\_GATEWAY\_UNREACHABLE
+
+```ts
+readonly CAMERA_GATEWAY_UNREACHABLE: "CAMERA_GATEWAY_UNREACHABLE" = 'CAMERA_GATEWAY_UNREACHABLE';
+```
+
+Nothing answers at reolink-cli's gateway address, {{address}}. Check “reolink-cli gateway” in the Reolink connection under Settings › Connections, or leave it empty.
+
+##### CAMERA\_NO\_MOTION
+
+```ts
+readonly CAMERA_NO_MOTION: "CAMERA_NO_MOTION" = 'CAMERA_NO_MOTION';
+```
+
+That camera isn't connected, or it doesn't tell Toskar when it notices motion.
 
 ##### CAMERA\_SPEAKER\_UNREACHABLE
 
@@ -836,6 +934,14 @@ readonly COMPANION_LIMIT: "COMPANION_LIMIT" = 'COMPANION_LIMIT';
 ```
 
 A device connected through another can't connect more. Connect it from the phone.
+
+##### COMPUTER\_DIDNT\_WAKE
+
+```ts
+readonly COMPUTER_DIDNT_WAKE: "COMPUTER_DIDNT_WAKE" = 'COMPUTER_DIDNT_WAKE';
+```
+
+{{computer}} didn't wake up. Turn it on, or choose a model that another computer has.
 
 ##### COMPUTER\_OFFLINE
 
@@ -956,6 +1062,14 @@ readonly CROSS_SITE: "CROSS_SITE" = 'CROSS_SITE';
 ```
 
 That change didn't come from Toskar's own pages, so it was refused.
+
+##### DASHBOARD\_FAILED
+
+```ts
+readonly DASHBOARD_FAILED: "DASHBOARD_FAILED" = 'DASHBOARD_FAILED';
+```
+
+The dashboard can't be shown right now. Try again in a moment.
 
 ##### DECIDE\_FAILED
 
@@ -1085,6 +1199,38 @@ readonly EMPTY_ANSWER: "EMPTY_ANSWER" = 'EMPTY_ANSWER';
 
 The model didn't write an answer. Try again, or choose another model.
 
+##### EVENT\_GONE
+
+```ts
+readonly EVENT_GONE: "EVENT_GONE" = 'EVENT_GONE';
+```
+
+The plugin or tool source this waits for no longer has the event {{event}}.
+
+##### EVENT\_SOURCE\_GONE
+
+```ts
+readonly EVENT_SOURCE_GONE: "EVENT_SOURCE_GONE" = 'EVENT_SOURCE_GONE';
+```
+
+The plugin or tool source this waits for was removed.
+
+##### EVENT\_SOURCE\_OFF
+
+```ts
+readonly EVENT_SOURCE_OFF: "EVENT_SOURCE_OFF" = 'EVENT_SOURCE_OFF';
+```
+
+The plugin or tool source this waits for is turned off. Turn it on in Settings › Tools.
+
+##### EVENT\_WAIT\_FAILED
+
+```ts
+readonly EVENT_WAIT_FAILED: "EVENT_WAIT_FAILED" = 'EVENT_WAIT_FAILED';
+```
+
+Toskar can't wait for its event now and keeps trying: {{reason}}
+
 ##### EXAMPLES\_FULL
 
 ```ts
@@ -1156,6 +1302,22 @@ readonly FIT_FAILED: "FIT_FAILED" = 'FIT_FAILED';
 ```
 
 {{detail}}
+
+##### FRIGATE\_SIGN\_IN
+
+```ts
+readonly FRIGATE_SIGN_IN: "FRIGATE_SIGN_IN" = 'FRIGATE_SIGN_IN';
+```
+
+Frigate didn't accept the sign-in. Check the user name and password.
+
+##### FRIGATE\_UNREACHABLE
+
+```ts
+readonly FRIGATE_UNREACHABLE: "FRIGATE_UNREACHABLE" = 'FRIGATE_UNREACHABLE';
+```
+
+Toskar couldn't reach Frigate at that address. Check the address, such as 192.168.1.20:8971, and that Frigate is running.
 
 ##### GPU\_SETUP\_FAILED
 
@@ -1237,6 +1399,14 @@ readonly INTERNAL_ERROR: "INTERNAL_ERROR" = 'INTERNAL_ERROR';
 
 {{detail}}
 
+##### INVALID\_ADDRESS
+
+```ts
+readonly INVALID_ADDRESS: "INVALID_ADDRESS" = 'INVALID_ADDRESS';
+```
+
+That isn't an address. Write a name such as nas.local, an IP address, or a range such as 192.168.1.0/24.
+
 ##### INVALID\_AUDIO
 
 ```ts
@@ -1308,6 +1478,14 @@ readonly INVALID_PERSONALIZATION: "INVALID_PERSONALIZATION" = 'INVALID_PERSONALI
 ```
 
 {{detail}}
+
+##### INVALID\_RANGE
+
+```ts
+readonly INVALID_RANGE: "INVALID_RANGE" = 'INVALID_RANGE';
+```
+
+The Dashboard shows today, or 7, 30, or 90 days.
 
 ##### INVALID\_RATING
 
@@ -1485,6 +1663,14 @@ readonly KEY_NOT_FOUND: "KEY_NOT_FOUND" = 'KEY_NOT_FOUND';
 
 They have no key with that id.
 
+##### KEY\_NOT\_PRIVATE
+
+```ts
+readonly KEY_NOT_PRIVATE: "KEY_NOT_PRIVATE" = 'KEY_NOT_PRIVATE';
+```
+
+An API key can't reach private notes. Open them in Toskar.
+
 ##### KEYS\_FAILED
 
 ```ts
@@ -1525,6 +1711,70 @@ readonly LAN_ACCESS_OFF: "LAN_ACCESS_OFF" = 'LAN_ACCESS_OFF';
 
 Local network access is off on this computer, so it only answers apps on it.
 
+##### LIST\_BUILTIN
+
+```ts
+readonly LIST_BUILTIN: "LIST_BUILTIN" = 'LIST_BUILTIN';
+```
+
+The shopping list is always there, so it can't be deleted.
+
+##### LIST\_EXISTS
+
+```ts
+readonly LIST_EXISTS: "LIST_EXISTS" = 'LIST_EXISTS';
+```
+
+There's already a list with that name.
+
+##### LIST\_FULL
+
+```ts
+readonly LIST_FULL: "LIST_FULL" = 'LIST_FULL';
+```
+
+That's too many. A list holds {{items}} items, and there can be {{lists}} lists.
+
+##### LIST\_ITEM\_NOT\_FOUND
+
+```ts
+readonly LIST_ITEM_NOT_FOUND: "LIST_ITEM_NOT_FOUND" = 'LIST_ITEM_NOT_FOUND';
+```
+
+That item isn't on the list any more.
+
+##### LIST\_NAME
+
+```ts
+readonly LIST_NAME: "LIST_NAME" = 'LIST_NAME';
+```
+
+Give the list a name, up to {{max}} characters.
+
+##### LIST\_NOT\_FOUND
+
+```ts
+readonly LIST_NOT_FOUND: "LIST_NOT_FOUND" = 'LIST_NOT_FOUND';
+```
+
+That list was deleted.
+
+##### LIST\_NOT\_YOURS
+
+```ts
+readonly LIST_NOT_YOURS: "LIST_NOT_YOURS" = 'LIST_NOT_YOURS';
+```
+
+Only the person who made a list, or an Admin, can delete it.
+
+##### LIST\_TEXT
+
+```ts
+readonly LIST_TEXT: "LIST_TEXT" = 'LIST_TEXT';
+```
+
+Write something, up to {{max}} characters.
+
 ##### LIVE\_FIGURES\_FAILED
 
 ```ts
@@ -1532,6 +1782,30 @@ readonly LIVE_FIGURES_FAILED: "LIVE_FIGURES_FAILED" = 'LIVE_FIGURES_FAILED';
 ```
 
 Couldn't read this computer's CPU, memory, and GPU figures.
+
+##### LOCAL\_APP\_KEY
+
+```ts
+readonly LOCAL_APP_KEY: "LOCAL_APP_KEY" = 'LOCAL_APP_KEY';
+```
+
+{{service}} didn't accept the API key. Copy it again from its {{where}}.
+
+##### LOCAL\_APP\_OTHER
+
+```ts
+readonly LOCAL_APP_OTHER: "LOCAL_APP_OTHER" = 'LOCAL_APP_OTHER';
+```
+
+That's {{other}}, not {{service}}. Check the address.
+
+##### LOCAL\_APP\_UNREACHABLE
+
+```ts
+readonly LOCAL_APP_UNREACHABLE: "LOCAL_APP_UNREACHABLE" = 'LOCAL_APP_UNREACHABLE';
+```
+
+Toskar couldn't reach {{service}} at that address. Check the address, such as 192.168.1.20:{{port}}, and that {{service}} is running.
 
 ##### LOG\_NOT\_FOUND
 
@@ -1613,6 +1887,38 @@ readonly METHOD_NOT_ALLOWED: "METHOD_NOT_ALLOWED" = 'METHOD_NOT_ALLOWED';
 
 The Toskar service doesn't take that request ({{route}}). Update the app and the service to the same version.
 
+##### MLX\_ARCHITECTURE
+
+```ts
+readonly MLX_ARCHITECTURE: "MLX_ARCHITECTURE" = 'MLX_ARCHITECTURE';
+```
+
+Toskar can't run {{architecture}} models in the MLX format yet. Get the same model as a GGUF file instead.
+
+##### MLX\_NEEDS\_MAC
+
+```ts
+readonly MLX_NEEDS_MAC: "MLX_NEEDS_MAC" = 'MLX_NEEDS_MAC';
+```
+
+This model is in Apple's MLX format, which runs only on a Mac with an M1 chip or newer. Get the same model as a GGUF file to run it on this computer.
+
+##### MLX\_NOT\_IN\_REPO
+
+```ts
+readonly MLX_NOT_IN_REPO: "MLX_NOT_IN_REPO" = 'MLX_NOT_IN_REPO';
+```
+
+This Hugging Face page has no model in the MLX format. Open its Files tab and use the link to one of its .gguf files instead.
+
+##### MLX\_SANDBOXED
+
+```ts
+readonly MLX_SANDBOXED: "MLX_SANDBOXED" = 'MLX_SANDBOXED';
+```
+
+This model is in the MLX format, which Toskar from the Mac App Store can't run. Use Toskar from toskar.ai, or get the same model as a GGUF file.
+
 ##### MODEL\_BUSY
 
 ```ts
@@ -1661,6 +1967,14 @@ readonly MODEL_IMPORT_FAILED: "MODEL_IMPORT_FAILED" = 'MODEL_IMPORT_FAILED';
 
 {{detail}}
 
+##### MODEL\_LINK\_UNSUPPORTED
+
+```ts
+readonly MODEL_LINK_UNSUPPORTED: "MODEL_LINK_UNSUPPORTED" = 'MODEL_LINK_UNSUPPORTED';
+```
+
+This link isn't to a model Toskar can download. Use the link to a .gguf file, or the Hugging Face page of a model in the MLX format.
+
 ##### MODEL\_NAME\_INVALID
 
 ```ts
@@ -1692,6 +2006,14 @@ readonly MODEL_NOT_INSTALLED: "MODEL_NOT_INSTALLED" = 'MODEL_NOT_INSTALLED';
 ```
 
 {{model_id}} isn't installed.
+
+##### MODEL\_REPO\_UNREADABLE
+
+```ts
+readonly MODEL_REPO_UNREADABLE: "MODEL_REPO_UNREADABLE" = 'MODEL_REPO_UNREADABLE';
+```
+
+Toskar couldn't read this page on Hugging Face. Check the link and your internet connection. The model may also be private, or ask you to accept its terms first.
 
 ##### MODEL\_SLOTS\_CONTEXT
 
@@ -1765,6 +2087,14 @@ readonly MOVE_TOO_SOON: "MOVE_TOO_SOON" = 'MOVE_TOO_SOON';
 
 The subscription moved less than a day ago. It can move again tomorrow.
 
+##### MOVING
+
+```ts
+readonly MOVING: "MOVING" = 'MOVING';
+```
+
+Toskar is moving to {{name}}, so nothing can change here now. Use it there in a few minutes.
+
 ##### NAME\_INVALID
 
 ```ts
@@ -1837,6 +2167,14 @@ readonly NODE_NOT_FOUND: "NODE_NOT_FOUND" = 'NODE_NOT_FOUND';
 
 No paired computer has that ID.
 
+##### NODE\_UPDATE\_FAILED
+
+```ts
+readonly NODE_UPDATE_FAILED: "NODE_UPDATE_FAILED" = 'NODE_UPDATE_FAILED';
+```
+
+{{detail}}
+
 ##### NODES\_LIST\_FAILED
 
 ```ts
@@ -1876,6 +2214,22 @@ readonly NOT_IMPLEMENTED: "NOT_IMPLEMENTED" = 'NOT_IMPLEMENTED';
 ```
 
 {{detail}}
+
+##### NOTHING\_LEAVES
+
+```ts
+readonly NOTHING_LEAVES: "NOTHING_LEAVES" = 'NOTHING_LEAVES';
+```
+
+"Nothing leaves this computer" is on, so Toskar can't connect to that. An Admin can change it in Settings › Privacy & security.
+
+##### NOTHING\_LEAVES\_FIXED
+
+```ts
+readonly NOTHING_LEAVES_FIXED: "NOTHING_LEAVES_FIXED" = 'NOTHING_LEAVES_FIXED';
+```
+
+This was set where Toskar is deployed, so it can't be changed in Settings.
 
 ##### NOTHING\_TO\_COMPACT
 
@@ -2173,6 +2527,30 @@ readonly PINS_FAILED: "PINS_FAILED" = 'PINS_FAILED';
 
 Couldn't read which profiles people are pinned to.
 
+##### PLUGIN\_DOWNLOAD\_FAILED
+
+```ts
+readonly PLUGIN_DOWNLOAD_FAILED: "PLUGIN_DOWNLOAD_FAILED" = 'PLUGIN_DOWNLOAD_FAILED';
+```
+
+The plugin's file couldn't be downloaded from GitHub. Try again in a moment.
+
+##### PLUGIN\_FILE\_CHANGED
+
+```ts
+readonly PLUGIN_FILE_CHANGED: "PLUGIN_FILE_CHANGED" = 'PLUGIN_FILE_CHANGED';
+```
+
+The file on GitHub isn't the one the MCP Registry lists, so Toskar didn't keep it. Its maker may have replaced it. Try again tomorrow, or tell them.
+
+##### PLUGIN\_LIST\_UNAVAILABLE
+
+```ts
+readonly PLUGIN_LIST_UNAVAILABLE: "PLUGIN_LIST_UNAVAILABLE" = 'PLUGIN_LIST_UNAVAILABLE';
+```
+
+The plugin directory couldn't be read from toskar.ai. Check the internet connection and try again.
+
 ##### PORTAL\_BUSY
 
 ```ts
@@ -2277,6 +2655,86 @@ readonly PRIVACY_FAILED: "PRIVACY_FAILED" = 'PRIVACY_FAILED';
 
 {{detail}}
 
+##### PRIVATE\_FULL
+
+```ts
+readonly PRIVATE_FULL: "PRIVATE_FULL" = 'PRIVATE_FULL';
+```
+
+You can keep {{max}} private notes. Delete some first.
+
+##### PRIVATE\_ITEM
+
+```ts
+readonly PRIVATE_ITEM: "PRIVATE_ITEM" = 'PRIVATE_ITEM';
+```
+
+Write something: a title of up to {{title}} characters, up to {{text}} characters of text, and up to {{entries}} entries of {{entry}} characters.
+
+##### PRIVATE\_LOCKED
+
+```ts
+readonly PRIVATE_LOCKED: "PRIVATE_LOCKED" = 'PRIVATE_LOCKED';
+```
+
+Your private notes are locked. Unlock them on the Private notes page.
+
+##### PRIVATE\_NO\_ONE
+
+```ts
+readonly PRIVATE_NO_ONE: "PRIVATE_NO_ONE" = 'PRIVATE_NO_ONE';
+```
+
+Private notes belong to a person who is signed in as a Member or an Admin.
+
+##### PRIVATE\_NOT\_FOUND
+
+```ts
+readonly PRIVATE_NOT_FOUND: "PRIVATE_NOT_FOUND" = 'PRIVATE_NOT_FOUND';
+```
+
+That private note is gone.
+
+##### PRIVATE\_PASSPHRASE\_SHORT
+
+```ts
+readonly PRIVATE_PASSPHRASE_SHORT: "PRIVATE_PASSPHRASE_SHORT" = 'PRIVATE_PASSPHRASE_SHORT';
+```
+
+A passphrase needs at least {{min}} characters.
+
+##### PRIVATE\_TABLE
+
+```ts
+readonly PRIVATE_TABLE: "PRIVATE_TABLE" = 'PRIVATE_TABLE';
+```
+
+A table can have up to {{rows}} rows and {{columns}} columns, with up to {{cell}} characters in each cell.
+
+##### PRIVATE\_TAGS
+
+```ts
+readonly PRIVATE_TAGS: "PRIVATE_TAGS" = 'PRIVATE_TAGS';
+```
+
+An item can have up to {{tags}} tags of up to {{tag}} characters.
+
+##### PRIVATE\_TOO\_MANY\_TRIES
+
+```ts
+readonly PRIVATE_TOO_MANY_TRIES: "PRIVATE_TOO_MANY_TRIES" = 'PRIVATE_TOO_MANY_TRIES';
+```
+
+Too many wrong tries. Wait 15 minutes, then try again.
+
+##### PRIVATE\_WRONG\_PASSPHRASE
+
+```ts
+readonly PRIVATE_WRONG_PASSPHRASE: "PRIVATE_WRONG_PASSPHRASE" = 'PRIVATE_WRONG_PASSPHRASE';
+```
+
+That passphrase or recovery code doesn't open your notes.
+
 ##### PROFILE\_CREATE\_FAILED
 
 ```ts
@@ -2348,6 +2806,22 @@ readonly PROJECT_NOT_FOUND: "PROJECT_NOT_FOUND" = 'PROJECT_NOT_FOUND';
 ```
 
 That project was removed.
+
+##### PROJECT\_OWNER\_ONLY
+
+```ts
+readonly PROJECT_OWNER_ONLY: "PROJECT_OWNER_ONLY" = 'PROJECT_OWNER_ONLY';
+```
+
+Only the person who made this project can change it.
+
+##### PROJECT\_VIEW\_ONLY
+
+```ts
+readonly PROJECT_VIEW_ONLY: "PROJECT_VIEW_ONLY" = 'PROJECT_VIEW_ONLY';
+```
+
+This project is shared with you to view, not to chat in.
 
 ##### PROXY\_REFUSED
 
@@ -2725,6 +3199,22 @@ readonly RUNTIME_ERROR: "RUNTIME_ERROR" = 'RUNTIME_ERROR';
 
 The model's engine ran into an error.
 
+##### RUNTIME\_LIBRARY\_MISSING
+
+```ts
+readonly RUNTIME_LIBRARY_MISSING: "RUNTIME_LIBRARY_MISSING" = 'RUNTIME_LIBRARY_MISSING';
+```
+
+llama.cpp can't start, because this computer has no {{library}}. Install it in a terminal with: {{command}}. Then start the model again.
+
+##### RUNTIME\_LIBRARY\_UNKNOWN
+
+```ts
+readonly RUNTIME_LIBRARY_UNKNOWN: "RUNTIME_LIBRARY_UNKNOWN" = 'RUNTIME_LIBRARY_UNKNOWN';
+```
+
+llama.cpp can't start, because this computer has no {{library}}. Install the package that has it, then start the model again.
+
 ##### RUNTIME\_NOT\_INSTALLED
 
 ```ts
@@ -3013,6 +3503,14 @@ readonly TASKS_LIST_FAILED: "TASKS_LIST_FAILED" = 'TASKS_LIST_FAILED';
 
 {{detail}}
 
+##### TONE\_BROWSER\_ONLY
+
+```ts
+readonly TONE_BROWSER_ONLY: "TONE_BROWSER_ONLY" = 'TONE_BROWSER_ONLY';
+```
+
+Turn this tone on in Settings › Personalization, in a web browser.
+
 ##### TOO\_LARGE
 
 ```ts
@@ -3020,6 +3518,14 @@ readonly TOO_LARGE: "TOO_LARGE" = 'TOO_LARGE';
 ```
 
 {{detail}}
+
+##### TOOL\_DENIED
+
+```ts
+readonly TOOL_DENIED: "TOOL_DENIED" = 'TOOL_DENIED';
+```
+
+This tool isn't allowed.
 
 ##### TOOL\_SOURCE\_ENTRY\_NOT\_FOUND
 
@@ -3140,6 +3646,22 @@ readonly VOICE_UNAVAILABLE: "VOICE_UNAVAILABLE" = 'VOICE_UNAVAILABLE';
 ```
 
 Live voice isn't available on this computer.
+
+##### WAKE\_FAILED
+
+```ts
+readonly WAKE_FAILED: "WAKE_FAILED" = 'WAKE_FAILED';
+```
+
+{{detail}}
+
+##### WAKE\_UNKNOWN
+
+```ts
+readonly WAKE_UNKNOWN: "WAKE_UNKNOWN" = 'WAKE_UNKNOWN';
+```
+
+Toskar doesn't know how to wake that computer yet. Turn it on once, with an up-to-date Toskar running.
 
 ##### WARM\_FAILED
 

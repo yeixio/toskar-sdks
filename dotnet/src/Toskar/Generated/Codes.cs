@@ -6,8 +6,8 @@ namespace Toskar;
 /// <summary>The client contract this SDK was built for.</summary>
 public static class Contract
 {
-    /// <summary>The contract version, such as 1.162.</summary>
-    public const string Version = "1.162";
+    /// <summary>The contract version, such as 1.222.</summary>
+    public const string Version = "1.222";
 }
 
 /// <summary>
@@ -107,6 +107,36 @@ public static class ErrorCodes
     public const string BENCHMARK_LIST_FAILED = "BENCHMARK_LIST_FAILED";
 
     /// <summary>
+    /// This benchmark isn’t done yet, so there is nothing to share.
+    /// </summary>
+    public const string BENCHMARK_NOT_DONE = "BENCHMARK_NOT_DONE";
+
+    /// <summary>
+    /// These speeds can’t be compared with others’, so there is nothing to share.
+    /// </summary>
+    public const string BENCHMARK_NOT_SHAREABLE = "BENCHMARK_NOT_SHAREABLE";
+
+    /// <summary>
+    /// No results of this model are shared.
+    /// </summary>
+    public const string BENCHMARK_NOT_SHARED = "BENCHMARK_NOT_SHARED";
+
+    /// <summary>
+    /// {{detail}}
+    /// </summary>
+    public const string BENCHMARK_SHARE_FAILED = "BENCHMARK_SHARE_FAILED";
+
+    /// <summary>
+    /// The ratings service couldn’t be reached. Try again later.
+    /// </summary>
+    public const string BENCHMARK_SHARE_UNREACHABLE = "BENCHMARK_SHARE_UNREACHABLE";
+
+    /// <summary>
+    /// The ratings service doesn’t take benchmarks yet. Try again after its next update.
+    /// </summary>
+    public const string BENCHMARK_SHARE_UNSUPPORTED = "BENCHMARK_SHARE_UNSUPPORTED";
+
+    /// <summary>
     /// {{detail}}
     /// </summary>
     public const string BENCHMARK_START_FAILED = "BENCHMARK_START_FAILED";
@@ -122,6 +152,26 @@ public static class ErrorCodes
     public const string BILLING_UNAVAILABLE = "BILLING_UNAVAILABLE";
 
     /// <summary>
+    /// The page didn't take that. Try again.
+    /// </summary>
+    public const string BROWSER_INPUT_FAILED = "BROWSER_INPUT_FAILED";
+
+    /// <summary>
+    /// No page is open in this chat's browser anymore.
+    /// </summary>
+    public const string BROWSER_NOT_OPEN = "BROWSER_NOT_OPEN";
+
+    /// <summary>
+    /// Take over the page before using it.
+    /// </summary>
+    public const string BROWSER_NOT_TAKEN_OVER = "BROWSER_NOT_TAKEN_OVER";
+
+    /// <summary>
+    /// The browser isn't available here.
+    /// </summary>
+    public const string BROWSER_UNAVAILABLE = "BROWSER_UNAVAILABLE";
+
+    /// <summary>
     /// {{detail}}
     /// </summary>
     public const string BROWSE_FAILED = "BROWSE_FAILED";
@@ -135,6 +185,16 @@ public static class ErrorCodes
     /// Enter the camera's address, such as 192.168.1.50.
     /// </summary>
     public const string CAMERA_ADDRESS = "CAMERA_ADDRESS";
+
+    /// <summary>
+    /// Nothing answers at reolink-cli's gateway address, {{address}}. Check “reolink-cli gateway” in the Reolink connection under Settings › Connections, or leave it empty.
+    /// </summary>
+    public const string CAMERA_GATEWAY_UNREACHABLE = "CAMERA_GATEWAY_UNREACHABLE";
+
+    /// <summary>
+    /// That camera isn't connected, or it doesn't tell Toskar when it notices motion.
+    /// </summary>
+    public const string CAMERA_NO_MOTION = "CAMERA_NO_MOTION";
 
     /// <summary>
     /// Toskar couldn't reach the camera's speaker, so the visitor wasn't answered. Check that the camera is on and on the same network as this computer.
@@ -195,6 +255,11 @@ public static class ErrorCodes
     /// A device connected through another can't connect more. Connect it from the phone.
     /// </summary>
     public const string COMPANION_LIMIT = "COMPANION_LIMIT";
+
+    /// <summary>
+    /// {{computer}} didn't wake up. Turn it on, or choose a model that another computer has.
+    /// </summary>
+    public const string COMPUTER_DIDNT_WAKE = "COMPUTER_DIDNT_WAKE";
 
     /// <summary>
     /// The computer running this model is offline.
@@ -270,6 +335,11 @@ public static class ErrorCodes
     /// That change didn't come from Toskar's own pages, so it was refused.
     /// </summary>
     public const string CROSS_SITE = "CROSS_SITE";
+
+    /// <summary>
+    /// The dashboard can't be shown right now. Try again in a moment.
+    /// </summary>
+    public const string DASHBOARD_FAILED = "DASHBOARD_FAILED";
 
     /// <summary>
     /// {{detail}}
@@ -352,6 +422,26 @@ public static class ErrorCodes
     public const string EMPTY_ANSWER = "EMPTY_ANSWER";
 
     /// <summary>
+    /// The plugin or tool source this waits for no longer has the event {{event}}.
+    /// </summary>
+    public const string EVENT_GONE = "EVENT_GONE";
+
+    /// <summary>
+    /// The plugin or tool source this waits for was removed.
+    /// </summary>
+    public const string EVENT_SOURCE_GONE = "EVENT_SOURCE_GONE";
+
+    /// <summary>
+    /// The plugin or tool source this waits for is turned off. Turn it on in Settings › Tools.
+    /// </summary>
+    public const string EVENT_SOURCE_OFF = "EVENT_SOURCE_OFF";
+
+    /// <summary>
+    /// Toskar can't wait for its event now and keeps trying: {{reason}}
+    /// </summary>
+    public const string EVENT_WAIT_FAILED = "EVENT_WAIT_FAILED";
+
+    /// <summary>
     /// The profile has 20 example questions. Remove one to add this.
     /// </summary>
     public const string EXAMPLES_FULL = "EXAMPLES_FULL";
@@ -395,6 +485,16 @@ public static class ErrorCodes
     /// {{detail}}
     /// </summary>
     public const string FIT_FAILED = "FIT_FAILED";
+
+    /// <summary>
+    /// Frigate didn't accept the sign-in. Check the user name and password.
+    /// </summary>
+    public const string FRIGATE_SIGN_IN = "FRIGATE_SIGN_IN";
+
+    /// <summary>
+    /// Toskar couldn't reach Frigate at that address. Check the address, such as 192.168.1.20:8971, and that Frigate is running.
+    /// </summary>
+    public const string FRIGATE_UNREACHABLE = "FRIGATE_UNREACHABLE";
 
     /// <summary>
     /// Couldn't check this computer's GPU setup.
@@ -447,6 +547,11 @@ public static class ErrorCodes
     public const string INTERNAL_ERROR = "INTERNAL_ERROR";
 
     /// <summary>
+    /// That isn't an address. Write a name such as nas.local, an IP address, or a range such as 192.168.1.0/24.
+    /// </summary>
+    public const string INVALID_ADDRESS = "INVALID_ADDRESS";
+
+    /// <summary>
     /// The recording must be a WAV file of 3 seconds to a minute.
     /// </summary>
     public const string INVALID_AUDIO = "INVALID_AUDIO";
@@ -490,6 +595,11 @@ public static class ErrorCodes
     /// {{detail}}
     /// </summary>
     public const string INVALID_PERSONALIZATION = "INVALID_PERSONALIZATION";
+
+    /// <summary>
+    /// The Dashboard shows today, or 7, 30, or 90 days.
+    /// </summary>
+    public const string INVALID_RANGE = "INVALID_RANGE";
 
     /// <summary>
     /// A rating is 1 to 5 stars, with reasons from the list.
@@ -607,6 +717,11 @@ public static class ErrorCodes
     public const string KEY_NOT_FOUND = "KEY_NOT_FOUND";
 
     /// <summary>
+    /// An API key can't reach private notes. Open them in Toskar.
+    /// </summary>
+    public const string KEY_NOT_PRIVATE = "KEY_NOT_PRIVATE";
+
+    /// <summary>
     /// That knowledge source was removed.
     /// </summary>
     public const string KNOWLEDGE_SOURCE_NOT_FOUND = "KNOWLEDGE_SOURCE_NOT_FOUND";
@@ -627,9 +742,64 @@ public static class ErrorCodes
     public const string LAN_ACCESS_OFF = "LAN_ACCESS_OFF";
 
     /// <summary>
+    /// The shopping list is always there, so it can't be deleted.
+    /// </summary>
+    public const string LIST_BUILTIN = "LIST_BUILTIN";
+
+    /// <summary>
+    /// There's already a list with that name.
+    /// </summary>
+    public const string LIST_EXISTS = "LIST_EXISTS";
+
+    /// <summary>
+    /// That's too many. A list holds {{items}} items, and there can be {{lists}} lists.
+    /// </summary>
+    public const string LIST_FULL = "LIST_FULL";
+
+    /// <summary>
+    /// That item isn't on the list any more.
+    /// </summary>
+    public const string LIST_ITEM_NOT_FOUND = "LIST_ITEM_NOT_FOUND";
+
+    /// <summary>
+    /// Give the list a name, up to {{max}} characters.
+    /// </summary>
+    public const string LIST_NAME = "LIST_NAME";
+
+    /// <summary>
+    /// That list was deleted.
+    /// </summary>
+    public const string LIST_NOT_FOUND = "LIST_NOT_FOUND";
+
+    /// <summary>
+    /// Only the person who made a list, or an Admin, can delete it.
+    /// </summary>
+    public const string LIST_NOT_YOURS = "LIST_NOT_YOURS";
+
+    /// <summary>
+    /// Write something, up to {{max}} characters.
+    /// </summary>
+    public const string LIST_TEXT = "LIST_TEXT";
+
+    /// <summary>
     /// Couldn't read this computer's CPU, memory, and GPU figures.
     /// </summary>
     public const string LIVE_FIGURES_FAILED = "LIVE_FIGURES_FAILED";
+
+    /// <summary>
+    /// {{service}} didn't accept the API key. Copy it again from its {{where}}.
+    /// </summary>
+    public const string LOCAL_APP_KEY = "LOCAL_APP_KEY";
+
+    /// <summary>
+    /// That's {{other}}, not {{service}}. Check the address.
+    /// </summary>
+    public const string LOCAL_APP_OTHER = "LOCAL_APP_OTHER";
+
+    /// <summary>
+    /// Toskar couldn't reach {{service}} at that address. Check the address, such as 192.168.1.20:{{port}}, and that {{service}} is running.
+    /// </summary>
+    public const string LOCAL_APP_UNREACHABLE = "LOCAL_APP_UNREACHABLE";
 
     /// <summary>
     /// Couldn't list the log files.
@@ -682,6 +852,26 @@ public static class ErrorCodes
     public const string METHOD_NOT_ALLOWED = "METHOD_NOT_ALLOWED";
 
     /// <summary>
+    /// Toskar can't run {{architecture}} models in the MLX format yet. Get the same model as a GGUF file instead.
+    /// </summary>
+    public const string MLX_ARCHITECTURE = "MLX_ARCHITECTURE";
+
+    /// <summary>
+    /// This model is in Apple's MLX format, which runs only on a Mac with an M1 chip or newer. Get the same model as a GGUF file to run it on this computer.
+    /// </summary>
+    public const string MLX_NEEDS_MAC = "MLX_NEEDS_MAC";
+
+    /// <summary>
+    /// This Hugging Face page has no model in the MLX format. Open its Files tab and use the link to one of its .gguf files instead.
+    /// </summary>
+    public const string MLX_NOT_IN_REPO = "MLX_NOT_IN_REPO";
+
+    /// <summary>
+    /// This model is in the MLX format, which Toskar from the Mac App Store can't run. Use Toskar from toskar.ai, or get the same model as a GGUF file.
+    /// </summary>
+    public const string MLX_SANDBOXED = "MLX_SANDBOXED";
+
+    /// <summary>
     /// Couldn't list models.
     /// </summary>
     public const string MODELS_LIST_FAILED = "MODELS_LIST_FAILED";
@@ -717,6 +907,11 @@ public static class ErrorCodes
     public const string MODEL_IMPORT_FAILED = "MODEL_IMPORT_FAILED";
 
     /// <summary>
+    /// This link isn't to a model Toskar can download. Use the link to a .gguf file, or the Hugging Face page of a model in the MLX format.
+    /// </summary>
+    public const string MODEL_LINK_UNSUPPORTED = "MODEL_LINK_UNSUPPORTED";
+
+    /// <summary>
     /// Give the model a name of 1 to 120 characters.
     /// </summary>
     public const string MODEL_NAME_INVALID = "MODEL_NAME_INVALID";
@@ -735,6 +930,11 @@ public static class ErrorCodes
     /// {{model_id}} isn't installed.
     /// </summary>
     public const string MODEL_NOT_INSTALLED = "MODEL_NOT_INSTALLED";
+
+    /// <summary>
+    /// Toskar couldn't read this page on Hugging Face. Check the link and your internet connection. The model may also be private, or ask you to accept its terms first.
+    /// </summary>
+    public const string MODEL_REPO_UNREADABLE = "MODEL_REPO_UNREADABLE";
 
     /// <summary>
     /// With {{slots}} agents at once, each would get {{context_per_slot}} tokens of context, less than the {{needed}} a task needs. Choose a bigger context window or fewer agents.
@@ -777,6 +977,11 @@ public static class ErrorCodes
     public const string MOVE_TOO_SOON = "MOVE_TOO_SOON";
 
     /// <summary>
+    /// Toskar is moving to {{name}}, so nothing can change here now. Use it there in a few minutes.
+    /// </summary>
+    public const string MOVING = "MOVING";
+
+    /// <summary>
     /// A name is 1 to 80 characters.
     /// </summary>
     public const string NAME_INVALID = "NAME_INVALID";
@@ -800,6 +1005,21 @@ public static class ErrorCodes
     /// No paired computer has that ID.
     /// </summary>
     public const string NODE_NOT_FOUND = "NODE_NOT_FOUND";
+
+    /// <summary>
+    /// {{detail}}
+    /// </summary>
+    public const string NODE_UPDATE_FAILED = "NODE_UPDATE_FAILED";
+
+    /// <summary>
+    /// "Nothing leaves this computer" is on, so Toskar can't connect to that. An Admin can change it in Settings › Privacy &amp; security.
+    /// </summary>
+    public const string NOTHING_LEAVES = "NOTHING_LEAVES";
+
+    /// <summary>
+    /// This was set where Toskar is deployed, so it can't be changed in Settings.
+    /// </summary>
+    public const string NOTHING_LEAVES_FIXED = "NOTHING_LEAVES_FIXED";
 
     /// <summary>
     /// This chat is too short to compact.
@@ -1032,6 +1252,21 @@ public static class ErrorCodes
     public const string PIN_INVALID = "PIN_INVALID";
 
     /// <summary>
+    /// The plugin's file couldn't be downloaded from GitHub. Try again in a moment.
+    /// </summary>
+    public const string PLUGIN_DOWNLOAD_FAILED = "PLUGIN_DOWNLOAD_FAILED";
+
+    /// <summary>
+    /// The file on GitHub isn't the one the MCP Registry lists, so Toskar didn't keep it. Its maker may have replaced it. Try again tomorrow, or tell them.
+    /// </summary>
+    public const string PLUGIN_FILE_CHANGED = "PLUGIN_FILE_CHANGED";
+
+    /// <summary>
+    /// The plugin directory couldn't be read from toskar.ai. Check the internet connection and try again.
+    /// </summary>
+    public const string PLUGIN_LIST_UNAVAILABLE = "PLUGIN_LIST_UNAVAILABLE";
+
+    /// <summary>
     /// This chat is busy. Try again in a moment.
     /// </summary>
     public const string PORTAL_BUSY = "PORTAL_BUSY";
@@ -1097,6 +1332,56 @@ public static class ErrorCodes
     public const string PRIVACY_FAILED = "PRIVACY_FAILED";
 
     /// <summary>
+    /// You can keep {{max}} private notes. Delete some first.
+    /// </summary>
+    public const string PRIVATE_FULL = "PRIVATE_FULL";
+
+    /// <summary>
+    /// Write something: a title of up to {{title}} characters, up to {{text}} characters of text, and up to {{entries}} entries of {{entry}} characters.
+    /// </summary>
+    public const string PRIVATE_ITEM = "PRIVATE_ITEM";
+
+    /// <summary>
+    /// Your private notes are locked. Unlock them on the Private notes page.
+    /// </summary>
+    public const string PRIVATE_LOCKED = "PRIVATE_LOCKED";
+
+    /// <summary>
+    /// That private note is gone.
+    /// </summary>
+    public const string PRIVATE_NOT_FOUND = "PRIVATE_NOT_FOUND";
+
+    /// <summary>
+    /// Private notes belong to a person who is signed in as a Member or an Admin.
+    /// </summary>
+    public const string PRIVATE_NO_ONE = "PRIVATE_NO_ONE";
+
+    /// <summary>
+    /// A passphrase needs at least {{min}} characters.
+    /// </summary>
+    public const string PRIVATE_PASSPHRASE_SHORT = "PRIVATE_PASSPHRASE_SHORT";
+
+    /// <summary>
+    /// A table can have up to {{rows}} rows and {{columns}} columns, with up to {{cell}} characters in each cell.
+    /// </summary>
+    public const string PRIVATE_TABLE = "PRIVATE_TABLE";
+
+    /// <summary>
+    /// An item can have up to {{tags}} tags of up to {{tag}} characters.
+    /// </summary>
+    public const string PRIVATE_TAGS = "PRIVATE_TAGS";
+
+    /// <summary>
+    /// Too many wrong tries. Wait 15 minutes, then try again.
+    /// </summary>
+    public const string PRIVATE_TOO_MANY_TRIES = "PRIVATE_TOO_MANY_TRIES";
+
+    /// <summary>
+    /// That passphrase or recovery code doesn't open your notes.
+    /// </summary>
+    public const string PRIVATE_WRONG_PASSPHRASE = "PRIVATE_WRONG_PASSPHRASE";
+
+    /// <summary>
     /// Couldn't list profiles.
     /// </summary>
     public const string PROFILES_LIST_FAILED = "PROFILES_LIST_FAILED";
@@ -1140,6 +1425,16 @@ public static class ErrorCodes
     /// That project was removed.
     /// </summary>
     public const string PROJECT_NOT_FOUND = "PROJECT_NOT_FOUND";
+
+    /// <summary>
+    /// Only the person who made this project can change it.
+    /// </summary>
+    public const string PROJECT_OWNER_ONLY = "PROJECT_OWNER_ONLY";
+
+    /// <summary>
+    /// This project is shared with you to view, not to chat in.
+    /// </summary>
+    public const string PROJECT_VIEW_ONLY = "PROJECT_VIEW_ONLY";
 
     /// <summary>
     /// Your sign-in doesn't give you a role on this Toskar. Ask its Owner to add you to a group that does.
@@ -1377,6 +1672,16 @@ public static class ErrorCodes
     public const string RUNTIME_ERROR = "RUNTIME_ERROR";
 
     /// <summary>
+    /// llama.cpp can't start, because this computer has no {{library}}. Install it in a terminal with: {{command}}. Then start the model again.
+    /// </summary>
+    public const string RUNTIME_LIBRARY_MISSING = "RUNTIME_LIBRARY_MISSING";
+
+    /// <summary>
+    /// llama.cpp can't start, because this computer has no {{library}}. Install the package that has it, then start the model again.
+    /// </summary>
+    public const string RUNTIME_LIBRARY_UNKNOWN = "RUNTIME_LIBRARY_UNKNOWN";
+
+    /// <summary>
     /// {{runtime}} isn't set up yet. Choose Start on a model in Models, and Toskar sets it up.
     /// </summary>
     public const string RUNTIME_NOT_INSTALLED = "RUNTIME_NOT_INSTALLED";
@@ -1557,9 +1862,19 @@ public static class ErrorCodes
     public const string TASK_INTERRUPTED = "TASK_INTERRUPTED";
 
     /// <summary>
+    /// Turn this tone on in Settings › Personalization, in a web browser.
+    /// </summary>
+    public const string TONE_BROWSER_ONLY = "TONE_BROWSER_ONLY";
+
+    /// <summary>
     /// {{detail}}
     /// </summary>
     public const string TOOLS_FAILED = "TOOLS_FAILED";
+
+    /// <summary>
+    /// This tool isn't allowed.
+    /// </summary>
+    public const string TOOL_DENIED = "TOOL_DENIED";
 
     /// <summary>
     /// That gallery entry or app setting wasn't found.
@@ -1635,6 +1950,16 @@ public static class ErrorCodes
     /// Live voice isn't available on this computer.
     /// </summary>
     public const string VOICE_UNAVAILABLE = "VOICE_UNAVAILABLE";
+
+    /// <summary>
+    /// {{detail}}
+    /// </summary>
+    public const string WAKE_FAILED = "WAKE_FAILED";
+
+    /// <summary>
+    /// Toskar doesn't know how to wake that computer yet. Turn it on once, with an up-to-date Toskar running.
+    /// </summary>
+    public const string WAKE_UNKNOWN = "WAKE_UNKNOWN";
 
     /// <summary>
     /// {{detail}}

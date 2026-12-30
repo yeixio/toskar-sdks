@@ -219,7 +219,7 @@ pub struct PersonalStyle {
     /// Known values: `brief`, `balanced`, `detailed`; others may be added.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub length: Option<String>,
-    /// Known values: `friendly`, `neutral`, `direct`; others may be added.
+    /// unhinged is crude, for an adult's own chats. It needs the crude_tone capability, and an API key or paired device can't turn it on (403 CAPABILITY_OFF, 400 TONE_BROWSER_ONLY; contract 1.178, Known values: `friendly`, `neutral`, `direct`, `unhinged`; others may be added.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub tone: Option<String>,
     /// Known values: `prose`, `lists`; others may be added.
@@ -241,6 +241,46 @@ pub struct PersonalStyle {
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize, Default)]
 pub struct UploadedBackup {
     pub path: String,
+}
+
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize, Default)]
+pub struct MoveInput {
+    /// The paired computer's node ID
+    pub from: String,
+    /// Leave the models to be downloaded again
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub skip_models: Option<bool>,
+}
+
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize, Default)]
+pub struct MoveAnswer {
+    pub node_id: String,
+    pub allow: bool,
+}
+
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize, Default)]
+pub struct MoveComputer {
+    pub node_id: String,
+    pub name: String,
+}
+
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize, Default)]
+pub struct MoveStatus {
+    /// The paired computers a move could come from
+    #[serde(default)]
+    pub computers: Vec<MoveComputer>,
+    /// The last move to this computer since Toskar started
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub here: Option<MoveStatusHere>,
+    /// A paired computer that asked for what this one has
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub away: Option<MoveStatusAway>,
+    /// Where this computer's Toskar went, after it moved
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub moved: Option<MoveStatusMoved>,
+    /// Toskar is about to start again
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub restarting: Option<bool>,
 }
 
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize, Default)]
@@ -350,6 +390,9 @@ pub struct ComfyWorkflow {
     pub description: Option<String>,
     pub inputs: ComfyWorkflowInputs,
     pub nodes: i64,
+    /// What new ones are made with it; absent when it runs only by name Known values: `pictures`, `clips`; others may be added.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub use_for: Option<String>,
 }
 
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize, Default)]
@@ -734,6 +777,403 @@ pub struct Model {
     pub languages: Option<Vec<ModelLanguages>>,
 }
 
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize, Default)]
+pub struct BenchmarkRequest {
+    /// Also measure each model answering several requests at once (contract 1.167). With a sweep, no workload_ids means none, not all.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub sweep: Option<BenchmarkRequestSweep>,
+    /// Also measure each model through one long chat (contract 1.180). As with a sweep, no workload_ids means none.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub session: Option<BenchmarkRequestSession>,
+    /// Also measure each model with guessing ahead (speculative decoding) on and off (contract 1.181). As with a sweep, no workload_ids means none.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub guessing: Option<bool>,
+    /// Also measure each model with less and less of it on the graphics card (contract 1.182). As with a sweep, no workload_ids means none.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub offload: Option<bool>,
+    /// Also measure what Toskar's tools, and a picture, add to a question (contract 1.183). As with a sweep, no workload_ids means none.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub extras: Option<bool>,
+    /// Also count how many questions with one right answer each model gets right (contract 1.219). As with a sweep, no workload_ids means none.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub answers: Option<bool>,
+    /// Also measure this computer and the paired ones that have the model, each alone and all together (contract 1.185). As with a sweep, no workload_ids means none.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub together: Option<bool>,
+}
+
+/// One computer of a BenchmarkTogether (contract 1.185).
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize, Default)]
+pub struct BenchmarkComputer {
+    pub node_id: String,
+    pub node_name: String,
+    /// How many of the questions it answered
+    pub answers: i64,
+}
+
+/// How fast computers with the same model answer a pile of questions, each computer one at a time (contract 1.185). The questions are shared out; the model isn't split.
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize, Default)]
+pub struct BenchmarkTogether {
+    pub model_id: String,
+    /// This computer's setup, in the job's fingerprints. The paired ones ran the model with their own settings.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub fingerprint: Option<String>,
+    /// One computer on its own, or all that answered together; empty when the model wasn't measured
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub computers: Option<Vec<BenchmarkComputer>>,
+    pub answers: i64,
+    /// How long all the answers took, reading the questions included
+    pub seconds: f64,
+    /// All the answers' tokens over that time
+    pub tok_per_sec: f64,
+    /// Why there are no speeds: `no_others` (no paired computer that is on has the model), `load`, or `failed`
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub reason: Option<String>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub error: Option<String>,
+}
+
+/// How a model answers a question on its own, with tools, or with a picture (contract 1.183).
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize, Default)]
+pub struct BenchmarkExtra {
+    pub model_id: String,
+    /// The setup it was measured with, in the job's fingerprints
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub fingerprint: Option<String>,
+    /// `plain`, `tools` (what a chat tells the model about Toskar's tools), or `picture`; empty when the model wasn't measured
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub with: Option<String>,
+    /// What the model read before its first answer
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub prompt_tokens: Option<i64>,
+    /// The wait for the first answer's first word, with nothing of it read before
+    pub wait_ms: f64,
+    /// The wait after the chat's next message
+    pub next_wait_ms: f64,
+    /// What the answers were written at
+    pub tok_per_sec: f64,
+    /// Why there are no speeds: `no_tools` (the model can't call tools), `no_pictures` (it can't see pictures), `window`, `load`, `failed`, or `short`
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub reason: Option<String>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub error: Option<String>,
+}
+
+/// How many questions with one right answer a model got right, without tools (contract 1.219).
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize, Default)]
+pub struct BenchmarkAnswers {
+    pub model_id: String,
+    /// The setup it was measured with, in the job's fingerprints
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub fingerprint: Option<String>,
+    pub right: i64,
+    /// How many it was asked; 0 when it wasn't measured
+    pub of: i64,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub kinds: Option<Vec<BenchmarkAnswerKind>>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub wrong: Option<Vec<BenchmarkWrongAnswer>>,
+    /// How long all the answers took
+    pub seconds: f64,
+    /// Why there is no count: `load` or `failed`
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub reason: Option<String>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub error: Option<String>,
+}
+
+/// The count for one kind of question (contract 1.219).
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize, Default)]
+pub struct BenchmarkAnswerKind {
+    /// `math`, `logic`, `multihop` (putting facts together), or `trick`
+    pub kind: String,
+    pub right: i64,
+    pub of: i64,
+}
+
+/// A question a model got wrong (contract 1.219).
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize, Default)]
+pub struct BenchmarkWrongAnswer {
+    pub question: String,
+    /// Its final answer; empty when it never got to one
+    pub answer: String,
+    /// The right answer
+    pub solution: String,
+}
+
+/// A model's speed with part of it on the graphics card and the rest on the processor (contract 1.182).
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize, Default)]
+pub struct BenchmarkOffload {
+    pub model_id: String,
+    /// The setup it was measured with, in the job's fingerprints
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub fingerprint: Option<String>,
+    /// Layers on the card: as many as fit in the first result, none in the last
+    pub layers: i64,
+    /// Layers the model has
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub layers_total: Option<i64>,
+    /// What it takes on the card, when the runtime says
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub gpu_memory_bytes: Option<i64>,
+    /// What answers were written at
+    pub tok_per_sec: f64,
+    /// What prompts were read at
+    pub prompt_tok_per_sec: f64,
+    /// The wait for the first word
+    pub wait_ms: f64,
+    /// Why there are no speeds: `no_card` (the model doesn't run on a graphics card here, or can't be split), `window`, `load`, `failed`, or `short`
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub reason: Option<String>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub error: Option<String>,
+}
+
+/// A model's speed at one kind of writing, with guessing ahead on or off (contract 1.181).
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize, Default)]
+pub struct BenchmarkGuess {
+    pub model_id: String,
+    /// The setup it was measured with, in the job's fingerprints
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub fingerprint: Option<String>,
+    /// `new_text`, `edit_text` (a pasted letter, corrected), or `edit_code` (pasted code, changed); empty when the model wasn't measured
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub task: Option<String>,
+    /// Whether it guessed ahead
+    pub guessing: bool,
+    /// What it guessed with: `draft` (a small second model), `mtp` (the model's own prediction head), or `chat` (text already in the chat)
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub with: Option<String>,
+    /// What the answers were written at
+    pub tok_per_sec: f64,
+    /// Tokens it guessed
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub draft_tokens: Option<i64>,
+    /// Guessed tokens it kept
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub draft_accepted: Option<i64>,
+    /// Why there is no speed: `no_guessing` (the model doesn't guess ahead here), `window`, `load`, `failed`, or `short`
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub reason: Option<String>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub error: Option<String>,
+}
+
+/// One conversation that grows message by message (contract 1.180).
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize, Default)]
+pub struct BenchmarkSession {
+    /// Messages the person sends; 24 when left out
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub turns: Option<i64>,
+}
+
+/// Exactly what sharing one model's benchmark sends, besides a random rating ID: numbers and fixed words, never what was asked or answered (contract 1.194, #964).
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize, Default)]
+pub struct BenchmarkSends {
+    pub destination: String,
+    /// Which model a rating is about. Ratings of different formats, quantizations, runtimes, or backends are never combined.
+    pub model: BenchmarkSendsModel,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub runtime_version: Option<String>,
+    /// A computer's class: never a name, serial, or address.
+    pub hardware: BenchmarkSendsHardware,
+    /// The model file's public checksum
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub file_sha256: Option<String>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub app_version: Option<String>,
+    #[serde(default)]
+    pub results: Vec<BenchmarkSendsResults>,
+}
+
+/// What sharing a benchmark would send for one of its models, and whether that was done (contract 1.194).
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize, Default)]
+pub struct BenchmarkShare {
+    pub model_id: String,
+    pub model_name: String,
+    /// False when its speeds can't be compared with others'; reason says why
+    pub shareable: bool,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub reason: Option<String>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub sends: Option<BenchmarkSends>,
+    /// When exactly these results were shared
+    #[serde(default, skip_serializing_if = "Option::is_none", with = "time::serde::rfc3339::option")]
+    pub shared_at: Option<OffsetDateTime>,
+}
+
+/// A benchmark the community has from this computer (contract 1.194).
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+pub struct SharedBenchmark {
+    pub model_id: String,
+    pub model_name: String,
+    pub sent: BenchmarkSends,
+    #[serde(with = "time::serde::rfc3339")]
+    pub shared_at: OffsetDateTime,
+}
+
+impl Default for SharedBenchmark {
+    fn default() -> Self {
+        Self {
+            model_id: Default::default(),
+            model_name: Default::default(),
+            sent: Default::default(),
+            shared_at: OffsetDateTime::UNIX_EPOCH,
+        }
+    }
+}
+
+/// One message of a long chat (contract 1.180).
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize, Default)]
+pub struct BenchmarkTurn {
+    pub model_id: String,
+    /// The setup it was measured with, in the job's fingerprints
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub fingerprint: Option<String>,
+    /// The message's place in the chat, from 1
+    pub turn: i64,
+    /// The whole chat so far
+    pub prompt_tokens: i64,
+    /// How many of them the model remembered instead of reading again, when the runtime says
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub cached_tokens: Option<i64>,
+    /// What the answer was written at
+    pub tok_per_sec: f64,
+    /// The wait for its first word
+    pub wait_ms: f64,
+    /// Why there are no speeds: `window`, `load`, `failed`, or `short`
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub reason: Option<String>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub error: Option<String>,
+}
+
+/// Measures every number of requests at once with every prompt length (contract 1.167).
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize, Default)]
+pub struct BenchmarkSweep {
+    /// Requests at once: 1, 2, 4, and 8 when empty.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub concurrency: Option<Vec<i64>>,
+    /// About how long each prompt is: 512, 4096, and 16384 when empty.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub prompt_tokens: Option<Vec<i64>>,
+}
+
+/// A model's speed with a number of requests at once and a prompt length (contract 1.167). Only the time when as many requests as the model takes at once are being written counts.
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize, Default)]
+pub struct BenchmarkPoint {
+    pub model_id: String,
+    /// The setup it was measured with, in the job's fingerprints. Points with different ones aren't comparable.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub fingerprint: Option<String>,
+    /// The length asked for
+    pub prompt_tokens: i64,
+    /// The length the model counted
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub measured_prompt_tokens: Option<i64>,
+    pub concurrency: i64,
+    /// Requests the model took at once; more wait their turn
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub slots: Option<i64>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub requests: Option<i64>,
+    /// What all requests together were written at
+    pub tok_per_sec: f64,
+    /// What each request was written at
+    pub user_tok_per_sec: f64,
+    /// What all prompts together were read at
+    pub prompt_tok_per_sec: f64,
+    /// The usual wait for the first word
+    pub wait_ms: f64,
+    /// What the graphics cards drew on average, idle draw included (contract 1.184); left out when none says
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub card_watts: Option<f64>,
+    /// The energy the graphics cards took for each token written, reading the prompts included (contract 1.184)
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub card_joules_per_token: Option<f64>,
+    /// All the memory the model took, on the graphics card and beside it, when its runtime says (contract 1.197)
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub memory_bytes: Option<i64>,
+    /// Why there are no speeds: `window` (longer than the model's window), `load` (it didn't start with room for this), `failed` (a request failed), or `short` (the answers didn't overlap).
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub reason: Option<String>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub error: Option<String>,
+}
+
+/// The setup a speed was measured with (contract 1.167). Two results compare only when their ids are the same.
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize, Default)]
+pub struct BenchmarkFingerprint {
+    pub id: String,
+    pub model_id: String,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub model_sha256: Option<String>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub model_bytes: Option<i64>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub quantization: Option<String>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub toskar_version: Option<String>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub runtime: Option<String>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub runtime_version: Option<String>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub backend: Option<String>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub devices: Option<Vec<String>>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub layers_offloaded: Option<i64>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub layers_total: Option<i64>,
+    /// The chat window of each slot
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub window: Option<i64>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub slots: Option<i64>,
+    /// `off` when the model doesn't guess ahead, `draft` or `mtp` when a second model or its own prediction head guesses, or empty when it guesses from the chat alone
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub speculation: Option<String>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub adapters: Option<Vec<String>>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub os: Option<String>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub arch: Option<String>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub processor: Option<String>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub memory_bytes: Option<i64>,
+}
+
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize, Default)]
+pub struct BenchmarkJob {
+    /// The sweep's results (contract 1.167)
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub points: Option<Vec<BenchmarkPoint>>,
+    /// The long chat's results, in order (contract 1.180). A chat that would pass the model's window has fewer than asked for.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub turns: Option<Vec<BenchmarkTurn>>,
+    /// The speeds with guessing ahead on and off (contract 1.181)
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub guesses: Option<Vec<BenchmarkGuess>>,
+    /// The speeds with less and less of a model on the graphics card, most first (contract 1.182)
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub offloads: Option<Vec<BenchmarkOffload>>,
+    /// The speeds with tools and pictures (contract 1.183)
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub extras: Option<Vec<BenchmarkExtra>>,
+    /// How many questions each model got right (contract 1.219)
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub answers: Option<Vec<BenchmarkAnswers>>,
+    /// The speeds of each computer alone, and of all together (contract 1.185)
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub together: Option<Vec<BenchmarkTogether>>,
+    /// The setups its points and samples were measured with, by id (contract 1.167)
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub fingerprints: Option<BTreeMap<String, BenchmarkFingerprint>>,
+}
+
 /// The folders in a folder on this computer (#1581).
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize, Default)]
 pub struct FolderList {
@@ -760,12 +1200,38 @@ pub struct ChatShare {
     pub path: Option<String>,
     #[serde(default, skip_serializing_if = "Option::is_none", with = "time::serde::rfc3339::option")]
     pub created_at: Option<OffsetDateTime>,
+    /// When the link stops by itself (contract 1.221); missing on one that lasts until it's switched off
+    #[serde(default, skip_serializing_if = "Option::is_none", with = "time::serde::rfc3339::option")]
+    pub expires_at: Option<OffsetDateTime>,
     /// The link others on the network open, such as http://192.168.1.20:7331/s/&lt;token&gt;
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub url: Option<String>,
     /// False while this computer answers only itself, so the link opens nowhere else yet
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub reachable: Option<bool>,
+}
+
+/// A chat that is shared now (#1824, contract 1.221).
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize, Default)]
+pub struct SharedChatLink {
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub token: Option<String>,
+    /// Where it opens on this computer, such as /s/&lt;token&gt;
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub path: Option<String>,
+    #[serde(default, skip_serializing_if = "Option::is_none", with = "time::serde::rfc3339::option")]
+    pub created_at: Option<OffsetDateTime>,
+    /// When the link stops by itself (contract 1.221); missing on one that lasts until it's switched off
+    #[serde(default, skip_serializing_if = "Option::is_none", with = "time::serde::rfc3339::option")]
+    pub expires_at: Option<OffsetDateTime>,
+    /// The link others on the network open, such as http://192.168.1.20:7331/s/&lt;token&gt;
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub url: Option<String>,
+    /// False while this computer answers only itself, so the link opens nowhere else yet
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub reachable: Option<bool>,
+    pub conversation_id: String,
+    pub title: String,
 }
 
 /// What a share link shows.
@@ -874,6 +1340,75 @@ pub struct InstallFromURLRequest {
     pub tags: Option<Vec<String>>,
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub node_id: Option<String>,
+}
+
+/// What a chat's browser shows (contract 1.177,
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize, Default)]
+pub struct BrowserView {
+    pub open: bool,
+    /// Grows with each change
+    pub version: i64,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub url: Option<String>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub title: Option<String>,
+    /// What Toskar is doing there; left out between steps Known values: `opening`, `clicking`, `typing`, `reading`; others may be added.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub doing: Option<String>,
+    /// What it does it to: a site, or a button's text
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub target: Option<String>,
+    /// What Toskar asks the person to take over for
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub asked: Option<String>,
+    /// The person has the page and Toskar waits
+    pub taken_over: bool,
+    /// A JPEG picture of the page, when it's newer than after
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub frame: Option<String>,
+    /// The page's width, which clicks are measured in
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub width: Option<f64>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub height: Option<f64>,
+}
+
+/// One thing a person did on a page they took over (contract 1.177).
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize, Default)]
+pub struct BrowserInput {
+    /// Known values: `move`, `down`, `up`, `wheel`, `keydown`, `keyup`, `text`, `back`, `reload`; others may be added.
+    pub r#type: String,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub x: Option<f64>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub y: Option<f64>,
+    /// Known values: `left`, `middle`, `right`; others may be added.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub button: Option<String>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub clicks: Option<i64>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub dx: Option<f64>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub dy: Option<f64>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub key: Option<String>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub code: Option<String>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub key_code: Option<i64>,
+    /// What a key types
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub text: Option<String>,
+    /// Alt 1, Ctrl 2, Meta 4, and Shift 8, added up
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub modifiers: Option<i64>,
+}
+
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize, Default)]
+pub struct BrowserInputRequest {
+    #[serde(default)]
+    pub events: Vec<BrowserInput>,
 }
 
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize, Default)]
@@ -1003,7 +1538,7 @@ impl Default for Artifact {
     }
 }
 
-/// Related chats kept together with what they share: instructions, files, a folder on the Toskar computer, a default profile and model, and a memory of their own (contract 1.87, #1136). It belongs to the person who made it.
+/// Related chats kept together with what they share: instructions, files, a folder on the Toskar computer, a default profile and model, and a memory of their own (contract 1.87, #1136). It belongs to the person who made it, who may share it (#1364).
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
 pub struct Project {
     pub id: String,
@@ -1032,6 +1567,15 @@ pub struct Project {
     /// The project's last activity: a change to it, or to one of its chats.
     #[serde(with = "time::serde::rfc3339")]
     pub updated_at: OffsetDateTime,
+    /// What someone else's project is shared with the caller for; left out for their own (contract 1.174, #1364). Known values: `view`, `chat`; others may be added.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub access: Option<String>,
+    /// Who made a project shared with the caller.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub owner_name: Option<String>,
+    /// Who the project is shared with. Everyone in a shared project reads all its chats.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub members: Option<Vec<ProjectMember>>,
 }
 
 impl Default for Project {
@@ -1049,8 +1593,113 @@ impl Default for Project {
             chat_count: Default::default(),
             created_at: OffsetDateTime::UNIX_EPOCH,
             updated_at: OffsetDateTime::UNIX_EPOCH,
+            access: Default::default(),
+            owner_name: Default::default(),
+            members: Default::default(),
         }
     }
+}
+
+/// A list every Member can read and change (contract 1.175, #1364).
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+pub struct SharedList {
+    pub id: String,
+    pub name: String,
+    /// The built-in shopping list, which clients name in the App language and which can't be deleted.
+    pub shopping: bool,
+    /// True for the person who made it, and for an Admin.
+    pub can_delete: bool,
+    /// Items still to do first, then what was checked off.
+    #[serde(default)]
+    pub items: Vec<SharedListItem>,
+    #[serde(with = "time::serde::rfc3339")]
+    pub created_at: OffsetDateTime,
+}
+
+impl Default for SharedList {
+    fn default() -> Self {
+        Self {
+            id: Default::default(),
+            name: Default::default(),
+            shopping: Default::default(),
+            can_delete: Default::default(),
+            items: Default::default(),
+            created_at: OffsetDateTime::UNIX_EPOCH,
+        }
+    }
+}
+
+/// One thing on a shared list.
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+pub struct SharedListItem {
+    pub id: String,
+    pub text: String,
+    pub done: bool,
+    /// The person's name, empty for someone who is no longer on this Toskar.
+    pub added_by: String,
+    /// Who checked it off.
+    pub done_by: String,
+    #[serde(with = "time::serde::rfc3339")]
+    pub created_at: OffsetDateTime,
+    #[serde(with = "time::serde::rfc3339")]
+    pub updated_at: OffsetDateTime,
+}
+
+impl Default for SharedListItem {
+    fn default() -> Self {
+        Self {
+            id: Default::default(),
+            text: Default::default(),
+            done: Default::default(),
+            added_by: Default::default(),
+            done_by: Default::default(),
+            created_at: OffsetDateTime::UNIX_EPOCH,
+            updated_at: OffsetDateTime::UNIX_EPOCH,
+        }
+    }
+}
+
+/// One person a project is shared with (contract 1.174,
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize, Default)]
+pub struct ProjectMember {
+    pub person_id: String,
+    pub name: String,
+    /// `view`, or `chat` for viewing and chatting; empty for someone it could be shared with and isn't.
+    pub access: String,
+}
+
+/// One chat in a project, whoever's it is (contract 1.174).
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+pub struct ProjectChat {
+    pub id: String,
+    pub title: String,
+    pub person_name: String,
+    /// The caller's own chat
+    pub mine: bool,
+    #[serde(with = "time::serde::rfc3339")]
+    pub updated_at: OffsetDateTime,
+}
+
+impl Default for ProjectChat {
+    fn default() -> Self {
+        Self {
+            id: Default::default(),
+            title: Default::default(),
+            person_name: Default::default(),
+            mine: Default::default(),
+            updated_at: OffsetDateTime::UNIX_EPOCH,
+        }
+    }
+}
+
+/// A chat in a project, to read (contract 1.174).
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize, Default)]
+pub struct ProjectChatView {
+    pub title: String,
+    pub person_name: String,
+    pub mine: bool,
+    #[serde(default)]
+    pub messages: Vec<SharedMessage>,
 }
 
 /// A project's fields; one left out stays as it is.
@@ -1249,7 +1898,7 @@ pub struct ToolAccess {
 
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize, Default)]
 pub struct ToolAccessInput {
-    /// webapi:&lt;id&gt; or mcp:&lt;id&gt;
+    /// webapi:&lt;id&gt;, mcp:&lt;id&gt; or knowledge:&lt;id&gt;
     pub source: String,
     /// Known values: `everyone`, `admins`, `chosen`; others may be added.
     pub who: String,
@@ -1477,6 +2126,35 @@ pub struct MemoryLearning {
 }
 
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize, Default)]
+pub struct LearnedServices {
+    #[serde(default)]
+    pub services: Vec<LearnedService>,
+}
+
+/// A connected service and the words in the person's messages that go with it (#192). Their messages aren't kept for this.
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+pub struct LearnedService {
+    /// The service's id, the start of its tools' ids
+    pub service: String,
+    pub name: String,
+    #[serde(default)]
+    pub words: Vec<LearnedServiceWords>,
+    #[serde(with = "time::serde::rfc3339")]
+    pub used_at: OffsetDateTime,
+}
+
+impl Default for LearnedService {
+    fn default() -> Self {
+        Self {
+            service: Default::default(),
+            name: Default::default(),
+            words: Default::default(),
+            used_at: OffsetDateTime::UNIX_EPOCH,
+        }
+    }
+}
+
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize, Default)]
 pub struct MemoryRestored {
     pub undone: i64,
 }
@@ -1546,6 +2224,9 @@ pub struct Memory {
     /// The project the memory belongs to, learned in one of its chats, or "" for the person's own memory (#1136).
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub project_id: Option<String>,
+    /// A memory for everyone, which Admins write and every Member's chats use (#1364, contract 1.173).
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub everyone: Option<bool>,
     #[serde(with = "time::serde::rfc3339")]
     pub created_at: OffsetDateTime,
     #[serde(with = "time::serde::rfc3339")]
@@ -1564,6 +2245,7 @@ impl Default for Memory {
             local_only: Default::default(),
             language: Default::default(),
             project_id: Default::default(),
+            everyone: Default::default(),
             created_at: OffsetDateTime::UNIX_EPOCH,
             updated_at: OffsetDateTime::UNIX_EPOCH,
         }
@@ -1791,6 +2473,9 @@ pub struct AutomationInput {
     /// Speaks each run's answer through a camera's speaker (#667, contract 1.110), such as a Reolink doorbell's, read by this computer's voice. The run is told its answer is spoken and answers NOTHING when nobody is there, and then nothing is said. Only an Admin or the Owner sets it. On update, one with no connector stops speaking.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub say: Option<AutomationInputSay>,
+    /// Tells about animals its one camera sees (#1508, contract 1.165). Needs a device trigger, the camera's motion: each change starts a look by a model on this computer, and only an animal in animals starts a run, with its picture. animals are bear, moose, mountain_lion, wolf, boar, deer, coyote, fox, raccoon, dog and cat, or any alone; an empty list is bear, moose and deer. Only an Admin or the Owner sets it.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub alert: Option<AutomationInputAlert>,
     /// Calls the automation may make on its own (#586), such as Home Assistant's light.turn_on on light.porch. A call that matches one runs without asking, even in a run a trigger started; other calls that change things are skipped. Each argument listed must equal the call's, ignoring case; a Home Assistant action names its service and entity_id. At most 20. On update, an empty list removes them.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub actions: Option<Vec<AutomationInputActions>>,
@@ -1833,6 +2518,9 @@ pub struct Automation {
     /// Speaks each run's answer through a camera's speaker (#667, contract 1.110), such as a Reolink doorbell's, read by this computer's voice. The run is told its answer is spoken and answers NOTHING when nobody is there, and then nothing is said. Only an Admin or the Owner sets it. On update, one with no connector stops speaking.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub say: Option<AutomationSay>,
+    /// Tells about animals its one camera sees (#1508, contract 1.165). Needs a device trigger, the camera's motion: each change starts a look by a model on this computer, and only an animal in animals starts a run, with its picture. animals are bear, moose, mountain_lion, wolf, boar, deer, coyote, fox, raccoon, dog and cat, or any alone; an empty list is bear, moose and deer. Only an Admin or the Owner sets it.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub alert: Option<AutomationAlert>,
     /// Calls the automation may make on its own (#586), such as Home Assistant's light.turn_on on light.porch. A call that matches one runs without asking, even in a run a trigger started; other calls that change things are skipped. Each argument listed must equal the call's, ignoring case; a Home Assistant action names its service and entity_id. At most 20. On update, an empty list removes them.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub actions: Option<Vec<AutomationActions>>,
@@ -1862,6 +2550,13 @@ pub struct Automation {
     pub last_error_code: Option<String>,
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub last_error_details: Option<Map<String, Value>>,
+    /// Why nothing can start it now, such as its plugin being turned off (#587, contract 1.212).
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub trigger_error: Option<String>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub trigger_error_code: Option<String>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub trigger_error_details: Option<Map<String, Value>>,
     /// `last_status` and LastResult summarize the newest occurrence. List fills them.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub last_status: Option<String>,
@@ -1888,6 +2583,7 @@ impl Default for Automation {
             trigger: Default::default(),
             cameras: Default::default(),
             say: Default::default(),
+            alert: Default::default(),
             actions: Default::default(),
             last_checked_at: Default::default(),
             hook_set: Default::default(),
@@ -1899,6 +2595,9 @@ impl Default for Automation {
             last_error: Default::default(),
             last_error_code: Default::default(),
             last_error_details: Default::default(),
+            trigger_error: Default::default(),
+            trigger_error_code: Default::default(),
+            trigger_error_details: Default::default(),
             last_status: Default::default(),
             last_result: Default::default(),
         }
@@ -2538,6 +3237,9 @@ pub struct Event {
     pub task_id: Option<String>,
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub node_id: Option<String>,
+    /// The HTTP request the event came from: the same as that answer's X-Request-Id header and request_id in daemon.log (contract 1.199)
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub request_id: Option<String>,
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub payload: Option<Map<String, Value>>,
     /// The client contract the event is written in (§68).
@@ -2552,6 +3254,7 @@ impl Default for Event {
             timestamp: OffsetDateTime::UNIX_EPOCH,
             task_id: Default::default(),
             node_id: Default::default(),
+            request_id: Default::default(),
             payload: Default::default(),
             contract: Default::default(),
         }
@@ -2826,6 +3529,12 @@ pub struct MessageMeta {
     /// How long a reasoning model thought before it answered, and what it thought (#701, contract 1.43).
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub reasoning: Option<MessageMetaReasoning>,
+    /// What plugins and tool sources show for their tools' answers, to open with GET /api/v1/conversations/{id}/pages/{page} (#587, contract 1.216).
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub pages: Option<Vec<MessageMetaPages>>,
+    /// Marks a question and answer about the person's private notes (#453, contract 1.188). A chat keeps which they were, never what they say; the question's words aren't kept either.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub private: Option<MessageMetaPrivate>,
 }
 
 /// A source an answer drew on. The product renders citations; the model is not asked to invent citation syntax.
@@ -2995,6 +3704,54 @@ pub struct ModelWarmResponse {
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub model_id: Option<String>,
     pub status: String,
+}
+
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize, Default)]
+pub struct AccessRecordPage {
+    pub on: bool,
+    pub keep_days: i64,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub by: Option<String>,
+    #[serde(default, skip_serializing_if = "Option::is_none", with = "time::serde::rfc3339::option")]
+    pub at: Option<OffsetDateTime>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub next: Option<i64>,
+    #[serde(default)]
+    pub entries: Vec<AccessEntry>,
+}
+
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+pub struct AccessEntry {
+    pub id: i64,
+    #[serde(with = "time::serde::rfc3339")]
+    pub at: OffsetDateTime,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub person_id: Option<String>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub person: Option<String>,
+    /// session, api_key, or this_computer
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub via: Option<String>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub address: Option<String>,
+    pub action: String,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub target: Option<String>,
+}
+
+impl Default for AccessEntry {
+    fn default() -> Self {
+        Self {
+            id: Default::default(),
+            at: OffsetDateTime::UNIX_EPOCH,
+            person_id: Default::default(),
+            person: Default::default(),
+            via: Default::default(),
+            address: Default::default(),
+            action: Default::default(),
+            target: Default::default(),
+        }
+    }
 }
 
 /// One time data left this computer.
@@ -3226,6 +3983,9 @@ pub struct QualityResult {
     pub source: Option<String>,
     #[serde(default)]
     pub scores: BTreeMap<String, QualityResultScoresValue>,
+    /// How many cases it passed of each thing the Quality and Reasoning sets ask for: lookup, direct, memory, making, honest, math, logic, multihop, and trick. Rows from before have none (contract 1.220)
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub areas: Option<BTreeMap<String, QualityResultAreasValue>>,
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub seconds_per_question: Option<f64>,
     /// How the model ran on that computer. A row that says no has no scores (contract 1.82) Known values: `full`, `partial`, `cpu`, `no`; others may be added.
@@ -3292,6 +4052,9 @@ pub struct StoreModel {
     pub repo_id: String,
     pub filename: String,
     pub source_url: String,
+    /// Mlx for a model in Apple's MLX format, whose SourceURL is its repository's page (#1709, contract 1.201); empty for a GGUF file.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub format: Option<String>,
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub size_bytes: Option<i64>,
     #[serde(default, skip_serializing_if = "Option::is_none")]
@@ -3327,7 +4090,7 @@ pub struct StoreModel {
     pub installed: Option<bool>,
 }
 
-/// A Hugging Face browse-all hit (GGUF filtered).
+/// A Hugging Face browse-all hit, a GGUF file or, on a Mac that runs them, a model in Apple's MLX format (#1709).
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize, Default)]
 pub struct BrowseModel {
     pub id: String,
@@ -3337,6 +4100,9 @@ pub struct BrowseModel {
     pub repo_id: String,
     pub filename: String,
     pub source_url: String,
+    /// Mlx for a model in Apple's MLX format, whose SourceURL is its repository's page (#1709, contract 1.201); empty for a GGUF file.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub format: Option<String>,
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub size_bytes: Option<i64>,
     #[serde(default, skip_serializing_if = "Option::is_none")]
@@ -3354,6 +4120,8 @@ pub struct BrowseModel {
 pub struct URLPreview {
     pub model_id: String,
     pub filename: String,
+    /// Gguf, or mlx for a model in Apple's MLX format, whose Filename is its repository's name (#1709, contract 1.201).
+    pub format: String,
     /// The model file's size, and ProjectorBytes its vision projector's, both from the repository; 0 when it didn't say.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub size_bytes: Option<i64>,
@@ -3372,12 +4140,17 @@ pub struct URLPreview {
     pub elsewhere: Option<Vec<FoundModel>>,
 }
 
-/// A GGUF model another local AI app already downloaded on this computer, which can be added without downloading it again (#467).
+/// A model another local AI app already downloaded on this computer, which can be added without downloading it again (#467).
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize, Default)]
 pub struct FoundModel {
-    /// Lmstudio, ollama, llamacpp, or gpt4all; toskar is a file put in Toskar's own models folder by hand (#763).
+    /// Lmstudio, ollama, llamacpp, gpt4all, or huggingface, whose cache mlx-lm downloads to; toskar is a file put in Toskar's own models folder by hand (#763).
     pub app: String,
-    /// The file; an Ollama model is its blob, named by digest.
+    /// Gguf, or mlx for a model in Apple's format (#72, contract 1.169).
+    pub format: String,
+    /// Why the model can't run on this computer, as an error code: MLX_NEEDS_MAC, MLX_ARCHITECTURE, or MLX_SANDBOXED (contract 1.169). Missing when it can.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub unsupported: Option<String>,
+    /// The file, or an MLX model's folder; an Ollama model is its blob, named by digest.
     pub path: String,
     /// What the app calls it (Ollama's model:tag), or the header's name, or the file's.
     pub name: String,
@@ -3570,6 +4343,9 @@ pub struct AutomationDetail {
     /// Speaks each run's answer through a camera's speaker (#667, contract 1.110), such as a Reolink doorbell's, read by this computer's voice. The run is told its answer is spoken and answers NOTHING when nobody is there, and then nothing is said. Only an Admin or the Owner sets it. On update, one with no connector stops speaking.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub say: Option<AutomationDetailSay>,
+    /// Tells about animals its one camera sees (#1508, contract 1.165). Needs a device trigger, the camera's motion: each change starts a look by a model on this computer, and only an animal in animals starts a run, with its picture. animals are bear, moose, mountain_lion, wolf, boar, deer, coyote, fox, raccoon, dog and cat, or any alone; an empty list is bear, moose and deer. Only an Admin or the Owner sets it.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub alert: Option<AutomationDetailAlert>,
     /// Calls the automation may make on its own (#586), such as Home Assistant's light.turn_on on light.porch. A call that matches one runs without asking, even in a run a trigger started; other calls that change things are skipped. Each argument listed must equal the call's, ignoring case; a Home Assistant action names its service and entity_id. At most 20. On update, an empty list removes them.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub actions: Option<Vec<AutomationDetailActions>>,
@@ -3597,6 +4373,13 @@ pub struct AutomationDetail {
     pub last_error_code: Option<String>,
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub last_error_details: Option<Map<String, Value>>,
+    /// Why nothing can start it now, such as its plugin being turned off (#587, contract 1.212).
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub trigger_error: Option<String>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub trigger_error_code: Option<String>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub trigger_error_details: Option<Map<String, Value>>,
     /// `last_status` and LastResult summarize the newest occurrence. List fills them.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub last_status: Option<String>,
@@ -3627,6 +4410,7 @@ impl Default for AutomationDetail {
             trigger: Default::default(),
             cameras: Default::default(),
             say: Default::default(),
+            alert: Default::default(),
             actions: Default::default(),
             last_checked_at: Default::default(),
             hook_set: Default::default(),
@@ -3638,12 +4422,251 @@ impl Default for AutomationDetail {
             last_error: Default::default(),
             last_error_code: Default::default(),
             last_error_details: Default::default(),
+            trigger_error: Default::default(),
+            trigger_error_code: Default::default(),
+            trigger_error_details: Default::default(),
             last_status: Default::default(),
             last_result: Default::default(),
             history: Default::default(),
             history_more: Default::default(),
         }
     }
+}
+
+/// What Toskar did over a range of days (#344, contract 1.187).
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize, Default)]
+pub struct Dashboard {
+    /// Known values: `today`, `7d`, `30d`, `90d`; others may be added.
+    pub range: String,
+    pub from: String,
+    pub to: String,
+    pub totals: DashboardTotals,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub before: Option<DashboardTotals>,
+    #[serde(default)]
+    pub days: Vec<DashboardDay>,
+    #[serde(default)]
+    pub models: Vec<DashboardModel>,
+    #[serde(default)]
+    pub apps: Vec<DashboardApp>,
+    pub automations: DashboardAutomations,
+}
+
+/// Counts over some days. online are the requests that sent something off the person's own computers, and external those a server outside Toskar answered. The averages are absent when nothing was measured.
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize, Default)]
+pub struct DashboardTotals {
+    pub requests: i64,
+    pub failed: i64,
+    pub online: i64,
+    pub external: i64,
+    pub completion_tokens: i64,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub tok_per_sec: Option<f64>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub first_token_ms: Option<f64>,
+}
+
+/// One day's requests, by where they came from.
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize, Default)]
+pub struct DashboardDay {
+    pub day: String,
+    pub chat: i64,
+    pub automations: i64,
+    pub apps: i64,
+    pub portals: i64,
+    pub completion_tokens: i64,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub tok_per_sec: Option<f64>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub first_token_ms: Option<f64>,
+}
+
+/// How much a model was used.
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize, Default)]
+pub struct DashboardModel {
+    pub id: String,
+    pub name: String,
+    pub requests: i64,
+    pub completion_tokens: i64,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub tok_per_sec: Option<f64>,
+}
+
+/// How much an API key asked. name is absent for a key that is gone.
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize, Default)]
+pub struct DashboardApp {
+    pub id: String,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub name: Option<String>,
+    pub requests: i64,
+}
+
+/// Everyone's automation runs in the range, and the asking person's own automations that run next or whose last run failed.
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize, Default)]
+pub struct DashboardAutomations {
+    pub runs: i64,
+    pub failed: i64,
+    #[serde(default)]
+    pub next: Vec<DashboardAutomation>,
+    #[serde(default)]
+    pub failing: Vec<DashboardAutomation>,
+}
+
+/// One automation, with why its last run failed.
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize, Default)]
+pub struct DashboardAutomation {
+    pub id: String,
+    pub name: String,
+    #[serde(default, skip_serializing_if = "Option::is_none", with = "time::serde::rfc3339::option")]
+    pub next_run_at: Option<OffsetDateTime>,
+    #[serde(default, skip_serializing_if = "Option::is_none", with = "time::serde::rfc3339::option")]
+    pub last_run_at: Option<OffsetDateTime>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub error: Option<String>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub error_code: Option<String>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub error_details: Option<Map<String, Value>>,
+}
+
+/// One of a person's own encrypted notes, checklists, or tables (#453, contract 1.188).
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+pub struct PrivateItem {
+    pub id: String,
+    /// Known values: `note`, `checklist`, `table`; others may be added.
+    pub kind: String,
+    pub title: String,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub text: Option<String>,
+    #[serde(default)]
+    pub entries: Vec<PrivateEntry>,
+    pub pinned: bool,
+    /// The words its person sorts it by (contract 1.203).
+    #[serde(default)]
+    pub tags: Vec<String>,
+    /// A table's rows, all as long as the first, which names the columns (contract 1.204).
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub rows: Option<Vec<Vec<String>>>,
+    #[serde(with = "time::serde::rfc3339")]
+    pub created_at: OffsetDateTime,
+    #[serde(with = "time::serde::rfc3339")]
+    pub updated_at: OffsetDateTime,
+}
+
+impl Default for PrivateItem {
+    fn default() -> Self {
+        Self {
+            id: Default::default(),
+            kind: Default::default(),
+            title: Default::default(),
+            text: Default::default(),
+            entries: Default::default(),
+            pinned: Default::default(),
+            tags: Default::default(),
+            rows: Default::default(),
+            created_at: OffsetDateTime::UNIX_EPOCH,
+            updated_at: OffsetDateTime::UNIX_EPOCH,
+        }
+    }
+}
+
+/// One line of a private checklist.
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize, Default)]
+pub struct PrivateEntry {
+    pub text: String,
+    pub done: bool,
+}
+
+/// A private item to keep, or what one becomes.
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize, Default)]
+pub struct PrivateItemInput {
+    /// Known values: `note`, `checklist`, `table`; others may be added.
+    pub kind: String,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub title: Option<String>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub text: Option<String>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub entries: Option<Vec<PrivateEntry>>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub pinned: Option<bool>,
+    /// Up to 10, of up to 40 characters each. Left out, a changed item keeps its own (contract 1.203).
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub tags: Option<Vec<String>>,
+    /// A table's rows, the first naming the columns: up to 200, of up to 12 cells of up to 200 characters. Empty rows and columns are dropped. Left out, a changed table keeps its own (contract 1.204).
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub rows: Option<Vec<Vec<String>>>,
+}
+
+/// Whether a passphrase locks a person's private items, and whether they are locked now.
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize, Default)]
+pub struct PrivateStatus {
+    pub passphrase: bool,
+    pub locked: bool,
+}
+
+/// The code that opens the items when the passphrase is lost. It is shown once.
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize, Default)]
+pub struct PrivateRecovery {
+    pub recovery_code: String,
+}
+
+/// How many private items were deleted.
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize, Default)]
+pub struct PrivateDeleted {
+    pub deleted: i64,
+}
+
+/// The cameras that can tell about animals they see (#1508, contract 1.165).
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize, Default)]
+pub struct AnimalAlerts {
+    #[serde(default)]
+    pub cameras: Vec<AnimalCamera>,
+    /// The animals an alert can be for, besides any
+    #[serde(default)]
+    pub animals: Vec<String>,
+    /// The animals a new alert is for
+    #[serde(default)]
+    pub default: Vec<String>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub model: Option<AnimalModel>,
+}
+
+/// A camera that notices motion, and its alert.
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize, Default)]
+pub struct AnimalCamera {
+    pub connector: String,
+    pub device: String,
+    pub name: String,
+    pub enabled: bool,
+    #[serde(default)]
+    pub animals: Vec<String>,
+    /// The alert's automation, once it has been turned on
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub automation_id: Option<String>,
+}
+
+/// The model that looks at the pictures. Absent with no cameras.
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize, Default)]
+pub struct AnimalModel {
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub id: Option<String>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub name: Option<String>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub size_bytes: Option<i64>,
+    /// ready, missing (turning an alert on downloads it), downloading, or none, when no model that can see fits this computer Known values: `ready`, `missing`, `downloading`, `none`; others may be added.
+    pub state: String,
+}
+
+/// Turns a camera's alert on or off. Animals left out stay as they are, or are bear, moose and deer for a new alert.
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize, Default)]
+pub struct AnimalAlertSet {
+    pub connector: String,
+    pub device: String,
+    pub enabled: bool,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub animals: Option<Vec<String>>,
 }
 
 /// One unsaved run of a draft automation.
@@ -3685,6 +4708,9 @@ pub struct AutomationRequest {
     /// Speaking at the door, for a request to greet or answer the visitor (#1341): connector reolink and device camera, and listen to talk with them
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub say: Option<AutomationRequestSay>,
+    /// Animals to tell about, for a request about what a camera sees (#1508, contract 1.165)
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub alert: Option<AutomationRequestAlert>,
 }
 
 /// The durable record for one occurrence of an automation.
@@ -3733,6 +4759,9 @@ pub struct AutomationRunInfo {
     /// Where its result was saved, for an automation with a save folder (#204).
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub saved_file: Option<String>,
+    /// The artifact with the picture its result is about, such as the animal a camera saw (#1508, contract 1.165).
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub picture_id: Option<String>,
 }
 
 impl Default for AutomationRunInfo {
@@ -3760,6 +4789,7 @@ impl Default for AutomationRunInfo {
             notify_values: Default::default(),
             conversation_id: Default::default(),
             saved_file: Default::default(),
+            picture_id: Default::default(),
         }
     }
 }
@@ -3830,6 +4860,55 @@ pub struct ConnectorStatus {
     /// A program the connection runs on this computer, and its health: reolink-cli for a Reolink camera (#1559).
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub helper: Option<ConnectorStatusHelper>,
+    /// Reolink cameras with an address of their own beside this connection's (#1476).
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub cameras: Option<Vec<ConnectorStatusCameras>>,
+}
+
+/// A camera that turns, and how it can (#1476, contract 1.166).
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize, Default)]
+pub struct CameraMotion {
+    /// Such as camera@4
+    pub device: String,
+    pub name: String,
+    /// Turns left and right
+    pub pan: bool,
+    /// Turns up and down
+    pub tilt: bool,
+    pub zoom: bool,
+    /// Those saved in the camera, by Toskar or the Reolink app
+    #[serde(default)]
+    pub positions: Vec<CameraMotionPositions>,
+    pub can_save: bool,
+    /// Whether it turns by itself after a person, animal or vehicle; missing for a camera that can't.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub follows: Option<bool>,
+}
+
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize, Default)]
+pub struct CameraMotions {
+    #[serde(default)]
+    pub cameras: Vec<CameraMotion>,
+}
+
+/// One thing for a camera to do: send one of step, position, save, forget and follow (#1476, contract 1.166).
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize, Default)]
+pub struct CameraMoveInput {
+    pub device: String,
+    /// Known values: `left`, `right`, `up`, `down`, `closer`, `wider`; others may be added.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub step: Option<String>,
+    /// The saved position to turn to
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub position: Option<i64>,
+    /// The name to save where it points now as
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub save: Option<String>,
+    /// The saved position to remove
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub forget: Option<i64>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub follow: Option<bool>,
 }
 
 /// What a "Report this" sends with a problem (#588): enough to find it, nothing that says who or where the person is.
@@ -3851,6 +4930,48 @@ pub struct DiagnosticsReport {
     /// Core's last warnings and errors, scrubbed, for an Admin.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub log: Option<Vec<String>>,
+}
+
+/// Whether Toskar stopped unexpectedly before this start.
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize, Default)]
+pub struct LastStop {
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub stop: Option<UnexpectedStop>,
+}
+
+/// One unexpected stop. All its text is scrubbed.
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+pub struct UnexpectedStop {
+    /// When it stopped, or the last the log heard of it.
+    #[serde(with = "time::serde::rfc3339")]
+    pub at: OffsetDateTime,
+    /// crashed is an error in Toskar itself; killed is a stop from outside. Known values: `crashed`, `killed`; others may be added.
+    pub kind: String,
+    /// The Toskar that stopped.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub version: Option<String>,
+    /// A crash's first line.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub reason: Option<String>,
+    /// The last lines before it stopped, at every level.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub log: Option<Vec<String>>,
+    /// Where in Toskar it crashed.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub trace: Option<Vec<String>>,
+}
+
+impl Default for UnexpectedStop {
+    fn default() -> Self {
+        Self {
+            at: OffsetDateTime::UNIX_EPOCH,
+            kind: Default::default(),
+            version: Default::default(),
+            reason: Default::default(),
+            log: Default::default(),
+            trace: Default::default(),
+        }
+    }
 }
 
 /// One test prompt.
@@ -3976,6 +5097,160 @@ impl Default for LogFile {
     }
 }
 
+/// One page of a search in the plugin directory (#587, contract 1.217).
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize, Default)]
+pub struct PluginDirectory {
+    #[serde(default)]
+    pub plugins: Vec<DirectoryPlugin>,
+    /// How many match and run on this kind of computer
+    pub total: i64,
+    /// When toskar.ai last wrote the list
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub updated: Option<String>,
+    /// The list couldn't be read just now; this is the kept copy
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub stale: Option<bool>,
+}
+
+/// A plugin of the Official MCP Registry (#587, contract 1.217).
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize, Default)]
+pub struct DirectoryPlugin {
+    /// Its name in the registry, which checked who owns the part before the slash
+    pub name: String,
+    pub title: String,
+    pub description: String,
+    pub version: String,
+    /// The day this version was listed, such as 2026-12-23
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub published: Option<String>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub website: Option<String>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub repository: Option<String>,
+    /// How often its files were downloaded from GitHub, when known
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub downloads: Option<i64>,
+    /// Toskar's makers looked at this version
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub reviewed: Option<bool>,
+    /// This version is installed here
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub installed: Option<bool>,
+}
+
+/// What an MCP bundle's file says about itself, before anything of it runs (#587, contract 1.210).
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize, Default)]
+pub struct MCPBundle {
+    /// The file's SHA-256. Give it as bundle to add the file.
+    pub id: String,
+    pub name: String,
+    pub version: String,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub description: Option<String>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub author: Option<String>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub homepage: Option<String>,
+    /// The settings it asks for, in the form's order.
+    #[serde(default)]
+    pub fields: Vec<MCPBundleFields>,
+    #[serde(default)]
+    pub tools: Vec<MCPBundleTools>,
+    /// The rules here don't let it be added: listed is one that isn't on the list. Its id is the fingerprint to list (contract 1.215). Known values: `off`, `listed`; others may be added.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub blocked: Option<String>,
+    /// A program it needs that is not installed, such as Node.js.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub missing: Option<String>,
+    /// The version of it that is already here. Its settings are the fields' defaults (contract 1.213).
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub installed: Option<String>,
+    /// What its signature amounts to: unknown is one nobody this computer trusts vouches for, and expired one whose certificate has ended since (contract 1.214). Known values: `none`, `unknown`, `signed`, `expired`; others may be added.
+    pub signature: String,
+    /// Who signed it, when signature is signed or expired (contract 1.214).
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub publisher: Option<String>,
+    /// The authority that vouches for publisher (contract 1.214).
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub issuer: Option<String>,
+    /// Who signed the installed version, when this file isn't signed by them (contract 1.214).
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub installed_publisher: Option<String>,
+    /// Who made that one, when it is someone else (contract 1.213).
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub installed_author: Option<String>,
+    /// What of network the installed version didn't ask for (contract 1.213).
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub new_network: Option<Vec<String>>,
+    /// What the installed version may reach, when the file doesn't say what it needs (contract 1.213).
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub reaches: Option<Vec<String>>,
+    /// Whether it will run in a sandbox: missing is a computer that could and lacks bubblewrap (contract 1.211). Known values: `on`, `missing`, `off`; others may be added.
+    pub sandbox: String,
+    /// What it asks to reach: hosts, * for any site, or a setting's label in braces. Left out when the file doesn't say (contract 1.211).
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub network: Option<Vec<String>>,
+    /// The folder and file settings it may use, by label (contract 1.211).
+    #[serde(default)]
+    pub folders: Vec<MCPBundleFolders>,
+}
+
+/// What an MCP tool answered, as the Model Context Protocol has it.
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize, Default)]
+pub struct MCPToolResult {
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub content: Option<Vec<Map<String, Value>>>,
+    #[serde(rename = "structuredContent", default, skip_serializing_if = "Option::is_none")]
+    pub structured_content: Option<Map<String, Value>>,
+    #[serde(rename = "isError", default, skip_serializing_if = "Option::is_none")]
+    pub is_error: Option<bool>,
+}
+
+/// What an MCP resource holds, as the Model Context Protocol has it.
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize, Default)]
+pub struct MCPResourceResult {
+    #[serde(default)]
+    pub contents: Vec<Map<String, Value>>,
+}
+
+/// A page a tool answered with, to show in a frame (#587, contract 1.216).
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize, Default)]
+pub struct ToolPage {
+    pub id: String,
+    pub source: String,
+    pub tool: String,
+    pub title: String,
+    /// The tool's arguments.
+    #[serde(default)]
+    pub args: Map<String, Value>,
+    /// Its answer, an MCP tool result.
+    #[serde(default)]
+    pub result: Map<String, Value>,
+    /// The page's address, good for ten minutes. It holds code from the source, so show it only in a frame with sandbox="allow-scripts allow-forms".
+    pub frame: String,
+    /// Whether the page asks for a border; left out when it doesn't say.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub border: Option<bool>,
+}
+
+/// Which plugins, sources installed from an MCP bundle, may run on this computer. They bind Admins too (contract 1.215).
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize, Default)]
+pub struct PluginRules {
+    /// Known values: `any`, `listed`, `off`; others may be added.
+    pub mode: String,
+    /// What may run while mode is listed: publishers of signed plugins, by name, and files, by their SHA-256.
+    #[serde(default)]
+    pub allowed: Vec<String>,
+    /// Set where Toskar is deployed, with TOSKAR_PLUGINS, so it can't be changed.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub fixed: Option<bool>,
+    /// Who changed it last.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub by: Option<String>,
+    #[serde(default, skip_serializing_if = "Option::is_none", with = "time::serde::rfc3339::option")]
+    pub at: Option<OffsetDateTime>,
+}
+
 /// What may be shown about a source: never a secret value.
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
 pub struct MCPServer {
@@ -3985,6 +5260,9 @@ pub struct MCPServer {
     pub description: Option<String>,
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub preset: Option<String>,
+    /// Set for a source installed from an MCP bundle (contract 1.210).
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub plugin: Option<MCPServerPlugin>,
     /// "local" for a program on this computer, "remote" for a web address.
     pub r#where: String,
     #[serde(default, skip_serializing_if = "Option::is_none")]
@@ -4024,6 +5302,9 @@ pub struct MCPServer {
     pub instructions: Option<String>,
     pub has_resources: bool,
     pub has_prompts: bool,
+    /// What it can say happened, which an automation can wait for (#587, contract 1.212).
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub events: Option<Vec<MCPServerEvents>>,
     #[serde(default)]
     pub tools: Vec<MCPServerTools>,
     #[serde(with = "time::serde::rfc3339")]
@@ -4041,6 +5322,7 @@ impl Default for MCPServer {
             name: Default::default(),
             description: Default::default(),
             preset: Default::default(),
+            plugin: Default::default(),
             r#where: Default::default(),
             command: Default::default(),
             args: Default::default(),
@@ -4063,6 +5345,7 @@ impl Default for MCPServer {
             instructions: Default::default(),
             has_resources: Default::default(),
             has_prompts: Default::default(),
+            events: Default::default(),
             tools: Default::default(),
             added_at: OffsetDateTime::UNIX_EPOCH,
             checked_at: Default::default(),
@@ -4099,6 +5382,9 @@ pub struct News {
     /// Set when the news couldn't be read just now and the copy kept from before is shown.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub stale: Option<bool>,
+    /// How translating into `language` goes: working, ask again for more; failed, the rest stays in English for now; done. Left out for English (contract 1.196). Known values: `working`, `failed`, `done`; others may be added.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub translation: Option<String>,
 }
 
 /// An in-flight pairing attempt.
@@ -4746,6 +6032,9 @@ pub struct InvitedVisitor {
 pub struct MemoryList {
     #[serde(default)]
     pub memories: Vec<Memory>,
+    /// The memory for everyone, which only Admins change (#1364, contract 1.173).
+    #[serde(default)]
+    pub everyone: Vec<Memory>,
     #[serde(default)]
     pub categories: Vec<String>,
 }
@@ -4929,6 +6218,24 @@ pub struct OpenAIModel {
     pub object: String,
     /// yggdrasil, within contract 1.x (#237)
     pub owned_by: String,
+    /// true for a raw:&lt;model&gt; that takes a suffix on /v1/completions, for an editor's autocomplete (#1119, contract 1.172); left out otherwise
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub fill_in_the_middle: Option<bool>,
+}
+
+/// An OpenAI text completion.
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize, Default)]
+pub struct OpenAICompletion {
+    pub id: String,
+    /// Known values: `text_completion`; others may be added.
+    pub object: String,
+    pub created: i64,
+    /// raw:&lt;model id&gt;, as asked
+    pub model: String,
+    #[serde(default)]
+    pub choices: Vec<OpenAICompletionChoices>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub usage: Option<OpenAICompletionUsage>,
 }
 
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize, Default)]
@@ -5003,6 +6310,9 @@ pub struct ModelFit {
     pub est_tok_per_sec: Option<f64>,
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub tok_per_sec_measured: Option<bool>,
+    /// How many people with similar hardware shared the speed `est_tok_per_sec` is the median of; left out when it is from elsewhere (contract 1.200, #964).
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub tok_per_sec_people: Option<i64>,
     /// `runtime_memory_low_bytes` and RuntimeMemoryHighBytes are a conservative range for weights, KV cache, and runtime buffers. They are not the file size alone.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub runtime_memory_low_bytes: Option<i64>,
@@ -5054,6 +6364,13 @@ pub struct CategoryWinner {
     /// True when community ratings from hardware like this computer's moved this model ahead of the curated first choice.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub community_chosen: Option<bool>,
+}
+
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize, Default)]
+pub struct SetAccessRecordRequest {
+    pub on: bool,
+    /// 30 to 3650, or 0 to keep it all
+    pub keep_days: i64,
 }
 
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize, Default)]
@@ -5122,6 +6439,13 @@ pub struct SetBackupRequest {
 }
 
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize, Default)]
+pub struct ShareBenchmarkRequest {
+    /// Empty for every model whose speeds can be compared.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub model_ids: Option<Vec<String>>,
+}
+
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize, Default)]
 pub struct ChatRequest {
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub conversation_id: Option<String>,
@@ -5155,6 +6479,10 @@ pub struct ChatRequest {
     pub top_k: Option<i64>,
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub min_p: Option<f64>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub frequency_penalty: Option<f64>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub presence_penalty: Option<f64>,
     /// off asks a reasoning model to answer without thinking first, as reasoning_effort none does on /v1/chat/completions; on asks a model that answers first by default, such as Qwen 3.5, to think (#593); empty leaves it as the model does (#840, contract 1.61) Known values: `on`, `off`; others may be added.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub thinking: Option<String>,
@@ -5196,6 +6524,12 @@ pub struct ChatRequest {
     /// Stop the models kept running on this computer when this answer's model doesn't fit beside them (contract 1.98, #966). They load again once that model is unloaded. Needs the admin role. Offered after a model_health failure that names kept_running_model_id.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub make_room: Option<bool>,
+    /// Keep the turn to model_id (contract 1.180). When it can't answer now, such as while other answers hold the graphics card, the turn waits, up to an hour, and tries it again instead of answering with another model; chat.waiting_for_model events say so. In a saved chat it goes on when the connection closes, until POST /api/v1/chat/stop. Ignored with auto.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub wait_for_model: Option<bool>,
+    /// The app shows the private items an answer names in meta.private, read from /api/v1/private/items (contract 1.202, #453). Without it, an answer to a phone, car, watch or TV says they're in Toskar on the computer.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub private_cards: Option<bool>,
     /// The app's own functions, offered to the model as app.&lt;name&gt; for this turn only (contract 1.147, #1593). Needs stream. When the model calls one, the stream sends a tool_call event and the turn waits, up to 5 minutes, for POST /api/v1/chat/tool-results.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub client_tools: Option<Vec<ClientTool>>,
@@ -5225,12 +6559,33 @@ pub struct SaveComfyWorkflowRequest {
     pub graph: Map<String, Value>,
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub inputs: Option<ComfyWorkflowInputs>,
+    /// Left out or empty Known values: ``, `pictures`, `clips`; others may be added.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub use_for: Option<String>,
 }
 
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize, Default)]
 pub struct DetectComfyWorkflowRequest {
     #[serde(default)]
     pub graph: Map<String, Value>,
+}
+
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize, Default)]
+pub struct UseComfyWorkflowRequest {
+    /// Known values: ``, `pictures`, `clips`; others may be added.
+    pub use_for: String,
+}
+
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize, Default)]
+pub struct AddReolinkCameraRequest {
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub values: Option<BTreeMap<String, String>>,
+}
+
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize, Default)]
+pub struct UpdateReolinkCameraRequest {
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub values: Option<BTreeMap<String, String>>,
 }
 
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize, Default)]
@@ -5275,6 +6630,33 @@ pub struct UpdateConversationRequest {
     /// Move the chat into one of the caller's projects, or empty to take it out of its project (contract 1.87,
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub project_id: Option<String>,
+}
+
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize, Default)]
+pub struct HandBackChatBrowserRequest {
+    /// False when the person didn't do what Toskar asked
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub done: Option<bool>,
+}
+
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize, Default)]
+pub struct CallPageToolRequest {
+    /// The tool's name at its source.
+    pub name: String,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub arguments: Option<Map<String, Value>>,
+}
+
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize, Default)]
+pub struct ReadPageResourceRequest {
+    pub uri: String,
+}
+
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize, Default)]
+pub struct ShareChatRequest {
+    /// How many days from now the link lasts, also one the chat already has; 0 is until it's switched off (contract 1.221). Without it, a new link has no end and an existing one keeps its own.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub days: Option<i64>,
 }
 
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize, Default)]
@@ -5402,9 +6784,45 @@ pub struct PutLicenseRequest {
 }
 
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize, Default)]
+pub struct CreateSharedListRequest {
+    /// Up to 60 characters. Packing and Packing list are the same name.
+    pub name: String,
+}
+
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize, Default)]
+pub struct AddSharedListItemRequest {
+    /// Up to 200 characters.
+    pub text: String,
+}
+
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize, Default)]
+pub struct UpdateSharedListItemRequest {
+    /// Up to 200 characters.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub text: Option<String>,
+    /// True checks it off.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub done: Option<bool>,
+}
+
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize, Default)]
+pub struct ReadListedPluginRequest {
+    /// Its name in the registry, such as io.github.ana/weather
+    pub name: String,
+}
+
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize, Default)]
 pub struct ParseMCPRequest {
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub text: Option<String>,
+}
+
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize, Default)]
+pub struct SetPluginRulesRequest {
+    /// Known values: `any`, `listed`, `off`; others may be added.
+    pub mode: String,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub allowed: Option<Vec<String>>,
 }
 
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize, Default)]
@@ -5415,6 +6833,15 @@ pub struct AddMCPServerRequest {
     pub spec: Option<Map<String, Value>>,
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub import: Option<AddMCPServerRequestImport>,
+    /// The id POST /api/v1/mcp/bundles gave a file (contract 1.210)
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub bundle: Option<String>,
+    /// Lets the bundle replace the version of it that is installed, keeping its settings, policies, and data. The old version stays when the new one can't start (contract 1.213)
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub update: Option<bool>,
+    /// For a bundle in a sandbox that doesn't say what it needs to reach, what it may: hosts, * for any site on the internet, or none (contract 1.211)
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub network: Option<Vec<String>>,
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub values: Option<BTreeMap<String, String>>,
     #[serde(default, skip_serializing_if = "Option::is_none")]
@@ -5439,6 +6866,11 @@ pub struct GetMCPPromptRequest {
 pub struct SignInMCPServerRequest {
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub redirect_base: Option<String>,
+}
+
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize, Default)]
+pub struct FinishMCPSignInRequest {
+    pub address: String,
 }
 
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize, Default)]
@@ -5492,6 +6924,9 @@ pub struct AddMemoryRequest {
     pub content: String,
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub category: Option<String>,
+    /// Save it for everyone; Admins only (contract 1.173,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub everyone: Option<bool>,
 }
 
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize, Default)]
@@ -5526,11 +6961,14 @@ pub struct UpdateMemoryRequest {
     /// Empty moves a project's memory to the person's own (contract 1.87, #1136). One the person already has is kept instead, and that one is returned. A memory can't be moved into a project.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub project_id: Option<String>,
+    /// True shares the memory with everyone, and false makes it the Admin's own (contract 1.173, #1364). One already there is kept instead, and that one is returned. Admins only, as is any change to a memory for everyone.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub everyone: Option<bool>,
 }
 
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize, Default)]
 pub struct ImportModelRequest {
-    /// An absolute path to a .gguf file on this computer
+    /// An absolute path to a .gguf file on this computer, or to an MLX model's folder, which is always used in place (#72)
     pub path: String,
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub in_place: Option<bool>,
@@ -5655,6 +7093,12 @@ pub struct ClaimPairingRequest {
 }
 
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize, Default)]
+pub struct UpdateNodeRequest {
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub wake_when_needed: Option<bool>,
+}
+
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize, Default)]
 pub struct ApprovePairingRequest {
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub code: Option<String>,
@@ -5735,6 +7179,29 @@ pub struct SetRunRetentionRequest {
 }
 
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize, Default)]
+pub struct SetNothingLeavesRequest {
+    pub on: bool,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub allowed: Option<Vec<String>>,
+}
+
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize, Default)]
+pub struct DeletePrivateItemsRequest {
+    #[serde(default)]
+    pub ids: Vec<String>,
+}
+
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize, Default)]
+pub struct SetPrivatePassphraseRequest {
+    pub passphrase: String,
+}
+
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize, Default)]
+pub struct UnlockPrivateRequest {
+    pub passphrase: String,
+}
+
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize, Default)]
 pub struct SetRoleProfilesRequest {
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub profiles: Option<Vec<String>>,
@@ -5758,6 +7225,12 @@ pub struct AddProjectFileRequest {
     /// Another file's bytes, such as a PDF's, in place of text
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub content_base64: Option<String>,
+}
+
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize, Default)]
+pub struct ShareProjectRequest {
+    #[serde(default)]
+    pub members: Vec<ShareProjectRequestMembers>,
 }
 
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize, Default)]
@@ -5848,7 +7321,7 @@ pub struct DecideToolRequest {
     pub request_id: String,
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub allow: Option<bool>,
-    /// Allow for the rest of the session
+    /// Allow for the rest of the chat; a click or typing in Toskar's browser, for its site alone (#1370)
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub allow_session: Option<bool>,
 }
@@ -6040,6 +7513,12 @@ pub struct OpenaiChatCompletionsRequest {
     /// Drops tokens below this share of the most likely one's chance; 0 or left out, the model's own (#839, contract 1.93)
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub min_p: Option<f64>,
+    /// Makes a word less likely each time the answer has used it; 0 or left out, the model's own (#454, contract 1.205)
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub frequency_penalty: Option<f64>,
+    /// Makes a word less likely once the answer has used it; 0 or left out, the model's own (#454, contract 1.205)
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub presence_penalty: Option<f64>,
     /// The most tokens each answer-writing call may use. Left out, the model's default.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub max_tokens: Option<i64>,
@@ -6061,6 +7540,30 @@ pub struct OpenaiChatCompletionsRequest {
     pub toskar: Option<AssistantOptions>,
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub yggdrasil: Option<AssistantOptions>,
+}
+
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize, Default)]
+pub struct OpenaiCompletionsRequest {
+    /// raw:&lt;model id&gt;
+    pub model: String,
+    /// The text to go on from; a list may hold only one.
+    #[serde(default, skip_serializing_if = "Value::is_null")]
+    pub prompt: Value,
+    /// The text after the gap
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub suffix: Option<String>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub max_tokens: Option<i64>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub temperature: Option<f64>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub top_p: Option<f64>,
+    #[serde(default, skip_serializing_if = "Value::is_null")]
+    pub stop: Value,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub stream: Option<bool>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub stream_options: Option<OpenaiCompletionsRequestStreamOptions>,
 }
 
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize, Default)]
@@ -6202,6 +7705,69 @@ pub struct VoiceSettingsNeeds {
     pub name: Option<String>,
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub size_bytes: Option<i64>,
+}
+
+/// The last move to this computer since Toskar started
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize, Default)]
+pub struct MoveStatusHere {
+    pub from: MoveComputer,
+    /// Known values: `asking`, `models`, `data`, `restarting`, `refused`, `stopped`, `failed`; others may be added.
+    pub status: String,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub error: Option<String>,
+    /// Of the models
+    pub bytes_done: i64,
+    pub bytes_total: i64,
+    /// The file being copied
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub current: Option<String>,
+}
+
+/// A paired computer that asked for what this one has
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+pub struct MoveStatusAway {
+    pub to: MoveComputer,
+    #[serde(with = "time::serde::rfc3339")]
+    pub asked_at: OffsetDateTime,
+    pub allowed: bool,
+    /// It is copying the chats, settings and the rest now, so nothing here can change (contract 1.176)
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub handing: Option<bool>,
+}
+
+impl Default for MoveStatusAway {
+    fn default() -> Self {
+        Self {
+            to: Default::default(),
+            asked_at: OffsetDateTime::UNIX_EPOCH,
+            allowed: Default::default(),
+            handing: Default::default(),
+        }
+    }
+}
+
+/// Where this computer's Toskar went, after it moved
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+pub struct MoveStatusMoved {
+    pub to: String,
+    #[serde(with = "time::serde::rfc3339")]
+    pub at: OffsetDateTime,
+    /// Where its data is kept on this computer
+    pub folder: String,
+    /// The size of the models it copied that are still here and not in use (contract 1.176)
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub models_bytes: Option<i64>,
+}
+
+impl Default for MoveStatusMoved {
+    fn default() -> Self {
+        Self {
+            to: Default::default(),
+            at: OffsetDateTime::UNIX_EPOCH,
+            folder: Default::default(),
+            models_bytes: Default::default(),
+        }
+    }
 }
 
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
@@ -6356,6 +7922,73 @@ pub struct ModelLanguages {
     pub sources: Vec<String>,
 }
 
+/// Also measure each model answering several requests at once (contract 1.167). With a sweep, no workload_ids means none, not all.
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize, Default)]
+pub struct BenchmarkRequestSweep {
+    /// Requests at once: 1, 2, 4, and 8 when empty.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub concurrency: Option<Vec<i64>>,
+    /// About how long each prompt is: 512, 4096, and 16384 when empty.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub prompt_tokens: Option<Vec<i64>>,
+}
+
+/// Also measure each model through one long chat (contract 1.180). As with a sweep, no workload_ids means none.
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize, Default)]
+pub struct BenchmarkRequestSession {
+    /// Messages the person sends; 24 when left out
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub turns: Option<i64>,
+}
+
+/// Which model a rating is about. Ratings of different formats, quantizations, runtimes, or backends are never combined.
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize, Default)]
+pub struct BenchmarkSendsModel {
+    /// The base model as a lower-case slug, the same whoever converted it
+    pub id: String,
+    pub format: String,
+    pub quantization: String,
+    pub runtime: String,
+    pub backend: String,
+}
+
+/// A computer's class: never a name, serial, or address.
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize, Default)]
+pub struct BenchmarkSendsHardware {
+    pub platform: String,
+    pub architecture: String,
+    pub vendor: String,
+    pub family: String,
+    pub memory_type: String,
+    pub memory_bucket_gb: String,
+}
+
+/// The speed at one kind of question.
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize, Default)]
+pub struct BenchmarkSendsResults {
+    /// coding, writing, chat, reasoning, summarization, quick, long_prompt, or long_chat
+    pub workload: String,
+    /// How much the model read: 0-8k, 8-32k, 32-128k, or 128k+
+    pub prompt_band: String,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub window_band: Option<String>,
+    /// How it guessed ahead: none, draft, mtp, or chat
+    pub speculation: String,
+    /// How much of it was on the graphics card: all, some, or none
+    pub offload: String,
+    pub tokens_per_second: f64,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub prompt_tokens_per_second: Option<f64>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub ttft_ms: Option<i64>,
+    /// The most memory the model took, in MiB (contract 1.197)
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub memory_mb: Option<i64>,
+    pub runs: i64,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub failures: Option<i64>,
+}
+
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize, Default)]
 pub struct FolderListFolders {
     pub name: String,
@@ -6429,6 +8062,13 @@ pub struct ImageSetupJob {
     pub error: Option<String>,
 }
 
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize, Default)]
+pub struct LearnedServiceWords {
+    pub word: String,
+    /// It has gone with the service often enough that a message with it is offered the service's tools
+    pub in_use: bool,
+}
+
 /// A language a source is written in, and how many of its passages are in it.
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize, Default)]
 pub struct KnowledgeSourceLanguages {
@@ -6497,10 +8137,10 @@ pub struct AutomationInputTrigger {
     /// For after, each time that one succeeds (the default) or only when it notifies Known values: `succeeded`, `notified`; others may be added.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub when: Option<String>,
-    /// For device, the connected service whose device it watches (#586) Known values: `homeassistant`; others may be added.
+    /// For device, the connected service whose device it watches (#586) Known values: `homeassistant`, `reolink`, `frigate`, `sonarr`, `radarr`, `lidarr`, `jellyfin`, `plex`, `seerr`, `plugin`; others may be added.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub connector: Option<String>,
-    /// For device, the device as that service names it, such as binary_sensor.front_door_visitor
+    /// For device, the device as that service names it, such as binary_sensor.front_door_visitor, or Frigate's driveway/person (#1309, contract 1.186), or Sonarr's sonarr/ready, with downloading, failed, and problem, and Radarr's the same (#1309, contract 1.206), or Jellyfin's jellyfin/playing, which is on, paused, or off, and the same with an app's ID, such as jellyfin/playing/3f2a, or Seerr's seerr/request (#1309, contract 1.207), or Plex's plex/playing, as Jellyfin's (#1309, contract 1.208), or Lidarr's lidarr/ready and the rest, as Sonarr's (#1309, contract 1.209), or for plugin a tool source's ID and its event's name, such as weather-station/rain.started (#587, contract 1.212)
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub device: Option<String>,
     /// For device, the state it must change to, such as on; empty runs on any change
@@ -6509,15 +8149,21 @@ pub struct AutomationInputTrigger {
     /// For device, the seconds after a run during which changes start no other; 0 is 60
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub cooldown_seconds: Option<i64>,
+    /// What a tool source's event asks for, by its input_schema in GET /devices; 4 KB at most (#587, contract 1.212)
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub arguments: Option<Map<String, Value>>,
 }
 
 /// One an automation looks at as each run starts (#667): a connected service's camera, whose picture is then shown to a model that can see, like a photo attached in chat. Device is the camera as that service names it; Home Assistant's are the first, such as camera.driveway.
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize, Default)]
 pub struct AutomationInputCameras {
-    /// Known values: `homeassistant`, `reolink`; others may be added.
+    /// Known values: `homeassistant`, `reolink`, `frigate`; others may be added.
     pub connector: String,
-    /// The camera as that service names it, such as Home Assistant's camera.driveway, or Reolink's camera, and camera@4 for the one on its hub's channel 4 (#1333)
+    /// The camera as that service names it, such as Home Assistant's camera.driveway, or Reolink's camera, and camera@4 for the one on its hub's channel 4 (#1333), or Frigate's driveway (#1309, contract 1.186)
     pub device: String,
+    /// The position saved in a Reolink camera that turns, where it points before its picture is taken (#1476, contract 1.166)
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub position: Option<i64>,
 }
 
 /// Speaks each run's answer through a camera's speaker (#667, contract 1.110), such as a Reolink doorbell's, read by this computer's voice. The run is told its answer is spoken and answers NOTHING when nobody is there, and then nothing is said. Only an Admin or the Owner sets it. On update, one with no connector stops speaking.
@@ -6541,6 +8187,13 @@ pub struct AutomationInputSay {
     /// Leaves out the soft chime the door plays while a visitor waits more than a moment for an answer (#1334, contract 1.121). Off by default, so the chime plays; quiet hours mute it too.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub no_thinking_sound: Option<bool>,
+}
+
+/// Tells about animals its one camera sees (#1508, contract 1.165). Needs a device trigger, the camera's motion: each change starts a look by a model on this computer, and only an animal in animals starts a run, with its picture. animals are bear, moose, mountain_lion, wolf, boar, deer, coyote, fox, raccoon, dog and cat, or any alone; an empty list is bear, moose and deer. Only an Admin or the Owner sets it.
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize, Default)]
+pub struct AutomationInputAlert {
+    #[serde(default)]
+    pub animals: Vec<String>,
 }
 
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize, Default)]
@@ -6569,10 +8222,10 @@ pub struct AutomationTrigger {
     /// For after, each time that one succeeds (the default) or only when it notifies Known values: `succeeded`, `notified`; others may be added.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub when: Option<String>,
-    /// For device, the connected service whose device it watches (#586) Known values: `homeassistant`; others may be added.
+    /// For device, the connected service whose device it watches (#586) Known values: `homeassistant`, `reolink`, `frigate`, `sonarr`, `radarr`, `lidarr`, `jellyfin`, `plex`, `seerr`, `plugin`; others may be added.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub connector: Option<String>,
-    /// For device, the device as that service names it, such as binary_sensor.front_door_visitor
+    /// For device, the device as that service names it, such as binary_sensor.front_door_visitor, or Frigate's driveway/person (#1309, contract 1.186), or Sonarr's sonarr/ready, with downloading, failed, and problem, and Radarr's the same (#1309, contract 1.206), or Jellyfin's jellyfin/playing, which is on, paused, or off, and the same with an app's ID, such as jellyfin/playing/3f2a, or Seerr's seerr/request (#1309, contract 1.207), or Plex's plex/playing, as Jellyfin's (#1309, contract 1.208), or Lidarr's lidarr/ready and the rest, as Sonarr's (#1309, contract 1.209), or for plugin a tool source's ID and its event's name, such as weather-station/rain.started (#587, contract 1.212)
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub device: Option<String>,
     /// For device, the state it must change to, such as on; empty runs on any change
@@ -6581,6 +8234,9 @@ pub struct AutomationTrigger {
     /// For device, the seconds after a run during which changes start no other; 0 is 60
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub cooldown_seconds: Option<i64>,
+    /// What a tool source's event asks for, by its input_schema in GET /devices; 4 KB at most (#587, contract 1.212)
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub arguments: Option<Map<String, Value>>,
 }
 
 /// One an automation looks at as each run starts (#667): a connected service's camera, whose picture is then shown to a model that can see, like a photo attached in chat. Device is the camera as that service names it; Home Assistant's are the first, such as camera.driveway.
@@ -6588,6 +8244,9 @@ pub struct AutomationTrigger {
 pub struct AutomationCameras {
     pub connector: String,
     pub device: String,
+    /// The position saved in a Reolink camera that turns, where it points before its picture is taken (#1476, contract 1.166)
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub position: Option<i64>,
 }
 
 /// Speaks each run's answer through a camera's speaker (#667, contract 1.110), such as a Reolink doorbell's, read by this computer's voice. The run is told its answer is spoken and answers NOTHING when nobody is there, and then nothing is said. Only an Admin or the Owner sets it. On update, one with no connector stops speaking.
@@ -6611,6 +8270,13 @@ pub struct AutomationSay {
     /// Leaves out the soft chime the door plays while a visitor waits more than a moment for an answer (#1334, contract 1.121). Off by default, so the chime plays; quiet hours mute it too.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub no_thinking_sound: Option<bool>,
+}
+
+/// Tells about animals its one camera sees (#1508, contract 1.165). Needs a device trigger, the camera's motion: each change starts a look by a model on this computer, and only an animal in animals starts a run, with its picture. animals are bear, moose, mountain_lion, wolf, boar, deer, coyote, fox, raccoon, dog and cat, or any alone; an empty list is bear, moose and deer. Only an Admin or the Owner sets it.
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize, Default)]
+pub struct AutomationAlert {
+    #[serde(default)]
+    pub animals: Vec<String>,
 }
 
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize, Default)]
@@ -6837,6 +8503,26 @@ pub struct MessageMetaReasoning {
     pub text: Option<String>,
 }
 
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize, Default)]
+pub struct MessageMetaPages {
+    pub id: String,
+    /// The tool's name, for people.
+    pub title: String,
+    /// Who the page is from.
+    pub source: String,
+}
+
+/// Marks a question and answer about the person's private notes (#453, contract 1.188). A chat keeps which they were, never what they say; the question's words aren't kept either.
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize, Default)]
+pub struct MessageMetaPrivate {
+    /// The items to show, read from `/api/v1/private/items` while they're unlocked. A question has none.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub ids: Option<Vec<String>>,
+    /// A request to delete them, which the person confirms.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub delete: Option<bool>,
+}
+
 /// Assignment within a profile.
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize, Default)]
 pub struct RecommendationRoles {
@@ -6849,6 +8535,12 @@ pub struct RecommendationRoles {
 
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize, Default)]
 pub struct QualityResultScoresValue {
+    pub passed: i64,
+    pub of: i64,
+}
+
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize, Default)]
+pub struct QualityResultAreasValue {
     pub passed: i64,
     pub of: i64,
 }
@@ -6957,6 +8649,8 @@ pub struct AutomationDetailTrigger {
     pub to: Option<String>,
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub cooldown_seconds: Option<i64>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub arguments: Option<Map<String, Value>>,
 }
 
 /// One an automation looks at as each run starts (#667): a connected service's camera, whose picture is then shown to a model that can see, like a photo attached in chat. Device is the camera as that service names it; Home Assistant's are the first, such as camera.driveway.
@@ -6964,6 +8658,9 @@ pub struct AutomationDetailTrigger {
 pub struct AutomationDetailCameras {
     pub connector: String,
     pub device: String,
+    /// The position saved in a Reolink camera that turns, where it points before its picture is taken (#1476, contract 1.166)
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub position: Option<i64>,
 }
 
 /// Speaks each run's answer through a camera's speaker (#667, contract 1.110), such as a Reolink doorbell's, read by this computer's voice. The run is told its answer is spoken and answers NOTHING when nobody is there, and then nothing is said. Only an Admin or the Owner sets it. On update, one with no connector stops speaking.
@@ -6987,6 +8684,13 @@ pub struct AutomationDetailSay {
     /// Leaves out the soft chime the door plays while a visitor waits more than a moment for an answer (#1334, contract 1.121). Off by default, so the chime plays; quiet hours mute it too.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub no_thinking_sound: Option<bool>,
+}
+
+/// Tells about animals its one camera sees (#1508, contract 1.165). Needs a device trigger, the camera's motion: each change starts a look by a model on this computer, and only an animal in animals starts a run, with its picture. animals are bear, moose, mountain_lion, wolf, boar, deer, coyote, fox, raccoon, dog and cat, or any alone; an empty list is bear, moose and deer. Only an Admin or the Owner sets it.
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize, Default)]
+pub struct AutomationDetailAlert {
+    #[serde(default)]
+    pub animals: Vec<String>,
 }
 
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize, Default)]
@@ -7019,12 +8723,17 @@ pub struct AutomationRequestTrigger {
     pub to: Option<String>,
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub cooldown_seconds: Option<i64>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub arguments: Option<Map<String, Value>>,
 }
 
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize, Default)]
 pub struct AutomationRequestCameras {
     pub connector: String,
     pub device: String,
+    /// The position saved in a Reolink camera that turns, where it points before its picture is taken (#1476, contract 1.166)
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub position: Option<i64>,
 }
 
 /// Speaking at the door, for a request to greet or answer the visitor (#1341): connector reolink and device camera, and listen to talk with them
@@ -7044,6 +8753,13 @@ pub struct AutomationRequestSay {
     /// Leaves out the soft chime the door plays while a visitor waits more than a moment for an answer (#1334, contract 1.121). Off by default, so the chime plays; quiet hours mute it too.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub no_thinking_sound: Option<bool>,
+}
+
+/// Animals to tell about, for a request about what a camera sees (#1508, contract 1.165)
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize, Default)]
+pub struct AutomationRequestAlert {
+    #[serde(default)]
+    pub animals: Vec<String>,
 }
 
 /// One value a service needs to connect, such as a token.
@@ -7103,7 +8819,7 @@ pub struct ConnectorStatusHelper {
     pub version: Option<String>,
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub path: Option<String>,
-    /// Running, stopped (Toskar starts it when a visit needs it), or remote (another computer's, left to whoever runs it).
+    /// Running, stopped (Toskar starts it when a visit needs it), remote (another computer's, left to whoever runs it), or unreachable (another computer's, and nothing answers there).
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub gateway: Option<String>,
     #[serde(default, skip_serializing_if = "Option::is_none")]
@@ -7112,6 +8828,24 @@ pub struct ConnectorStatusHelper {
     /// The version Install puts in.
     pub latest: String,
     pub license: String,
+}
+
+/// A camera beside the connection's own, as the app shows it: never its password.
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize, Default)]
+pub struct ConnectorStatusCameras {
+    /// What its devices have after the @, such as c1 in camera@c1.
+    pub id: String,
+    pub account: String,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub error: Option<String>,
+    #[serde(default)]
+    pub values: BTreeMap<String, String>,
+}
+
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize, Default)]
+pub struct CameraMotionPositions {
+    pub id: i64,
+    pub name: String,
 }
 
 /// A computer in a network.
@@ -7140,6 +8874,69 @@ pub struct JoinResultNode {
     pub fingerprint: Option<String>,
 }
 
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize, Default)]
+pub struct MCPBundleFields {
+    pub key: String,
+    pub label: String,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub help: Option<String>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub secret: Option<bool>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub optional: Option<bool>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub placeholder: Option<String>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub default: Option<String>,
+    /// text, folder, file, folders (one per line), number, or switch ("true" when on).
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub kind: Option<String>,
+    /// A secret the installed version has. Left blank it stays (contract 1.213).
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub kept: Option<bool>,
+}
+
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize, Default)]
+pub struct MCPBundleTools {
+    pub name: String,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub description: Option<String>,
+}
+
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize, Default)]
+pub struct MCPBundleFolders {
+    pub label: String,
+    pub write: bool,
+    /// One the installed version didn't use, or only read (contract 1.213).
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub new: Option<bool>,
+}
+
+/// Set for a source installed from an MCP bundle (contract 1.210).
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize, Default)]
+pub struct MCPServerPlugin {
+    pub version: String,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub author: Option<String>,
+    /// Who signed it, when an authority this computer trusts vouches for the name (contract 1.214).
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub publisher: Option<String>,
+    /// The rules here don't let it run: listed is one that isn't on the list (contract 1.215). Known values: `off`, `listed`; others may be added.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub blocked: Option<String>,
+    /// It runs in a sandbox (contract 1.211).
+    pub sandboxed: bool,
+    /// All it may reach in the sandbox (contract 1.211).
+    #[serde(default)]
+    pub network: Vec<String>,
+    /// Its name in the directory, when it's there (contract 1.218).
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub listed: Option<String>,
+    /// The version the directory has, when it's later than this one. Download it with POST /api/v1/mcp/directory/bundle (contract 1.218).
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub newer: Option<String>,
+}
+
 /// An environment variable or header; secret values show only their last four characters.
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize, Default)]
 pub struct MCPServerEnv {
@@ -7156,6 +8953,13 @@ pub struct MCPServerHeaders {
     pub secret: bool,
 }
 
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize, Default)]
+pub struct MCPServerEvents {
+    pub name: String,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub description: Option<String>,
+}
+
 /// One of a source's tools.
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize, Default)]
 pub struct MCPServerTools {
@@ -7168,6 +8972,9 @@ pub struct MCPServerTools {
     pub policy: String,
     pub changed: bool,
     pub enabled: bool,
+    /// A tool only the source's own page uses, and never the model (#587, contract 1.216).
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub page_only: Option<bool>,
 }
 
 /// A computer in a network.
@@ -7208,6 +9015,9 @@ pub struct NewsItems {
     /// The catalog model it's about, so an Admin can install it.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub model_id: Option<String>,
+    /// Set when title and summary are this computer's translation (contract 1.196).
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub translated: Option<bool>,
 }
 
 /// The daemon's own memory and background work at a moment.
@@ -7659,6 +9469,25 @@ pub struct NodeToolProvidersProviders {
 }
 
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize, Default)]
+pub struct OpenAICompletionChoices {
+    pub text: String,
+    pub index: i64,
+    /// stop, or length at max_tokens
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub finish_reason: Option<String>,
+}
+
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize, Default)]
+pub struct OpenAICompletionUsage {
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub prompt_tokens: Option<i64>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub completion_tokens: Option<i64>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub total_tokens: Option<i64>,
+}
+
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize, Default)]
 pub struct OpenAIChatCompletionChoices {
     pub index: i64,
     pub message: OpenAIChatCompletionChoicesMessage,
@@ -7764,6 +9593,13 @@ pub struct AddMCPServerRequestImport {
 }
 
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize, Default)]
+pub struct ShareProjectRequestMembers {
+    pub person_id: String,
+    /// Known values: `view`, `chat`; others may be added.
+    pub access: String,
+}
+
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize, Default)]
 pub struct UpdateAIRequestAdvanced {
     /// Known values: `lora`, `qlora`; others may be added.
     #[serde(default, skip_serializing_if = "Option::is_none")]
@@ -7826,6 +9662,12 @@ pub struct OpenaiChatCompletionsRequestResponseFormat {
 /// include_usage ends a stream with a chunk of no choices and the usage (contract 1.58)
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize, Default)]
 pub struct OpenaiChatCompletionsRequestStreamOptions {
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub include_usage: Option<bool>,
+}
+
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize, Default)]
+pub struct OpenaiCompletionsRequestStreamOptions {
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub include_usage: Option<bool>,
 }

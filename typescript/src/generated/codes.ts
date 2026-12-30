@@ -41,18 +41,42 @@ export const ErrorCodes = {
   BAD_RESPONSE: 'BAD_RESPONSE',
   /** Couldn't list benchmarks. */
   BENCHMARK_LIST_FAILED: 'BENCHMARK_LIST_FAILED',
+  /** This benchmark isn’t done yet, so there is nothing to share. */
+  BENCHMARK_NOT_DONE: 'BENCHMARK_NOT_DONE',
+  /** These speeds can’t be compared with others’, so there is nothing to share. */
+  BENCHMARK_NOT_SHAREABLE: 'BENCHMARK_NOT_SHAREABLE',
+  /** No results of this model are shared. */
+  BENCHMARK_NOT_SHARED: 'BENCHMARK_NOT_SHARED',
+  /** {{detail}} */
+  BENCHMARK_SHARE_FAILED: 'BENCHMARK_SHARE_FAILED',
+  /** The ratings service couldn’t be reached. Try again later. */
+  BENCHMARK_SHARE_UNREACHABLE: 'BENCHMARK_SHARE_UNREACHABLE',
+  /** The ratings service doesn’t take benchmarks yet. Try again after its next update. */
+  BENCHMARK_SHARE_UNSUPPORTED: 'BENCHMARK_SHARE_UNSUPPORTED',
   /** {{detail}} */
   BENCHMARK_START_FAILED: 'BENCHMARK_START_FAILED',
   /** Benchmarks aren't available on this computer. */
   BENCHMARK_UNSUPPORTED: 'BENCHMARK_UNSUPPORTED',
   /** Billing couldn't be reached. Try again in a minute. */
   BILLING_UNAVAILABLE: 'BILLING_UNAVAILABLE',
+  /** The page didn't take that. Try again. */
+  BROWSER_INPUT_FAILED: 'BROWSER_INPUT_FAILED',
+  /** No page is open in this chat's browser anymore. */
+  BROWSER_NOT_OPEN: 'BROWSER_NOT_OPEN',
+  /** Take over the page before using it. */
+  BROWSER_NOT_TAKEN_OVER: 'BROWSER_NOT_TAKEN_OVER',
+  /** The browser isn't available here. */
+  BROWSER_UNAVAILABLE: 'BROWSER_UNAVAILABLE',
   /** {{detail}} */
   BROWSE_FAILED: 'BROWSE_FAILED',
   /** No cache has that name. */
   CACHE_NOT_FOUND: 'CACHE_NOT_FOUND',
   /** Enter the camera's address, such as 192.168.1.50. */
   CAMERA_ADDRESS: 'CAMERA_ADDRESS',
+  /** Nothing answers at reolink-cli's gateway address, {{address}}. Check “reolink-cli gateway” in the Reolink connection under Settings › Connections, or leave it empty. */
+  CAMERA_GATEWAY_UNREACHABLE: 'CAMERA_GATEWAY_UNREACHABLE',
+  /** That camera isn't connected, or it doesn't tell Toskar when it notices motion. */
+  CAMERA_NO_MOTION: 'CAMERA_NO_MOTION',
   /** Toskar couldn't reach the camera's speaker, so the visitor wasn't answered. Check that the camera is on and on the same network as this computer. */
   CAMERA_SPEAKER_UNREACHABLE: 'CAMERA_SPEAKER_UNREACHABLE',
   /** Toskar couldn't reach a camera at that address. Check the address, and that the camera's HTTP or HTTPS server is on. */
@@ -77,6 +101,8 @@ export const ErrorCodes = {
   COMPACT_FAILED: 'COMPACT_FAILED',
   /** A device connected through another can't connect more. Connect it from the phone. */
   COMPANION_LIMIT: 'COMPANION_LIMIT',
+  /** {{computer}} didn't wake up. Turn it on, or choose a model that another computer has. */
+  COMPUTER_DIDNT_WAKE: 'COMPUTER_DIDNT_WAKE',
   /** The computer running this model is offline. */
   COMPUTER_OFFLINE: 'COMPUTER_OFFLINE',
   /** To remove {{name}}, type their name to confirm. */
@@ -107,6 +133,8 @@ export const ErrorCodes = {
   CREATE_FAILED: 'CREATE_FAILED',
   /** That change didn't come from Toskar's own pages, so it was refused. */
   CROSS_SITE: 'CROSS_SITE',
+  /** The dashboard can't be shown right now. Try again in a moment. */
+  DASHBOARD_FAILED: 'DASHBOARD_FAILED',
   /** {{detail}} */
   DECIDE_FAILED: 'DECIDE_FAILED',
   /** {{detail}} */
@@ -139,6 +167,14 @@ export const ErrorCodes = {
   EMAIL_TAKEN: 'EMAIL_TAKEN',
   /** The model didn't write an answer. Try again, or choose another model. */
   EMPTY_ANSWER: 'EMPTY_ANSWER',
+  /** The plugin or tool source this waits for no longer has the event {{event}}. */
+  EVENT_GONE: 'EVENT_GONE',
+  /** The plugin or tool source this waits for was removed. */
+  EVENT_SOURCE_GONE: 'EVENT_SOURCE_GONE',
+  /** The plugin or tool source this waits for is turned off. Turn it on in Settings › Tools. */
+  EVENT_SOURCE_OFF: 'EVENT_SOURCE_OFF',
+  /** Toskar can't wait for its event now and keeps trying: {{reason}} */
+  EVENT_WAIT_FAILED: 'EVENT_WAIT_FAILED',
   /** The profile has 20 example questions. Remove one to add this. */
   EXAMPLES_FULL: 'EXAMPLES_FULL',
   /** The base URL must start with http:// or https://, such as https://api.openai.com/v1. */
@@ -157,6 +193,10 @@ export const ErrorCodes = {
   FILE_NOT_FOUND: 'FILE_NOT_FOUND',
   /** {{detail}} */
   FIT_FAILED: 'FIT_FAILED',
+  /** Frigate didn't accept the sign-in. Check the user name and password. */
+  FRIGATE_SIGN_IN: 'FRIGATE_SIGN_IN',
+  /** Toskar couldn't reach Frigate at that address. Check the address, such as 192.168.1.20:8971, and that Frigate is running. */
+  FRIGATE_UNREACHABLE: 'FRIGATE_UNREACHABLE',
   /** Couldn't check this computer's GPU setup. */
   GPU_SETUP_FAILED: 'GPU_SETUP_FAILED',
   /** Toskar couldn't fully detect this computer's hardware. Some details may be missing. */
@@ -177,6 +217,8 @@ export const ErrorCodes = {
   INSTALL_FAILED: 'INSTALL_FAILED',
   /** {{detail}} */
   INTERNAL_ERROR: 'INTERNAL_ERROR',
+  /** That isn't an address. Write a name such as nas.local, an IP address, or a range such as 192.168.1.0/24. */
+  INVALID_ADDRESS: 'INVALID_ADDRESS',
   /** The recording must be a WAV file of 3 seconds to a minute. */
   INVALID_AUDIO: 'INVALID_AUDIO',
   /** {{detail}} */
@@ -195,6 +237,8 @@ export const ErrorCodes = {
   INVALID_LOCALE: 'INVALID_LOCALE',
   /** {{detail}} */
   INVALID_PERSONALIZATION: 'INVALID_PERSONALIZATION',
+  /** The Dashboard shows today, or 7, 30, or 90 days. */
+  INVALID_RANGE: 'INVALID_RANGE',
   /** A rating is 1 to 5 stars, with reasons from the list. */
   INVALID_RATING: 'INVALID_RATING',
   /** {{detail}} */
@@ -241,6 +285,8 @@ export const ErrorCodes = {
   KEY_CHAT_ONLY: 'KEY_CHAT_ONLY',
   /** They have no key with that id. */
   KEY_NOT_FOUND: 'KEY_NOT_FOUND',
+  /** An API key can't reach private notes. Open them in Toskar. */
+  KEY_NOT_PRIVATE: 'KEY_NOT_PRIVATE',
   /** That knowledge source was removed. */
   KNOWLEDGE_SOURCE_NOT_FOUND: 'KNOWLEDGE_SOURCE_NOT_FOUND',
   /** {{detail}} */
@@ -249,8 +295,30 @@ export const ErrorCodes = {
   LAN_ACCESS_FAILED: 'LAN_ACCESS_FAILED',
   /** Local network access is off on this computer, so it only answers apps on it. */
   LAN_ACCESS_OFF: 'LAN_ACCESS_OFF',
+  /** The shopping list is always there, so it can't be deleted. */
+  LIST_BUILTIN: 'LIST_BUILTIN',
+  /** There's already a list with that name. */
+  LIST_EXISTS: 'LIST_EXISTS',
+  /** That's too many. A list holds {{items}} items, and there can be {{lists}} lists. */
+  LIST_FULL: 'LIST_FULL',
+  /** That item isn't on the list any more. */
+  LIST_ITEM_NOT_FOUND: 'LIST_ITEM_NOT_FOUND',
+  /** Give the list a name, up to {{max}} characters. */
+  LIST_NAME: 'LIST_NAME',
+  /** That list was deleted. */
+  LIST_NOT_FOUND: 'LIST_NOT_FOUND',
+  /** Only the person who made a list, or an Admin, can delete it. */
+  LIST_NOT_YOURS: 'LIST_NOT_YOURS',
+  /** Write something, up to {{max}} characters. */
+  LIST_TEXT: 'LIST_TEXT',
   /** Couldn't read this computer's CPU, memory, and GPU figures. */
   LIVE_FIGURES_FAILED: 'LIVE_FIGURES_FAILED',
+  /** {{service}} didn't accept the API key. Copy it again from its {{where}}. */
+  LOCAL_APP_KEY: 'LOCAL_APP_KEY',
+  /** That's {{other}}, not {{service}}. Check the address. */
+  LOCAL_APP_OTHER: 'LOCAL_APP_OTHER',
+  /** Toskar couldn't reach {{service}} at that address. Check the address, such as 192.168.1.20:{{port}}, and that {{service}} is running. */
+  LOCAL_APP_UNREACHABLE: 'LOCAL_APP_UNREACHABLE',
   /** Couldn't list the log files. */
   LOGS_LIST_FAILED: 'LOGS_LIST_FAILED',
   /** That log file couldn't be opened. */
@@ -271,6 +339,14 @@ export const ErrorCodes = {
   MESSAGE_NOT_FOUND: 'MESSAGE_NOT_FOUND',
   /** The Toskar service doesn't take that request ({{route}}). Update the app and the service to the same version. */
   METHOD_NOT_ALLOWED: 'METHOD_NOT_ALLOWED',
+  /** Toskar can't run {{architecture}} models in the MLX format yet. Get the same model as a GGUF file instead. */
+  MLX_ARCHITECTURE: 'MLX_ARCHITECTURE',
+  /** This model is in Apple's MLX format, which runs only on a Mac with an M1 chip or newer. Get the same model as a GGUF file to run it on this computer. */
+  MLX_NEEDS_MAC: 'MLX_NEEDS_MAC',
+  /** This Hugging Face page has no model in the MLX format. Open its Files tab and use the link to one of its .gguf files instead. */
+  MLX_NOT_IN_REPO: 'MLX_NOT_IN_REPO',
+  /** This model is in the MLX format, which Toskar from the Mac App Store can't run. Use Toskar from toskar.ai, or get the same model as a GGUF file. */
+  MLX_SANDBOXED: 'MLX_SANDBOXED',
   /** Couldn't list models. */
   MODELS_LIST_FAILED: 'MODELS_LIST_FAILED',
   /** {{detail}} */
@@ -285,6 +361,8 @@ export const ErrorCodes = {
   MODEL_FILE_PROJECTOR: 'MODEL_FILE_PROJECTOR',
   /** {{detail}} */
   MODEL_IMPORT_FAILED: 'MODEL_IMPORT_FAILED',
+  /** This link isn't to a model Toskar can download. Use the link to a .gguf file, or the Hugging Face page of a model in the MLX format. */
+  MODEL_LINK_UNSUPPORTED: 'MODEL_LINK_UNSUPPORTED',
   /** Give the model a name of 1 to 120 characters. */
   MODEL_NAME_INVALID: 'MODEL_NAME_INVALID',
   /** Only a model you added can be renamed or tagged. */
@@ -293,6 +371,8 @@ export const ErrorCodes = {
   MODEL_NOT_FOUND: 'MODEL_NOT_FOUND',
   /** {{model_id}} isn't installed. */
   MODEL_NOT_INSTALLED: 'MODEL_NOT_INSTALLED',
+  /** Toskar couldn't read this page on Hugging Face. Check the link and your internet connection. The model may also be private, or ask you to accept its terms first. */
+  MODEL_REPO_UNREADABLE: 'MODEL_REPO_UNREADABLE',
   /** With {{slots}} agents at once, each would get {{context_per_slot}} tokens of context, less than the {{needed}} a task needs. Choose a bigger context window or fewer agents. */
   MODEL_SLOTS_CONTEXT: 'MODEL_SLOTS_CONTEXT',
   /** Choose 1 to {{max}} agents at once. */
@@ -309,6 +389,8 @@ export const ErrorCodes = {
   MOVE_NEEDS_COMPUTER: 'MOVE_NEEDS_COMPUTER',
   /** The subscription moved less than a day ago. It can move again tomorrow. */
   MOVE_TOO_SOON: 'MOVE_TOO_SOON',
+  /** Toskar is moving to {{name}}, so nothing can change here now. Use it there in a few minutes. */
+  MOVING: 'MOVING',
   /** A name is 1 to 80 characters. */
   NAME_INVALID: 'NAME_INVALID',
   /** This needs your approval before the automation can go on. */
@@ -319,6 +401,12 @@ export const ErrorCodes = {
   NODES_LIST_FAILED: 'NODES_LIST_FAILED',
   /** No paired computer has that ID. */
   NODE_NOT_FOUND: 'NODE_NOT_FOUND',
+  /** {{detail}} */
+  NODE_UPDATE_FAILED: 'NODE_UPDATE_FAILED',
+  /** "Nothing leaves this computer" is on, so Toskar can't connect to that. An Admin can change it in Settings › Privacy & security. */
+  NOTHING_LEAVES: 'NOTHING_LEAVES',
+  /** This was set where Toskar is deployed, so it can't be changed in Settings. */
+  NOTHING_LEAVES_FIXED: 'NOTHING_LEAVES_FIXED',
   /** This chat is too short to compact. */
   NOTHING_TO_COMPACT: 'NOTHING_TO_COMPACT',
   /** Notifications are turned off. */
@@ -411,6 +499,12 @@ export const ErrorCodes = {
   PINS_FAILED: 'PINS_FAILED',
   /** That pin can't be saved. Only Members and Visitors are pinned, and only to profiles that exist. */
   PIN_INVALID: 'PIN_INVALID',
+  /** The plugin's file couldn't be downloaded from GitHub. Try again in a moment. */
+  PLUGIN_DOWNLOAD_FAILED: 'PLUGIN_DOWNLOAD_FAILED',
+  /** The file on GitHub isn't the one the MCP Registry lists, so Toskar didn't keep it. Its maker may have replaced it. Try again tomorrow, or tell them. */
+  PLUGIN_FILE_CHANGED: 'PLUGIN_FILE_CHANGED',
+  /** The plugin directory couldn't be read from toskar.ai. Check the internet connection and try again. */
+  PLUGIN_LIST_UNAVAILABLE: 'PLUGIN_LIST_UNAVAILABLE',
   /** This chat is busy. Try again in a moment. */
   PORTAL_BUSY: 'PORTAL_BUSY',
   /** That portal setting can't be used. */
@@ -437,6 +531,26 @@ export const ErrorCodes = {
   PREFERENCE_CANNOT_GRANT_TOOLS: 'PREFERENCE_CANNOT_GRANT_TOOLS',
   /** {{detail}} */
   PRIVACY_FAILED: 'PRIVACY_FAILED',
+  /** You can keep {{max}} private notes. Delete some first. */
+  PRIVATE_FULL: 'PRIVATE_FULL',
+  /** Write something: a title of up to {{title}} characters, up to {{text}} characters of text, and up to {{entries}} entries of {{entry}} characters. */
+  PRIVATE_ITEM: 'PRIVATE_ITEM',
+  /** Your private notes are locked. Unlock them on the Private notes page. */
+  PRIVATE_LOCKED: 'PRIVATE_LOCKED',
+  /** That private note is gone. */
+  PRIVATE_NOT_FOUND: 'PRIVATE_NOT_FOUND',
+  /** Private notes belong to a person who is signed in as a Member or an Admin. */
+  PRIVATE_NO_ONE: 'PRIVATE_NO_ONE',
+  /** A passphrase needs at least {{min}} characters. */
+  PRIVATE_PASSPHRASE_SHORT: 'PRIVATE_PASSPHRASE_SHORT',
+  /** A table can have up to {{rows}} rows and {{columns}} columns, with up to {{cell}} characters in each cell. */
+  PRIVATE_TABLE: 'PRIVATE_TABLE',
+  /** An item can have up to {{tags}} tags of up to {{tag}} characters. */
+  PRIVATE_TAGS: 'PRIVATE_TAGS',
+  /** Too many wrong tries. Wait 15 minutes, then try again. */
+  PRIVATE_TOO_MANY_TRIES: 'PRIVATE_TOO_MANY_TRIES',
+  /** That passphrase or recovery code doesn't open your notes. */
+  PRIVATE_WRONG_PASSPHRASE: 'PRIVATE_WRONG_PASSPHRASE',
   /** Couldn't list profiles. */
   PROFILES_LIST_FAILED: 'PROFILES_LIST_FAILED',
   /** {{detail}} */
@@ -455,6 +569,10 @@ export const ErrorCodes = {
   PROJECT_NAME_REQUIRED: 'PROJECT_NAME_REQUIRED',
   /** That project was removed. */
   PROJECT_NOT_FOUND: 'PROJECT_NOT_FOUND',
+  /** Only the person who made this project can change it. */
+  PROJECT_OWNER_ONLY: 'PROJECT_OWNER_ONLY',
+  /** This project is shared with you to view, not to chat in. */
+  PROJECT_VIEW_ONLY: 'PROJECT_VIEW_ONLY',
   /** Your sign-in doesn't give you a role on this Toskar. Ask its Owner to add you to a group that does. */
   PROXY_REFUSED: 'PROXY_REFUSED',
   /** Only a paired phone or tablet can turn on notifications. */
@@ -549,6 +667,10 @@ export const ErrorCodes = {
   RUNTIMES_LIST_FAILED: 'RUNTIMES_LIST_FAILED',
   /** The model's engine ran into an error. */
   RUNTIME_ERROR: 'RUNTIME_ERROR',
+  /** llama.cpp can't start, because this computer has no {{library}}. Install it in a terminal with: {{command}}. Then start the model again. */
+  RUNTIME_LIBRARY_MISSING: 'RUNTIME_LIBRARY_MISSING',
+  /** llama.cpp can't start, because this computer has no {{library}}. Install the package that has it, then start the model again. */
+  RUNTIME_LIBRARY_UNKNOWN: 'RUNTIME_LIBRARY_UNKNOWN',
   /** {{runtime}} isn't set up yet. Choose Start on a model in Models, and Toskar sets it up. */
   RUNTIME_NOT_INSTALLED: 'RUNTIME_NOT_INSTALLED',
   /** {{runtime}} couldn't be set up, so the model can't start ({{reason}}). Check this computer's internet connection, then choose Start again. */
@@ -621,8 +743,12 @@ export const ErrorCodes = {
   TASK_FAILED: 'TASK_FAILED',
   /** Toskar stopped before this finished. */
   TASK_INTERRUPTED: 'TASK_INTERRUPTED',
+  /** Turn this tone on in Settings › Personalization, in a web browser. */
+  TONE_BROWSER_ONLY: 'TONE_BROWSER_ONLY',
   /** {{detail}} */
   TOOLS_FAILED: 'TOOLS_FAILED',
+  /** This tool isn't allowed. */
+  TOOL_DENIED: 'TOOL_DENIED',
   /** That gallery entry or app setting wasn't found. */
   TOOL_SOURCE_ENTRY_NOT_FOUND: 'TOOL_SOURCE_ENTRY_NOT_FOUND',
   /** {{detail}} */
@@ -653,6 +779,10 @@ export const ErrorCodes = {
   USERNAME_TAKEN: 'USERNAME_TAKEN',
   /** Live voice isn't available on this computer. */
   VOICE_UNAVAILABLE: 'VOICE_UNAVAILABLE',
+  /** {{detail}} */
+  WAKE_FAILED: 'WAKE_FAILED',
+  /** Toskar doesn't know how to wake that computer yet. Turn it on once, with an up-to-date Toskar running. */
+  WAKE_UNKNOWN: 'WAKE_UNKNOWN',
   /** {{detail}} */
   WARM_FAILED: 'WARM_FAILED',
   /** Live voice needs a WebSocket connection. */

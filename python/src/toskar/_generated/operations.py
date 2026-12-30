@@ -85,7 +85,7 @@ class Api:
     def ollama_pull(self) -> models.OllamaAnswer:
         """Ollama model management
 
-        Ollama's API, for apps that offer only Ollama (#1356, contract 1.120). Keys and permissions are as on /v1/chat/completions, and errors are Ollama's {"error": message}. pull, push, create, copy, and delete answer 403: Toskar manages its models on its Models page.
+        Ollama's API, for apps that offer only Ollama (#1356, contract 1.120). Keys and permissions are as on /v1/chat/completions, and errors are Ollama's {"error": message}. Downloads nothing: a name /api/tags lists answers status success, and any other answers 404, with the names to pick from in its error (#1463).
         """
         return self._client._request("POST", f"/api/pull", query={}, body=None, answer=models.OllamaAnswer, read="json")
 
@@ -108,6 +108,54 @@ class Api:
         Ollama's API, for apps that offer only Ollama (#1356, contract 1.120). Keys and permissions are as on /v1/chat/completions, and errors are Ollama's {"error": message}. Lists auto, each profile, and what else the key may ask for, as /v1/models does.
         """
         return self._client._request("GET", f"/api/tags", query={}, body=None, answer=models.OllamaAnswer, read="json")
+
+    def get_access_record(
+        self,
+        *,
+        action: str | None = None,
+        person_id: str | None = None,
+        before: int | None = None,
+        limit: int | None = None,
+        format: str | None = None,
+    ) -> models.AccessRecordPage:
+        """Who signed in, opened, changed, or deleted what, newest first (#232, contract 1.190)
+
+        For Admins. on and keep_days are the record's settings, entries is a page of it, and next is the before that lists the entries after these. An entry has names and IDs, never what a chat or file says. Reading the record is an entry too.
+        """
+        return self._client._request(
+            "GET",
+            f"/api/v1/access-record",
+            query={"action": action, "person_id": person_id, "before": before, "limit": limit, "format": format},
+            body=None,
+            answer=models.AccessRecordPage,
+            read="json",
+        )
+
+    def set_access_record(self, *, body: dict[str, Any]) -> None:
+        """Turn the access record on or off, and set how long it's kept (contract 1.190)
+
+        Body fields:
+            on (required)
+            keep_days (required): 30 to 3650, or 0 to keep it all"""
+        return self._client._request("PUT", f"/api/v1/access-record", query={}, body=body, answer=None, read="none")
+
+    def list_animal_alerts(self) -> models.AnimalAlerts:
+        """The cameras that can tell about animals, and each one's alert (#1508)
+
+        The connected cameras that say when they notice motion. An alert is an automation with an alert; model is the one that looks at the pictures. Admins only (contract 1.165).
+        """
+        return self._client._request(
+            "GET", f"/api/v1/animal-alerts", query={}, body=None, answer=models.AnimalAlerts, read="json"
+        )
+
+    def set_animal_alert(self, *, body: models.AnimalAlertSet | dict[str, Any]) -> models.AnimalAlerts:
+        """Turn a camera's animal alert on or off, and set its animals (#1508)
+
+        Turning one on also starts downloading a model that can see pictures when none is installed and one fits. Turning it off keeps the automation, paused. Admins only (contract 1.165).
+        """
+        return self._client._request(
+            "PUT", f"/api/v1/animal-alerts", query={}, body=body, answer=models.AnimalAlerts, read="json"
+        )
 
     def list_apikeys(self) -> list[models.APIKey]:
         """API keys, without their secrets"""
@@ -373,6 +421,22 @@ class Api:
             "POST", f"/api/v1/benchmarks", query={}, body=body, answer=models.BenchmarkJob, read="json"
         )
 
+    def list_shared_benchmarks(self) -> list[models.SharedBenchmark]:
+        """The benchmarks shared with the community from this computer
+
+        Newest first, each with exactly what was sent (contract 1.194, #964). Admins only."""
+        return self._client._request(
+            "GET", f"/api/v1/benchmarks/shared", query={}, body=None, answer=list[models.SharedBenchmark], read="json"
+        )
+
+    def withdraw_shared_benchmarks(self, model: str) -> None:
+        """Take back every shared benchmark of a model
+
+        The ratings service deletes them (contract 1.194). Admins only."""
+        return self._client._request(
+            "DELETE", f"/api/v1/benchmarks/shared/{model}", query={}, body=None, answer=None, read="none"
+        )
+
     def list_benchmark_workloads(self) -> list[models.BenchmarkWorkload]:
         """List benchmark workload categories"""
         return self._client._request(
@@ -396,6 +460,35 @@ class Api:
             "POST", f"/api/v1/benchmarks/{id}/cancel", query={}, body=None, answer=models.OK, read="json"
         )
 
+    def preview_benchmark_share(self, id: str) -> list[models.BenchmarkShare]:
+        """What sharing a finished benchmark would send, model by model
+
+        Sends nothing (contract 1.194, #964). Admins only."""
+        return self._client._request(
+            "GET",
+            f"/api/v1/benchmarks/{id}/share",
+            query={},
+            body=None,
+            answer=list[models.BenchmarkShare],
+            read="json",
+        )
+
+    def share_benchmark(self, id: str, *, body: dict[str, Any] | None = None) -> list[models.BenchmarkShare]:
+        """Share a finished benchmark's speeds with the community
+
+        Sends exactly what the preview says and a random rating ID to the ratings service, and answers as the preview does. Sharing the same model and setup again replaces what was shared. The share_benchmarks setting does this for every benchmark that finishes. Admins only (contract 1.194, #964).
+
+        Body fields:
+            model_ids: Empty for every model whose speeds can be compared."""
+        return self._client._request(
+            "POST",
+            f"/api/v1/benchmarks/{id}/share",
+            query={},
+            body=body,
+            answer=list[models.BenchmarkShare],
+            read="json",
+        )
+
     def list_caches(self) -> list[models.CacheInfo]:
         """Caches with their declared policies and sizes"""
         return self._client._request(
@@ -406,6 +499,28 @@ class Api:
         """Clear one cache"""
         return self._client._request(
             "POST", f"/api/v1/caches/{name}/clear", query={}, body=None, answer=None, read="none"
+        )
+
+    def list_camera_motions(self) -> models.CameraMotions:
+        """The connected cameras that turn, and how (#1476)
+
+        Admins only (contract 1.166). A camera that doesn't answer is left out."""
+        return self._client._request(
+            "GET", f"/api/v1/cameras/motion", query={}, body=None, answer=models.CameraMotions, read="json"
+        )
+
+    def move_camera(self, *, body: models.CameraMoveInput | dict[str, Any]) -> None:
+        """Turn a camera a step or to a saved position, save or remove a position, or have it follow what it sees (#1476)
+
+        Admins only (contract 1.166). A step turns the camera for half a second, and always stops it."""
+        return self._client._request("POST", f"/api/v1/cameras/move", query={}, body=body, answer=None, read="none")
+
+    def get_camera_picture(self, *, device: str | None = None) -> bytes:
+        """What a Reolink camera sees now (#1476)
+
+        Admins only (contract 1.166). The picture isn't kept."""
+        return self._client._request(
+            "GET", f"/api/v1/cameras/picture", query={"device": device}, body=None, answer=None, read="bytes"
         )
 
     def get_capabilities(self, *, ask: str | None = None) -> models.CapabilityInventory | models.CapabilityAnswer:
@@ -444,6 +559,8 @@ class Api:
             top_p
             top_k
             min_p
+            frequency_penalty
+            presence_penalty
             thinking: off asks a reasoning model to answer without thinking first, as reasoning_effort none does on /v1/chat/completions; on asks a model that answers first by default, such as Qwen 3.5, to think (#593); empty leaves it as the model does (#840, contract 1.61) Known values: `on`, `off`; others may be added.
             time_zone: The person's IANA time zone, such as America/Juneau, for the date and time the answer uses; this computer's when empty or unknown
             device_location: Where the person's device is, sent when they turned on Use this device's location (#1310, contract 1.126). For a question that needs a location, it comes before the place in Personal settings, and the places tools start from it. It's used for this message only and isn't stored. 0,0, a position off Earth, or one vaguer than 50 km is ignored.
@@ -458,6 +575,8 @@ class Api:
             project_id: One of the caller's projects for the turn (contract 1.87, #1136): a chat not yet in a project joins it, and without conversation_id the turn uses it without saving a chat. A chat already in a project stays in its own.
             swarm: Run this turn as a swarm (contract 1.88, #1135): agents in chats of their own work at once, and the answer merges what they found. Needs the member role and a conversation_id. A task in a folder runs as one for now. Progress arrives as swarm.* events on /events. Known values: `split`, `race`; others may be added.
             make_room: Stop the models kept running on this computer when this answer's model doesn't fit beside them (contract 1.98, #966). They load again once that model is unloaded. Needs the admin role. Offered after a model_health failure that names kept_running_model_id.
+            wait_for_model: Keep the turn to model_id (contract 1.180). When it can't answer now, such as while other answers hold the graphics card, the turn waits, up to an hour, and tries it again instead of answering with another model; chat.waiting_for_model events say so. In a saved chat it goes on when the connection closes, until POST /api/v1/chat/stop. Ignored with auto.
+            private_cards: The app shows the private items an answer names in meta.private, read from /api/v1/private/items (contract 1.202, #453). Without it, an answer to a phone, car, watch or TV says they're in Toskar on the computer.
             client_tools: The app's own functions, offered to the model as app.<name> for this turn only (contract 1.147, #1593). Needs stream. When the model calls one, the stream sends a tool_call event and the turn waits, up to 5 minutes, for POST /api/v1/chat/tool-results.
         """
         return self._client._request(
@@ -517,7 +636,8 @@ class Api:
             name (required)
             description
             graph (required)
-            inputs"""
+            inputs
+            use_for: Left out or empty Known values: ``, `pictures`, `clips`; others may be added."""
         return self._client._request(
             "POST", f"/api/v1/comfyui/workflows", query={}, body=body, answer=models.ComfyWorkflow, read="json"
         )
@@ -536,6 +656,17 @@ class Api:
             read="json",
         )
 
+    def use_comfy_workflow(self, name: str, *, body: dict[str, Any]) -> models.ComfyWorkflow:
+        """Use a ComfyUI workflow for new pictures or clips (Admin)
+
+        The workflow then makes image.generate's pictures or video.generate's clips in place of the built-in engine, unless a profile chooses otherwise. Another workflow with that use loses it. Empty runs it only by name. The workflow must take a prompt.
+
+        Body fields:
+            use_for (required): Known values: ``, `pictures`, `clips`; others may be added."""
+        return self._client._request(
+            "PATCH", f"/api/v1/comfyui/workflows/{name}", query={}, body=body, answer=models.ComfyWorkflow, read="json"
+        )
+
     def delete_comfy_workflow(self, name: str) -> None:
         """Remove a saved ComfyUI workflow (Admin)"""
         return self._client._request(
@@ -546,6 +677,47 @@ class Api:
         """List connected services and their status. Secret values are never returned."""
         return self._client._request(
             "GET", f"/api/v1/connectors", query={}, body=None, answer=list[models.ConnectorStatus], read="json"
+        )
+
+    def add_reolink_camera(self, *, body: dict[str, Any]) -> models.ConnectorStatus:
+        """Connect a Reolink camera with an address of its own beside the connection's (#1476)
+
+        Takes the same values as the connection. Its devices have its ID after the @, such as person@c1, or person@c1.4 for channel 4 when it's a hub. Admins only (contract 1.166).
+
+        Body fields:
+            values"""
+        return self._client._request(
+            "POST",
+            f"/api/v1/connectors/reolink/cameras",
+            query={},
+            body=body,
+            answer=models.ConnectorStatus,
+            read="json",
+        )
+
+    def update_reolink_camera(self, camera: str, *, body: dict[str, Any]) -> models.ConnectorStatus:
+        """Change a camera beside the connection's; a blank password keeps the stored one (#1476)
+
+        Body fields:
+            values"""
+        return self._client._request(
+            "PUT",
+            f"/api/v1/connectors/reolink/cameras/{camera}",
+            query={},
+            body=body,
+            answer=models.ConnectorStatus,
+            read="json",
+        )
+
+    def remove_reolink_camera(self, camera: str) -> models.ConnectorStatus:
+        """Remove a camera beside the connection's (#1476)"""
+        return self._client._request(
+            "DELETE",
+            f"/api/v1/connectors/reolink/cameras/{camera}",
+            query={},
+            body=None,
+            answer=models.ConnectorStatus,
+            read="json",
         )
 
     def connect_service(self, id: str, *, body: dict[str, Any] | None = None) -> None:
@@ -663,6 +835,81 @@ class Api:
             read="json",
         )
 
+    def create_drafted_automation(self, id: str, draft_id: str) -> models.Automation:
+        """Create the automation an answer drafted, as it was drafted
+
+        For the card under an answer with meta.automation (contract 1.185). The request can't change the draft, so a phone's key may make it. Creating it again returns the automation it already made.
+        """
+        return self._client._request(
+            "POST",
+            f"/api/v1/conversations/{id}/automation-drafts/{draft_id}",
+            query={},
+            body=None,
+            answer=models.Automation,
+            read="json",
+        )
+
+    def get_chat_browser(self, id: str, *, after: int | None = None) -> models.BrowserView:
+        """What the chat's browser shows, live
+
+        For watching Toskar in its browser (contract 1.177, #1370). With after, the version last seen, it waits up to 20 seconds for something newer, so ask again and again to follow it. A picture comes only when it's newer than after.
+        """
+        return self._client._request(
+            "GET",
+            f"/api/v1/conversations/{id}/browser",
+            query={"after": after},
+            body=None,
+            answer=models.BrowserView,
+            read="json",
+        )
+
+    def close_chat_browser(self, id: str) -> None:
+        """Stop the turn and close the chat's browser
+
+        Forgets the page and its sign-ins (contract 1.177)."""
+        return self._client._request(
+            "DELETE", f"/api/v1/conversations/{id}/browser", query={}, body=None, answer=None, read="none"
+        )
+
+    def hand_back_chat_browser(self, id: str, *, body: dict[str, Any] | None = None) -> models.BrowserView:
+        """Hand the page back to Toskar
+
+        Toskar reads the page again and goes on. It also answers browser.handover, the tool Toskar asks for help with (contract 1.177).
+
+        Body fields:
+            done: False when the person didn't do what Toskar asked"""
+        return self._client._request(
+            "POST",
+            f"/api/v1/conversations/{id}/browser/hand-back",
+            query={},
+            body=body,
+            answer=models.BrowserView,
+            read="json",
+        )
+
+    def send_chat_browser_input(
+        self, id: str, *, body: models.BrowserInputRequest | dict[str, Any] | None = None
+    ) -> None:
+        """Click and type on a page taken over
+
+        In order, on the page itself. What is typed is neither kept nor logged (contract 1.177)."""
+        return self._client._request(
+            "POST", f"/api/v1/conversations/{id}/browser/input", query={}, body=body, answer=None, read="none"
+        )
+
+    def take_over_chat_browser(self, id: str) -> models.BrowserView:
+        """Take over the page
+
+        Toskar finishes the step it is on, then waits until the page is handed back (contract 1.177)."""
+        return self._client._request(
+            "POST",
+            f"/api/v1/conversations/{id}/browser/take-over",
+            query={},
+            body=None,
+            answer=models.BrowserView,
+            read="json",
+        )
+
     def compact_conversation(self, id: str) -> models.ConversationSummary:
         """Compact a chat now (#342)
 
@@ -705,18 +952,62 @@ class Api:
             read="json",
         )
 
+    def get_tool_page(self, id: str, page: str) -> models.ToolPage:
+        """A page a tool answered with, to show in a frame
+
+        One of a message's meta.pages (#587, contract 1.216). It holds the page's address and what its tool was asked and answered, which the page is told over MCP Apps (2026-01-26). The page is read from its source each time, so a source that's gone or can't start has none.
+        """
+        return self._client._request(
+            "GET", f"/api/v1/conversations/{id}/pages/{page}", query={}, body=None, answer=models.ToolPage, read="json"
+        )
+
+    def call_page_tool(self, id: str, page: str, *, body: dict[str, Any]) -> models.MCPToolResult:
+        """Run a tool for a page
+
+        Only a tool of the page's own source, which the source lets its pages use (#587, contract 1.216). It has the permission it has in the chat, so this may wait for tool.requested to be answered; its events carry page, page_source and tool_name. Answers as the source did, an MCP tool result.
+
+        Body fields:
+            name (required): The tool's name at its source.
+            arguments"""
+        return self._client._request(
+            "POST",
+            f"/api/v1/conversations/{id}/pages/{page}/call",
+            query={},
+            body=body,
+            answer=models.MCPToolResult,
+            read="json",
+        )
+
+    def read_page_resource(self, id: str, page: str, *, body: dict[str, Any]) -> models.MCPResourceResult:
+        """Read a resource of a page's source for it
+
+        Body fields:
+            uri (required)"""
+        return self._client._request(
+            "POST",
+            f"/api/v1/conversations/{id}/pages/{page}/resource",
+            query={},
+            body=body,
+            answer=models.MCPResourceResult,
+            read="json",
+        )
+
     def get_chat_share(self, id: str) -> models.ChatShare:
         """A chat's read-only page on the network, empty when it isn't shared (contract 1.153)"""
         return self._client._request(
             "GET", f"/api/v1/conversations/{id}/share", query={}, body=None, answer=models.ChatShare, read="json"
         )
 
-    def share_chat(self, id: str) -> models.ChatShare:
+    def share_chat(self, id: str, *, body: dict[str, Any] | None = None) -> models.ChatShare:
         """Share a chat as a read-only page on the network, or get the link it has (#1585)
 
-        Members and Visitors need the share_chats capability, off until an Admin allows it."""
+        Members and Visitors need the share_chats capability, off until an Admin allows it.
+
+        Body fields:
+            days: How many days from now the link lasts, also one the chat already has; 0 is until it's switched off (contract 1.221). Without it, a new link has no end and an existing one keeps its own.
+        """
         return self._client._request(
-            "POST", f"/api/v1/conversations/{id}/share", query={}, body=None, answer=models.ChatShare, read="json"
+            "POST", f"/api/v1/conversations/{id}/share", query={}, body=body, answer=models.ChatShare, read="json"
         )
 
     def stop_sharing_chat(self, id: str) -> None:
@@ -758,6 +1049,15 @@ class Api:
         """What the chat's running turn has done so far"""
         return self._client._request(
             "GET", f"/api/v1/conversations/{id}/turn", query={}, body=None, answer=models.ChatTurn, read="json"
+        )
+
+    def get_dashboard(self, *, range: str | None = None) -> models.Dashboard:
+        """What Toskar did over a range of days (#344)
+
+        Counts and speeds from the daily counts, never what was asked: requests by where they came from, how many stayed on the person's own computers, and the models, apps and automations behind them. Admins only (contract 1.187).
+        """
+        return self._client._request(
+            "GET", f"/api/v1/dashboard", query={"range": range}, body=None, answer=models.Dashboard, read="json"
         )
 
     def get_dependencies(self) -> models.Dependencies:
@@ -869,6 +1169,23 @@ class Api:
             "GET", f"/api/v1/diagnostics/gpu", query={}, body=None, answer=models.GPUSetup, read="json"
         )
 
+    def get_last_stop(self) -> models.LastStop:
+        """Whether Toskar stopped unexpectedly before this start (#1661)
+
+        stop has what the log said last, scrubbed as a report is: after a crash with its trace, or after something else ended Toskar, such as the system running out of memory. It's left out after a stop that was asked for, and when the computer itself restarted. On Windows only a crash is noticed. It stays until it's dismissed. Admins only (contract 1.171).
+        """
+        return self._client._request(
+            "GET", f"/api/v1/diagnostics/last-stop", query={}, body=None, answer=models.LastStop, read="json"
+        )
+
+    def dismiss_last_stop(self) -> None:
+        """Dismiss the last unexpected stop
+
+        Forgets it, once it was reported or put away. Admins only (contract 1.171)."""
+        return self._client._request(
+            "DELETE", f"/api/v1/diagnostics/last-stop", query={}, body=None, answer=None, read="none"
+        )
+
     def get_prompt_cache(self, *, days: int | None = None) -> models.PromptCache:
         """How much of chats' later turns each model read from its prompt cache
 
@@ -883,19 +1200,24 @@ class Api:
             read="json",
         )
 
-    def get_report(self) -> models.DiagnosticsReport:
+    def get_report(self, *, last_stop: bool | None = None) -> models.DiagnosticsReport:
         """What a problem report sends, scrubbed
 
         Versions and the kind of computer, and for an Admin Core's last 40 warnings and errors. Email addresses, keys, tokens, home folder names, the computer's name, and internet addresses are taken out first. Members and paired devices may call it.
         """
         return self._client._request(
-            "GET", f"/api/v1/diagnostics/report", query={}, body=None, answer=models.DiagnosticsReport, read="json"
+            "GET",
+            f"/api/v1/diagnostics/report",
+            query={"last_stop": last_stop},
+            body=None,
+            answer=models.DiagnosticsReport,
+            read="json",
         )
 
     def send_report(self) -> None:
         """Send a problem report to Toskar (#588)
 
-        Body {product (core, the default, or apps), app, where, code, error, note, email, details}. Core scrubs the error and note as it scrubs its own report, adds that report when details is true, and sends it to Toskar's report service (https://toskar.ai/api/report, or TOSKAR_REPORT_URL), which files it as an issue in a private repository, grouped with others for the same error and version. A reply address goes to the Toskar team by email, never into the issue. Answers {status: created or added, number}. Each one is listed in What left this computer as problem_report. Members and paired devices may send. 400 REPORT_INVALID; 403 REPORTS_OFF while problem_reports is off (the default); 429 REPORT_RATE_LIMITED; 502 REPORTS_UNAVAILABLE when the service can't be reached or isn't set up, for the client to send by email instead (contract 1.40).
+        Body {product (core, the default, or apps), app, where, code, error, note, email, details, last_stop}. Core scrubs the error and note as it scrubs its own report, adds that report when details is true, and sends it to Toskar's report service (https://toskar.ai/api/report, or TOSKAR_REPORT_URL), which files it as an issue in a private repository, grouped with others for the same error and version. A reply address goes to the Toskar team by email, never into the issue. Answers {status: created or added, number}. Each one is listed in What left this computer as problem_report. Members and paired devices may send. 400 REPORT_INVALID; 403 REPORTS_OFF while problem_reports is off (the default); 429 REPORT_RATE_LIMITED; 502 REPORTS_UNAVAILABLE when the service can't be reached or isn't set up, for the client to send by email instead (contract 1.40).
         """
         return self._client._request(
             "POST", f"/api/v1/diagnostics/report", query={}, body=None, answer=None, read="none"
@@ -1249,6 +1571,63 @@ class Api:
             store: Known values: `mac`, `windows`; others may be added."""
         return self._client._request("PUT", f"/api/v1/license", query={}, body=body, answer=models.License, read="json")
 
+    def list_shared_lists(self) -> list[models.SharedList]:
+        """The shared lists
+
+        Every list with its items, the shopping list first. Every Member and up reads and changes all of them (contract 1.175,
+        """
+        return self._client._request(
+            "GET", f"/api/v1/lists", query={}, body=None, answer=list[models.SharedList], read="json"
+        )
+
+    def create_shared_list(self, *, body: dict[str, Any]) -> models.SharedList:
+        """Make a shared list
+
+        Body fields:
+            name (required): Up to 60 characters. Packing and Packing list are the same name."""
+        return self._client._request(
+            "POST", f"/api/v1/lists", query={}, body=body, answer=models.SharedList, read="json"
+        )
+
+    def delete_shared_list(self, id: str) -> None:
+        """Delete a shared list and what is on it
+
+        For the person who made it, and Admins."""
+        return self._client._request("DELETE", f"/api/v1/lists/{id}", query={}, body=None, answer=None, read="none")
+
+    def remove_done_shared_list_items(self, id: str) -> None:
+        """Remove every checked-off item for good"""
+        return self._client._request(
+            "DELETE", f"/api/v1/lists/{id}/done", query={}, body=None, answer=None, read="none"
+        )
+
+    def add_shared_list_item(self, id: str, *, body: dict[str, Any]) -> models.SharedListItem:
+        """Add to a shared list
+
+        What is already on the list is returned instead, and what was checked off is put back.
+
+        Body fields:
+            text (required): Up to 200 characters."""
+        return self._client._request(
+            "POST", f"/api/v1/lists/{id}/items", query={}, body=body, answer=models.SharedListItem, read="json"
+        )
+
+    def update_shared_list_item(self, id: str, item: str, *, body: dict[str, Any]) -> models.SharedListItem:
+        """Reword an item, check it off, or put it back
+
+        Body fields:
+            text: Up to 200 characters.
+            done: True checks it off."""
+        return self._client._request(
+            "PATCH", f"/api/v1/lists/{id}/items/{item}", query={}, body=body, answer=models.SharedListItem, read="json"
+        )
+
+    def remove_shared_list_item(self, id: str, item: str) -> None:
+        """Remove an item for good"""
+        return self._client._request(
+            "DELETE", f"/api/v1/lists/{id}/items/{item}", query={}, body=None, answer=None, read="none"
+        )
+
     def list_logs(self) -> list[models.LogFile]:
         """List diagnostic log files"""
         return self._client._request(
@@ -1266,9 +1645,50 @@ class Api:
             read="json",
         )
 
-    def mcp_gallery(self) -> None:
+    def read_mcpbundle(self, *, lang: str | None = None) -> models.MCPBundle:
+        """Read an MCP bundle (.mcpb), without running it
+
+        The body is the file, up to 512 MB. The answer says what it is, the settings to ask for, and the id to add it with, POST /api/v1/mcp/servers. It is kept for an hour. Admin (#587, contract 1.210).
+        """
+        return self._client._request(
+            "POST", f"/api/v1/mcp/bundles", query={"lang": lang}, body=None, answer=models.MCPBundle, read="json"
+        )
+
+    def search_plugin_directory(self, *, q: str | None = None, offset: int | None = None) -> models.PluginDirectory:
+        """Search the plugins of the Official MCP Registry (#587, contract 1.217)
+
+        From the list toskar.ai makes of the registry once a day, read when this is asked and the copy kept here is over 12 hours old. Only plugins with a file for this kind of computer, 30 at a time, reviewed and most downloaded first. Admin.
+        """
+        return self._client._request(
+            "GET",
+            f"/api/v1/mcp/directory",
+            query={"q": q, "offset": offset},
+            body=None,
+            answer=models.PluginDirectory,
+            read="json",
+        )
+
+    def read_listed_plugin(self, *, body: dict[str, Any], lang: str | None = None) -> models.MCPBundle:
+        """Download a plugin of the directory and read it, without running it
+
+        The file comes from its maker's GitHub release, and is kept only with the SHA-256 the registry lists. The answer is what POST /api/v1/mcp/bundles gives for a file, and it is added the same way. Admin (#587, contract 1.217).
+
+        Body fields:
+            name (required): Its name in the registry, such as io.github.ana/weather"""
+        return self._client._request(
+            "POST",
+            f"/api/v1/mcp/directory/bundle",
+            query={"lang": lang},
+            body=body,
+            answer=models.MCPBundle,
+            read="json",
+        )
+
+    def mcp_gallery(self, *, redirect_base: str | None = None) -> None:
         """Gallery entries, with programs that are missing and sources already added"""
-        return self._client._request("GET", f"/api/v1/mcp/gallery", query={}, body=None, answer=None, read="none")
+        return self._client._request(
+            "GET", f"/api/v1/mcp/gallery", query={"redirect_base": redirect_base}, body=None, answer=None, read="none"
+        )
 
     def mcp_import_candidates(self) -> None:
         """MCP servers set up in other apps on this computer, with secret values hidden"""
@@ -1281,6 +1701,24 @@ class Api:
             text"""
         return self._client._request("POST", f"/api/v1/mcp/parse", query={}, body=body, answer=None, read="none")
 
+    def get_plugin_rules(self) -> models.PluginRules:
+        """Which plugins may run on this computer (#587, contract 1.215)"""
+        return self._client._request(
+            "GET", f"/api/v1/mcp/plugin-rules", query={}, body=None, answer=models.PluginRules, read="json"
+        )
+
+    def set_plugin_rules(self, *, body: dict[str, Any]) -> models.PluginRules:
+        """Turn plugins off, or allow only listed ones (#587, contract 1.215)
+
+        Installed plugins the rules don't allow stop at once and stay installed. Admin.
+
+        Body fields:
+            mode (required): Known values: `any`, `listed`, `off`; others may be added.
+            allowed"""
+        return self._client._request(
+            "PUT", f"/api/v1/mcp/plugin-rules", query={}, body=body, answer=models.PluginRules, read="json"
+        )
+
     def list_mcpservers(self) -> list[models.MCPServer]:
         """List MCP tool sources with status, tools, and masked values. Secret values are never returned."""
         return self._client._request(
@@ -1290,12 +1728,15 @@ class Api:
     def add_mcpserver(self, *, body: dict[str, Any] | None = None) -> None:
         """Check a tool source connects and list its tools, then store it and add the tools
 
-        Send a gallery entry ({"preset", "values"}), a spec ({"spec", "values"}), or a server from another app ({"import": {"app", "name"}}). redirect_base is the address the browser uses, for a sign-in. When the service needs a sign-in, the source is stored and sign_in_url is returned.
+        Send a gallery entry ({"preset", "values"}), a spec ({"spec", "values"}), or a server from another app ({"import": {"app", "name"}}), or a bundle file's id ({"bundle", "values"}, contract 1.210). redirect_base is the address the browser uses, for a sign-in. When the service needs a sign-in, the source is stored and sign_in_url is returned.
 
         Body fields:
             preset
             spec
             import
+            bundle: The id POST /api/v1/mcp/bundles gave a file (contract 1.210)
+            update: Lets the bundle replace the version of it that is installed, keeping its settings, policies, and data. The old version stays when the new one can't start (contract 1.213)
+            network: For a bundle in a sandbox that doesn't say what it needs to reach, what it may: hosts, * for any site on the internet, or none (contract 1.211)
             values
             redirect_base"""
         return self._client._request("POST", f"/api/v1/mcp/servers", query={}, body=body, answer=None, read="none")
@@ -1375,6 +1816,15 @@ class Api:
     def mcp_share(self) -> None:
         """The address and command other apps use to reach Toskar's MCP server"""
         return self._client._request("GET", f"/api/v1/mcp/share", query={}, body=None, answer=None, read="none")
+
+    def finish_mcpsign_in(self, *, body: dict[str, Any] | None = None) -> None:
+        """Finish a sign-in with the address the browser ended on, from a browser on another computer (contract 1.168)
+
+        Body fields:
+            address (required)"""
+        return self._client._request(
+            "POST", f"/api/v1/mcp/sign-in/finish", query={}, body=body, answer=None, read="none"
+        )
 
     def get_me(self) -> models.Me:
         """Who the request is from (#206)
@@ -1533,7 +1983,8 @@ class Api:
 
         Body fields:
             content (required)
-            category"""
+            category
+            everyone: Save it for everyone; Admins only (contract 1.173,"""
         return self._client._request("POST", f"/api/v1/memory", query={}, body=body, answer=models.Memory, read="json")
 
     def accept_memory_change(self, id: str) -> models.MemoryChange:
@@ -1581,6 +2032,24 @@ class Api:
             "POST", f"/api/v1/memory/restore", query={}, body=body, answer=models.MemoryRestored, read="json"
         )
 
+    def list_learned_services(self) -> models.LearnedServices:
+        """Which connected services the person uses for what, by their own words (#192, contract 1.195)"""
+        return self._client._request(
+            "GET", f"/api/v1/memory/services", query={}, body=None, answer=models.LearnedServices, read="json"
+        )
+
+    def forget_learned_services(self) -> None:
+        """Forget what was learned about every service"""
+        return self._client._request(
+            "DELETE", f"/api/v1/memory/services", query={}, body=None, answer=None, read="none"
+        )
+
+    def forget_learned_service(self, service: str) -> None:
+        """Forget what was learned about one service"""
+        return self._client._request(
+            "DELETE", f"/api/v1/memory/services/{service}", query={}, body=None, answer=None, read="none"
+        )
+
     def update_memory(self, id: str, *, body: dict[str, Any]) -> models.Memory:
         """Edit, turn off, or keep a memory on this computer only
 
@@ -1590,6 +2059,7 @@ class Api:
             enabled
             local_only
             project_id: Empty moves a project's memory to the person's own (contract 1.87, #1136). One the person already has is kept instead, and that one is returned. A memory can't be moved into a project.
+            everyone: True shares the memory with everyone, and false makes it the Admin's own (contract 1.173, #1364). One already there is kept instead, and that one is returned. Admins only, as is any change to a memory for everyone.
         """
         return self._client._request(
             "PATCH", f"/api/v1/memory/{id}", query={}, body=body, answer=models.Memory, read="json"
@@ -1635,7 +2105,7 @@ class Api:
         A path on this computer as JSON, copied into the models folder (the default; progress comes as model.download events) or used in place with in_place, or the file itself as an application/octet-stream body with filename in the query. The header and tensor bounds are checked first (#467).
 
         Body fields:
-            path (required): An absolute path to a .gguf file on this computer
+            path (required): An absolute path to a .gguf file on this computer, or to an MLX model's folder, which is always used in place (#72)
             in_place
             id
             display_name
@@ -1652,7 +2122,7 @@ class Api:
     def find_models_in_other_apps(self) -> models.FoundModels:
         """Models other local AI apps keep on this computer
 
-        GGUF models LM Studio, Ollama (through its manifests), llama.cpp, and GPT4All already downloaded, to add with POST /api/v1/models/import without downloading them again. Only headers and Ollama's manifests are read; incomplete files and vision projectors are left out (#467). GGUF files put in Toskar's own models folder by hand that aren't models yet come first, as app toskar; one is always added in place (#763).
+        GGUF models LM Studio, Ollama (through its manifests), llama.cpp, and GPT4All already downloaded, to add with POST /api/v1/models/import without downloading them again. Only headers and Ollama's manifests are read; incomplete files and vision projectors are left out (#467). GGUF files put in Toskar's own models folder by hand that aren't models yet come first, as app toskar; one is always added in place (#763). Models in Apple's MLX format are listed too, from the same folders and Hugging Face's cache, with why one can't run here as unsupported (#72, contract 1.169).
         """
         return self._client._request(
             "GET", f"/api/v1/models/import/found", query={}, body=None, answer=models.FoundModels, read="json"
@@ -1661,7 +2131,7 @@ class Api:
     def install_model_from_url(
         self, *, body: models.InstallFromURLRequest | dict[str, Any], wait: str | None = None
     ) -> models.ModelInstall:
-        """Download a GGUF from a URL"""
+        """Download a GGUF from a URL, or an MLX model from its Hugging Face repository"""
         return self._client._request(
             "POST",
             f"/api/v1/models/install-from-url",
@@ -1897,6 +2367,50 @@ class Api:
             "POST", f"/api/v1/models/{id}/stop", query={}, body=body, answer=models.OK, read="json"
         )
 
+    def get_move(self) -> models.MoveStatus:
+        """This computer's part in moving Toskar to a new computer (Admin)"""
+        return self._client._request("GET", f"/api/v1/move", query={}, body=None, answer=models.MoveStatus, read="json")
+
+    def start_move(self, *, body: models.MoveInput | dict[str, Any]) -> models.MoveStatus:
+        """Move a paired computer's Toskar here (Admin)
+
+        Asks the paired computer, where an Admin has to allow it. This one then copies its models and data, and starts again as that computer's Toskar. What was here goes to a pre-restore folder. The other one sets its data aside and starts fresh. GET /move shows how far it is. While its data is handed over, the other one refuses every change with 503 MOVING (contract 1.176,
+        """
+        return self._client._request(
+            "POST", f"/api/v1/move", query={}, body=body, answer=models.MoveStatus, read="json"
+        )
+
+    def stop_move(self) -> models.MoveStatus:
+        """Stop a move to this computer, or take back the permission for one from it (Admin)"""
+        return self._client._request(
+            "DELETE", f"/api/v1/move", query={}, body=None, answer=models.MoveStatus, read="json"
+        )
+
+    def answer_move(self, *, body: models.MoveAnswer | dict[str, Any]) -> models.MoveStatus:
+        """Allow or refuse the paired computer that asked to take over (Admin)
+
+        Allowing gives that computer everything here, including every person's chats and the saved keys."""
+        return self._client._request(
+            "POST", f"/api/v1/move/answer", query={}, body=body, answer=models.MoveStatus, read="json"
+        )
+
+    def delete_moved_models(self) -> models.MoveStatus:
+        """Delete the models left on the computer Toskar moved from (Admin)
+
+        Deletes the model files the new computer copied, when they are still here as they were and no model installed here now uses them. Nothing else in the models folder is touched (contract 1.176,
+        """
+        return self._client._request(
+            "DELETE", f"/api/v1/move/models", query={}, body=None, answer=models.MoveStatus, read="json"
+        )
+
+    def take_back_move(self) -> models.MoveStatus:
+        """Use this computer again after its Toskar moved (Admin)
+
+        Puts the data that was set aside back and starts again with it. The computer it moved to keeps its copy."""
+        return self._client._request(
+            "POST", f"/api/v1/move/take-back", query={}, body=None, answer=models.MoveStatus, read="json"
+        )
+
     def get_network(self) -> models.NetworkStatus:
         """This computer's network, its Bifrost address and fingerprint, and the computers it trusts"""
         return self._client._request(
@@ -1925,12 +2439,14 @@ class Api:
             "POST", f"/api/v1/network/leave", query={}, body=None, answer=models.LeaveResult, read="json"
         )
 
-    def get_news(self) -> models.News:
+    def get_news(self, *, language: str | None = None) -> models.News:
         """The AI news from toskar.ai
 
         New open models, runtime releases, and AI labs' announcements, a few lines each, from https://toskar.ai/news.json (#750). Read when asked, at most every six hours, and kept in the data folder so it shows offline; each read is listed in What left this computer as `news`. With the `ai_news` setting off, nothing is read and `enabled` is false. Members and Admins.
         """
-        return self._client._request("GET", f"/api/v1/news", query={}, body=None, answer=models.News, read="json")
+        return self._client._request(
+            "GET", f"/api/v1/news", query={"language": language}, body=None, answer=models.News, read="json"
+        )
 
     def list_nodes(self) -> list[models.Node]:
         """List local and discovered computers"""
@@ -1986,6 +2502,17 @@ class Api:
             "POST", f"/api/v1/nodes/refresh", query={}, body=None, answer=models.OK, read="json"
         )
 
+    def update_node(self, id: str, *, body: dict[str, Any]) -> models.Node:
+        """Change how a paired computer is used
+
+        Sets whether Toskar wakes the computer over the network when it sleeps and only it has the model a chat needs (#1362, contract 1.164).
+
+        Body fields:
+            wake_when_needed"""
+        return self._client._request(
+            "PATCH", f"/api/v1/nodes/{id}", query={}, body=body, answer=models.Node, read="json"
+        )
+
     def approve_pairing(self, id: str, *, body: dict[str, Any] | None = None) -> models.PairingSession:
         """Approve a pairing offer
 
@@ -2000,6 +2527,13 @@ class Api:
         return self._client._request(
             "POST", f"/api/v1/nodes/{id}/revoke", query={}, body=None, answer=None, read="none"
         )
+
+    def wake_node(self, id: str) -> None:
+        """Wake a sleeping paired computer
+
+        Sends a Wake-on-LAN packet for up to 90 seconds, until the computer answers; listNodes says when it's online. Admins may wake any computer, others one with wake_when_needed (#1362, contract 1.164).
+        """
+        return self._client._request("POST", f"/api/v1/nodes/{id}/wake", query={}, body=None, answer=None, read="none")
 
     def list_notifications(
         self, *, unread: str | None = None, limit: int | None = None, category: str | None = None
@@ -2138,6 +2672,15 @@ class Api:
         """
         return self._client._request(
             "GET", f"/api/v1/oidc/start", query={"return": return_}, body=None, answer=None, read="none"
+        )
+
+    def get_page_frame(self, token: str) -> bytes:
+        """What a page's frame loads
+
+        The address in a ToolPage's frame, good for ten minutes (#587, contract 1.216). Needs no key, since a frame can't send one: the address is the proof. The page is its source's code. Its Content-Security-Policy gives it an origin of its own and lets it reach only the websites its source names, never Toskar.
+        """
+        return self._client._request(
+            "GET", f"/api/v1/page-frames/{token}", query={}, body=None, answer=None, read="bytes"
         )
 
     def list_people(self, *, role: str | None = None, disabled: bool | None = None) -> list[models.Person]:
@@ -2451,6 +2994,102 @@ class Api:
             "POST", f"/api/v1/privacy/delete-runs", query={}, body=None, answer=None, read="none"
         )
 
+    def set_nothing_leaves(self, *, body: dict[str, Any]) -> None:
+        """Turn "Nothing leaves this computer" on or off, and set the addresses still allowed (#232, contract 1.189)
+
+        While it's on, Toskar connects to no other computer but the allowed ones: names, IP addresses, and ranges such as 192.168.1.0/24. What was refused fails with NOTHING_LEAVES. GET /api/v1/privacy returns it as nothing_leaves, and GET /api/v1/settings whether it's on.
+
+        Body fields:
+            on (required)
+            allowed"""
+        return self._client._request(
+            "PUT", f"/api/v1/privacy/nothing-leaves", query={}, body=body, answer=None, read="none"
+        )
+
+    def get_private_status(self) -> models.PrivateStatus:
+        """Whether your private items are locked (#453)
+
+        Private items are encrypted, and only their own person reads them, whatever anyone's role. Members and up, from a browser or a phone; a key made in API Access is refused with KEY_NOT_PRIVATE (contract 1.188).
+        """
+        return self._client._request(
+            "GET", f"/api/v1/private", query={}, body=None, answer=models.PrivateStatus, read="json"
+        )
+
+    def start_private_over(self) -> models.PrivateStatus:
+        """Delete all your private items and their key, for a lost passphrase (#453)"""
+        return self._client._request(
+            "DELETE", f"/api/v1/private", query={}, body=None, answer=models.PrivateStatus, read="json"
+        )
+
+    def list_private_items(self) -> list[models.PrivateItem]:
+        """Your private items, pinned first, then what changed last (#453)"""
+        return self._client._request(
+            "GET", f"/api/v1/private/items", query={}, body=None, answer=list[models.PrivateItem], read="json"
+        )
+
+    def create_private_item(self, *, body: models.PrivateItemInput | dict[str, Any]) -> models.PrivateItem:
+        """Keep a private note, checklist, or table (#453)"""
+        return self._client._request(
+            "POST", f"/api/v1/private/items", query={}, body=body, answer=models.PrivateItem, read="json"
+        )
+
+    def delete_private_items(self, *, body: dict[str, Any]) -> models.PrivateDeleted:
+        """Delete several private items (#453)
+
+        Body fields:
+            ids (required)"""
+        return self._client._request(
+            "POST", f"/api/v1/private/items/delete", query={}, body=body, answer=models.PrivateDeleted, read="json"
+        )
+
+    def get_private_item(self, id: str) -> models.PrivateItem:
+        """One private item (#453)"""
+        return self._client._request(
+            "GET", f"/api/v1/private/items/{id}", query={}, body=None, answer=models.PrivateItem, read="json"
+        )
+
+    def update_private_item(self, id: str, *, body: models.PrivateItemInput | dict[str, Any]) -> models.PrivateItem:
+        """Replace a private item's contents (#453)"""
+        return self._client._request(
+            "PUT", f"/api/v1/private/items/{id}", query={}, body=body, answer=models.PrivateItem, read="json"
+        )
+
+    def delete_private_item(self, id: str) -> None:
+        """Delete a private item (#453)"""
+        return self._client._request(
+            "DELETE", f"/api/v1/private/items/{id}", query={}, body=None, answer=None, read="none"
+        )
+
+    def lock_private(self) -> models.PrivateStatus:
+        """Lock your private items now, on every device (#453)"""
+        return self._client._request(
+            "POST", f"/api/v1/private/lock", query={}, body=None, answer=models.PrivateStatus, read="json"
+        )
+
+    def set_private_passphrase(self, *, body: dict[str, Any]) -> models.PrivateRecovery:
+        """Lock your private items with a passphrase, or change it (#453)
+
+        Body fields:
+            passphrase (required)"""
+        return self._client._request(
+            "PUT", f"/api/v1/private/passphrase", query={}, body=body, answer=models.PrivateRecovery, read="json"
+        )
+
+    def remove_private_passphrase(self) -> models.PrivateStatus:
+        """Keep your private items without a passphrase (#453)"""
+        return self._client._request(
+            "DELETE", f"/api/v1/private/passphrase", query={}, body=None, answer=models.PrivateStatus, read="json"
+        )
+
+    def unlock_private(self, *, body: dict[str, Any]) -> models.PrivateStatus:
+        """Unlock your private items with the passphrase or the recovery code (#453)
+
+        Body fields:
+            passphrase (required)"""
+        return self._client._request(
+            "POST", f"/api/v1/private/unlock", query={}, body=body, answer=models.PrivateStatus, read="json"
+        )
+
     def get_profile_pins(self) -> models.ProfilePins:
         """The profiles each pinnable role is kept to (#345)"""
         return self._client._request(
@@ -2571,6 +3210,27 @@ class Api:
             "DELETE", f"/api/v1/projects/{id}", query={"chats": chats}, body=None, answer=None, read="none"
         )
 
+    def list_project_chats(self, id: str) -> list[models.ProjectChat]:
+        """Every person's chats in a project
+
+        Newest first, for anyone in the project (contract 1.174,"""
+        return self._client._request(
+            "GET", f"/api/v1/projects/{id}/chats", query={}, body=None, answer=list[models.ProjectChat], read="json"
+        )
+
+    def get_project_chat(self, id: str, chat: str) -> models.ProjectChatView:
+        """Read a chat in a project
+
+        Its title and what was said, without files or steps. Only its own person can go on with it."""
+        return self._client._request(
+            "GET",
+            f"/api/v1/projects/{id}/chats/{chat}",
+            query={},
+            body=None,
+            answer=models.ProjectChatView,
+            read="json",
+        )
+
     def add_project_file(self, id: str, *, body: dict[str, Any]) -> models.Project:
         """Add a file to a project
 
@@ -2588,6 +3248,34 @@ class Api:
         """Remove a file from a project"""
         return self._client._request(
             "DELETE", f"/api/v1/projects/{id}/files/{name}", query={}, body=None, answer=None, read="none"
+        )
+
+    def list_project_members(self, id: str) -> list[models.ProjectMember]:
+        """Who a project can be shared with
+
+        Every Member, Admin, and the Owner but the caller, with the access each has now, empty for none. For the person who made the project (contract 1.174,
+        """
+        return self._client._request(
+            "GET", f"/api/v1/projects/{id}/members", query={}, body=None, answer=list[models.ProjectMember], read="json"
+        )
+
+    def share_project(self, id: str, *, body: dict[str, Any]) -> models.Project:
+        """Share a project
+
+        Replaces who the project is shared with, for `view` or `chat`. Everyone in it reads all its chats. The chats of someone left out move out of it and stay theirs.
+
+        Body fields:
+            members (required)"""
+        return self._client._request(
+            "PUT", f"/api/v1/projects/{id}/members", query={}, body=body, answer=models.Project, read="json"
+        )
+
+    def leave_project(self, id: str) -> None:
+        """Leave a project shared with the caller
+
+        The caller's chats move out of it and stay theirs."""
+        return self._client._request(
+            "DELETE", f"/api/v1/projects/{id}/members/me", query={}, body=None, answer=None, read="none"
         )
 
     def get_community_ratings(self) -> models.CommunityRatings:
@@ -2770,6 +3458,12 @@ class Api:
             body=body,
             answer=models.SettingsView,
             read="json",
+        )
+
+    def list_shared_chats(self) -> list[models.SharedChatLink]:
+        """The caller's chats that are shared now, newest first (#1824, contract 1.221)"""
+        return self._client._request(
+            "GET", f"/api/v1/shared", query={}, body=None, answer=list[models.SharedChatLink], read="json"
         )
 
     def get_shared_chat(self, token: str) -> models.SharedChat:
@@ -2991,7 +3685,8 @@ class Api:
     def get_tool_access(self) -> models.ToolAccessList:
         """Who gets each connected source's tools (Admin)
 
-        A source not listed is everyone's. Sources are webapi:<id> and mcp:<id>."""
+        A source not listed is everyone's. Sources are webapi:<id>, mcp:<id> and, for a knowledge source, knowledge:<id>.
+        """
         return self._client._request(
             "GET", f"/api/v1/tools/access", query={}, body=None, answer=models.ToolAccessList, read="json"
         )
@@ -3016,7 +3711,8 @@ class Api:
         Body fields:
             request_id (required)
             allow
-            allow_session: Allow for the rest of the session"""
+            allow_session: Allow for the rest of the chat; a click or typing in Toskar's browser, for its site alone (#1370)
+        """
         return self._client._request(
             "POST", f"/api/v1/tools/decide", query={}, body=body, answer=models.Status, read="json"
         )
@@ -3450,12 +4146,14 @@ class Api:
             "DELETE", f"/api/v1/voice/personas/{id}", query={}, body=None, answer=models.VoicePersonas, read="json"
         )
 
-    def voice_realtime(self) -> None:
+    def voice_realtime(self, *, mouth_shapes: str | None = None) -> None:
         """Live voice mode, over a WebSocket (#795)
 
-        Upgrades to a WebSocket that speaks a subset of OpenAI's Realtime protocol, one JSON event per text message (docs/voice.md; subprotocol realtime). Audio is pcm16, mono, 24 kHz, base64 in input_audio_buffer.append and response.audio.delta. The server finds the end of each turn (server_vad), transcribes it with Whisper, answers it in a chat of the caller's, and speaks the answer with Piper a sentence at a time; talking over an answer stops it. response.done's metadata.toskar_latency has stt_ms, llm_first_token_ms, first_audio_ms, and end_to_end_ms. Visitors and paired devices may use it, with the voice capability (contract 1.100). 426 WEBSOCKET_REQUIRED without an upgrade; 503 SPEECH_UNAVAILABLE when speech isn't set up.
+        Upgrades to a WebSocket that speaks a subset of OpenAI's Realtime protocol, one JSON event per text message (docs/voice.md; subprotocol realtime). Audio is pcm16, mono, 24 kHz, base64 in input_audio_buffer.append and response.audio.delta. The server finds the end of each turn (server_vad), transcribes it with Whisper, answers it in a chat of the caller's, and speaks the answer with Piper a sentence at a time; talking over an answer stops it. response.done's metadata.toskar_latency has stt_ms, llm_first_token_ms, first_audio_ms, and end_to_end_ms. With mouth_shapes=1 in the query, or mouth_shapes true in session.update, each response.audio.delta has mouth, the shapes a voice avatar's mouth takes through its audio (contract 1.198). Visitors and paired devices may use it, with the voice capability (contract 1.100). 426 WEBSOCKET_REQUIRED without an upgrade; 503 SPEECH_UNAVAILABLE when speech isn't set up.
         """
-        return self._client._request("GET", f"/api/v1/voice/realtime", query={}, body=None, answer=None, read="none")
+        return self._client._request(
+            "GET", f"/api/v1/voice/realtime", query={"mouth_shapes": mouth_shapes}, body=None, answer=None, read="none"
+        )
 
     def list_web_apis(self) -> models.WebAPIList:
         """Web APIs turned into tools, with their operations (#1139); Admin"""
@@ -3582,6 +4280,8 @@ class Api:
             top_p: Nucleus sampling for the answer; 0 or left out, the model's own (#839, contract 1.93)
             top_k: Picks from the k most likely tokens; 0 or left out, the model's own (#839, contract 1.93)
             min_p: Drops tokens below this share of the most likely one's chance; 0 or left out, the model's own (#839, contract 1.93)
+            frequency_penalty: Makes a word less likely each time the answer has used it; 0 or left out, the model's own (#454, contract 1.205)
+            presence_penalty: Makes a word less likely once the answer has used it; 0 or left out, the model's own (#454, contract 1.205)
             max_tokens: The most tokens each answer-writing call may use. Left out, the model's default.
             max_completion_tokens: OpenAI's newer name for max_tokens; wins when both are sent.
             reasoning_effort: Effort: minimal and low give Fast, medium Balanced, and high Thorough. none answers at Fast, and a reasoning model answers without thinking first (#840, contract 1.60). Any other value asks a model that answers first by default, such as Qwen 3.5, to think (#593). Known values: `none`, `minimal`, `low`, `medium`, `high`; others may be added.
@@ -3592,6 +4292,25 @@ class Api:
             yggdrasil"""
         return self._client._request(
             "POST", f"/v1/chat/completions", query={}, body=body, answer=models.OpenAIChatCompletion, read="json"
+        )
+
+    def openai_completions(self, *, body: dict[str, Any]) -> models.OpenAICompletion:
+        """OpenAI-compatible text completions, for editors' autocomplete
+
+        Goes on from the prompt with a model on this computer, with no chat template (#1119, contract 1.172). With a suffix, the model writes what belongs between prompt and suffix, when its entry in /v1/models has fill_in_the_middle. Always raw: model is raw:<model id>, and the key needs raw access, as on /v1/chat/completions. OpenAI's other sampling fields apply too.
+
+        Body fields:
+            model (required): raw:<model id>
+            prompt (required): The text to go on from; a list may hold only one.
+            suffix: The text after the gap
+            max_tokens
+            temperature
+            top_p
+            stop
+            stream
+            stream_options"""
+        return self._client._request(
+            "POST", f"/v1/completions", query={}, body=body, answer=models.OpenAICompletion, read="json"
         )
 
     def openai_embeddings(self, *, body: dict[str, Any]) -> None:
@@ -3741,7 +4460,7 @@ class AsyncApi:
     async def ollama_pull(self) -> models.OllamaAnswer:
         """Ollama model management
 
-        Ollama's API, for apps that offer only Ollama (#1356, contract 1.120). Keys and permissions are as on /v1/chat/completions, and errors are Ollama's {"error": message}. pull, push, create, copy, and delete answer 403: Toskar manages its models on its Models page.
+        Ollama's API, for apps that offer only Ollama (#1356, contract 1.120). Keys and permissions are as on /v1/chat/completions, and errors are Ollama's {"error": message}. Downloads nothing: a name /api/tags lists answers status success, and any other answers 404, with the names to pick from in its error (#1463).
         """
         return await self._client._request(
             "POST", f"/api/pull", query={}, body=None, answer=models.OllamaAnswer, read="json"
@@ -3771,6 +4490,56 @@ class AsyncApi:
         """
         return await self._client._request(
             "GET", f"/api/tags", query={}, body=None, answer=models.OllamaAnswer, read="json"
+        )
+
+    async def get_access_record(
+        self,
+        *,
+        action: str | None = None,
+        person_id: str | None = None,
+        before: int | None = None,
+        limit: int | None = None,
+        format: str | None = None,
+    ) -> models.AccessRecordPage:
+        """Who signed in, opened, changed, or deleted what, newest first (#232, contract 1.190)
+
+        For Admins. on and keep_days are the record's settings, entries is a page of it, and next is the before that lists the entries after these. An entry has names and IDs, never what a chat or file says. Reading the record is an entry too.
+        """
+        return await self._client._request(
+            "GET",
+            f"/api/v1/access-record",
+            query={"action": action, "person_id": person_id, "before": before, "limit": limit, "format": format},
+            body=None,
+            answer=models.AccessRecordPage,
+            read="json",
+        )
+
+    async def set_access_record(self, *, body: dict[str, Any]) -> None:
+        """Turn the access record on or off, and set how long it's kept (contract 1.190)
+
+        Body fields:
+            on (required)
+            keep_days (required): 30 to 3650, or 0 to keep it all"""
+        return await self._client._request(
+            "PUT", f"/api/v1/access-record", query={}, body=body, answer=None, read="none"
+        )
+
+    async def list_animal_alerts(self) -> models.AnimalAlerts:
+        """The cameras that can tell about animals, and each one's alert (#1508)
+
+        The connected cameras that say when they notice motion. An alert is an automation with an alert; model is the one that looks at the pictures. Admins only (contract 1.165).
+        """
+        return await self._client._request(
+            "GET", f"/api/v1/animal-alerts", query={}, body=None, answer=models.AnimalAlerts, read="json"
+        )
+
+    async def set_animal_alert(self, *, body: models.AnimalAlertSet | dict[str, Any]) -> models.AnimalAlerts:
+        """Turn a camera's animal alert on or off, and set its animals (#1508)
+
+        Turning one on also starts downloading a model that can see pictures when none is installed and one fits. Turning it off keeps the automation, paused. Admins only (contract 1.165).
+        """
+        return await self._client._request(
+            "PUT", f"/api/v1/animal-alerts", query={}, body=body, answer=models.AnimalAlerts, read="json"
         )
 
     async def list_apikeys(self) -> list[models.APIKey]:
@@ -4041,6 +4810,22 @@ class AsyncApi:
             "POST", f"/api/v1/benchmarks", query={}, body=body, answer=models.BenchmarkJob, read="json"
         )
 
+    async def list_shared_benchmarks(self) -> list[models.SharedBenchmark]:
+        """The benchmarks shared with the community from this computer
+
+        Newest first, each with exactly what was sent (contract 1.194, #964). Admins only."""
+        return await self._client._request(
+            "GET", f"/api/v1/benchmarks/shared", query={}, body=None, answer=list[models.SharedBenchmark], read="json"
+        )
+
+    async def withdraw_shared_benchmarks(self, model: str) -> None:
+        """Take back every shared benchmark of a model
+
+        The ratings service deletes them (contract 1.194). Admins only."""
+        return await self._client._request(
+            "DELETE", f"/api/v1/benchmarks/shared/{model}", query={}, body=None, answer=None, read="none"
+        )
+
     async def list_benchmark_workloads(self) -> list[models.BenchmarkWorkload]:
         """List benchmark workload categories"""
         return await self._client._request(
@@ -4064,6 +4849,35 @@ class AsyncApi:
             "POST", f"/api/v1/benchmarks/{id}/cancel", query={}, body=None, answer=models.OK, read="json"
         )
 
+    async def preview_benchmark_share(self, id: str) -> list[models.BenchmarkShare]:
+        """What sharing a finished benchmark would send, model by model
+
+        Sends nothing (contract 1.194, #964). Admins only."""
+        return await self._client._request(
+            "GET",
+            f"/api/v1/benchmarks/{id}/share",
+            query={},
+            body=None,
+            answer=list[models.BenchmarkShare],
+            read="json",
+        )
+
+    async def share_benchmark(self, id: str, *, body: dict[str, Any] | None = None) -> list[models.BenchmarkShare]:
+        """Share a finished benchmark's speeds with the community
+
+        Sends exactly what the preview says and a random rating ID to the ratings service, and answers as the preview does. Sharing the same model and setup again replaces what was shared. The share_benchmarks setting does this for every benchmark that finishes. Admins only (contract 1.194, #964).
+
+        Body fields:
+            model_ids: Empty for every model whose speeds can be compared."""
+        return await self._client._request(
+            "POST",
+            f"/api/v1/benchmarks/{id}/share",
+            query={},
+            body=body,
+            answer=list[models.BenchmarkShare],
+            read="json",
+        )
+
     async def list_caches(self) -> list[models.CacheInfo]:
         """Caches with their declared policies and sizes"""
         return await self._client._request(
@@ -4074,6 +4888,30 @@ class AsyncApi:
         """Clear one cache"""
         return await self._client._request(
             "POST", f"/api/v1/caches/{name}/clear", query={}, body=None, answer=None, read="none"
+        )
+
+    async def list_camera_motions(self) -> models.CameraMotions:
+        """The connected cameras that turn, and how (#1476)
+
+        Admins only (contract 1.166). A camera that doesn't answer is left out."""
+        return await self._client._request(
+            "GET", f"/api/v1/cameras/motion", query={}, body=None, answer=models.CameraMotions, read="json"
+        )
+
+    async def move_camera(self, *, body: models.CameraMoveInput | dict[str, Any]) -> None:
+        """Turn a camera a step or to a saved position, save or remove a position, or have it follow what it sees (#1476)
+
+        Admins only (contract 1.166). A step turns the camera for half a second, and always stops it."""
+        return await self._client._request(
+            "POST", f"/api/v1/cameras/move", query={}, body=body, answer=None, read="none"
+        )
+
+    async def get_camera_picture(self, *, device: str | None = None) -> bytes:
+        """What a Reolink camera sees now (#1476)
+
+        Admins only (contract 1.166). The picture isn't kept."""
+        return await self._client._request(
+            "GET", f"/api/v1/cameras/picture", query={"device": device}, body=None, answer=None, read="bytes"
         )
 
     async def get_capabilities(self, *, ask: str | None = None) -> models.CapabilityInventory | models.CapabilityAnswer:
@@ -4112,6 +4950,8 @@ class AsyncApi:
             top_p
             top_k
             min_p
+            frequency_penalty
+            presence_penalty
             thinking: off asks a reasoning model to answer without thinking first, as reasoning_effort none does on /v1/chat/completions; on asks a model that answers first by default, such as Qwen 3.5, to think (#593); empty leaves it as the model does (#840, contract 1.61) Known values: `on`, `off`; others may be added.
             time_zone: The person's IANA time zone, such as America/Juneau, for the date and time the answer uses; this computer's when empty or unknown
             device_location: Where the person's device is, sent when they turned on Use this device's location (#1310, contract 1.126). For a question that needs a location, it comes before the place in Personal settings, and the places tools start from it. It's used for this message only and isn't stored. 0,0, a position off Earth, or one vaguer than 50 km is ignored.
@@ -4126,6 +4966,8 @@ class AsyncApi:
             project_id: One of the caller's projects for the turn (contract 1.87, #1136): a chat not yet in a project joins it, and without conversation_id the turn uses it without saving a chat. A chat already in a project stays in its own.
             swarm: Run this turn as a swarm (contract 1.88, #1135): agents in chats of their own work at once, and the answer merges what they found. Needs the member role and a conversation_id. A task in a folder runs as one for now. Progress arrives as swarm.* events on /events. Known values: `split`, `race`; others may be added.
             make_room: Stop the models kept running on this computer when this answer's model doesn't fit beside them (contract 1.98, #966). They load again once that model is unloaded. Needs the admin role. Offered after a model_health failure that names kept_running_model_id.
+            wait_for_model: Keep the turn to model_id (contract 1.180). When it can't answer now, such as while other answers hold the graphics card, the turn waits, up to an hour, and tries it again instead of answering with another model; chat.waiting_for_model events say so. In a saved chat it goes on when the connection closes, until POST /api/v1/chat/stop. Ignored with auto.
+            private_cards: The app shows the private items an answer names in meta.private, read from /api/v1/private/items (contract 1.202, #453). Without it, an answer to a phone, car, watch or TV says they're in Toskar on the computer.
             client_tools: The app's own functions, offered to the model as app.<name> for this turn only (contract 1.147, #1593). Needs stream. When the model calls one, the stream sends a tool_call event and the turn waits, up to 5 minutes, for POST /api/v1/chat/tool-results.
         """
         return await self._client._request(
@@ -4187,7 +5029,8 @@ class AsyncApi:
             name (required)
             description
             graph (required)
-            inputs"""
+            inputs
+            use_for: Left out or empty Known values: ``, `pictures`, `clips`; others may be added."""
         return await self._client._request(
             "POST", f"/api/v1/comfyui/workflows", query={}, body=body, answer=models.ComfyWorkflow, read="json"
         )
@@ -4206,6 +5049,17 @@ class AsyncApi:
             read="json",
         )
 
+    async def use_comfy_workflow(self, name: str, *, body: dict[str, Any]) -> models.ComfyWorkflow:
+        """Use a ComfyUI workflow for new pictures or clips (Admin)
+
+        The workflow then makes image.generate's pictures or video.generate's clips in place of the built-in engine, unless a profile chooses otherwise. Another workflow with that use loses it. Empty runs it only by name. The workflow must take a prompt.
+
+        Body fields:
+            use_for (required): Known values: ``, `pictures`, `clips`; others may be added."""
+        return await self._client._request(
+            "PATCH", f"/api/v1/comfyui/workflows/{name}", query={}, body=body, answer=models.ComfyWorkflow, read="json"
+        )
+
     async def delete_comfy_workflow(self, name: str) -> None:
         """Remove a saved ComfyUI workflow (Admin)"""
         return await self._client._request(
@@ -4216,6 +5070,47 @@ class AsyncApi:
         """List connected services and their status. Secret values are never returned."""
         return await self._client._request(
             "GET", f"/api/v1/connectors", query={}, body=None, answer=list[models.ConnectorStatus], read="json"
+        )
+
+    async def add_reolink_camera(self, *, body: dict[str, Any]) -> models.ConnectorStatus:
+        """Connect a Reolink camera with an address of its own beside the connection's (#1476)
+
+        Takes the same values as the connection. Its devices have its ID after the @, such as person@c1, or person@c1.4 for channel 4 when it's a hub. Admins only (contract 1.166).
+
+        Body fields:
+            values"""
+        return await self._client._request(
+            "POST",
+            f"/api/v1/connectors/reolink/cameras",
+            query={},
+            body=body,
+            answer=models.ConnectorStatus,
+            read="json",
+        )
+
+    async def update_reolink_camera(self, camera: str, *, body: dict[str, Any]) -> models.ConnectorStatus:
+        """Change a camera beside the connection's; a blank password keeps the stored one (#1476)
+
+        Body fields:
+            values"""
+        return await self._client._request(
+            "PUT",
+            f"/api/v1/connectors/reolink/cameras/{camera}",
+            query={},
+            body=body,
+            answer=models.ConnectorStatus,
+            read="json",
+        )
+
+    async def remove_reolink_camera(self, camera: str) -> models.ConnectorStatus:
+        """Remove a camera beside the connection's (#1476)"""
+        return await self._client._request(
+            "DELETE",
+            f"/api/v1/connectors/reolink/cameras/{camera}",
+            query={},
+            body=None,
+            answer=models.ConnectorStatus,
+            read="json",
         )
 
     async def connect_service(self, id: str, *, body: dict[str, Any] | None = None) -> None:
@@ -4335,6 +5230,81 @@ class AsyncApi:
             read="json",
         )
 
+    async def create_drafted_automation(self, id: str, draft_id: str) -> models.Automation:
+        """Create the automation an answer drafted, as it was drafted
+
+        For the card under an answer with meta.automation (contract 1.185). The request can't change the draft, so a phone's key may make it. Creating it again returns the automation it already made.
+        """
+        return await self._client._request(
+            "POST",
+            f"/api/v1/conversations/{id}/automation-drafts/{draft_id}",
+            query={},
+            body=None,
+            answer=models.Automation,
+            read="json",
+        )
+
+    async def get_chat_browser(self, id: str, *, after: int | None = None) -> models.BrowserView:
+        """What the chat's browser shows, live
+
+        For watching Toskar in its browser (contract 1.177, #1370). With after, the version last seen, it waits up to 20 seconds for something newer, so ask again and again to follow it. A picture comes only when it's newer than after.
+        """
+        return await self._client._request(
+            "GET",
+            f"/api/v1/conversations/{id}/browser",
+            query={"after": after},
+            body=None,
+            answer=models.BrowserView,
+            read="json",
+        )
+
+    async def close_chat_browser(self, id: str) -> None:
+        """Stop the turn and close the chat's browser
+
+        Forgets the page and its sign-ins (contract 1.177)."""
+        return await self._client._request(
+            "DELETE", f"/api/v1/conversations/{id}/browser", query={}, body=None, answer=None, read="none"
+        )
+
+    async def hand_back_chat_browser(self, id: str, *, body: dict[str, Any] | None = None) -> models.BrowserView:
+        """Hand the page back to Toskar
+
+        Toskar reads the page again and goes on. It also answers browser.handover, the tool Toskar asks for help with (contract 1.177).
+
+        Body fields:
+            done: False when the person didn't do what Toskar asked"""
+        return await self._client._request(
+            "POST",
+            f"/api/v1/conversations/{id}/browser/hand-back",
+            query={},
+            body=body,
+            answer=models.BrowserView,
+            read="json",
+        )
+
+    async def send_chat_browser_input(
+        self, id: str, *, body: models.BrowserInputRequest | dict[str, Any] | None = None
+    ) -> None:
+        """Click and type on a page taken over
+
+        In order, on the page itself. What is typed is neither kept nor logged (contract 1.177)."""
+        return await self._client._request(
+            "POST", f"/api/v1/conversations/{id}/browser/input", query={}, body=body, answer=None, read="none"
+        )
+
+    async def take_over_chat_browser(self, id: str) -> models.BrowserView:
+        """Take over the page
+
+        Toskar finishes the step it is on, then waits until the page is handed back (contract 1.177)."""
+        return await self._client._request(
+            "POST",
+            f"/api/v1/conversations/{id}/browser/take-over",
+            query={},
+            body=None,
+            answer=models.BrowserView,
+            read="json",
+        )
+
     async def compact_conversation(self, id: str) -> models.ConversationSummary:
         """Compact a chat now (#342)
 
@@ -4377,18 +5347,62 @@ class AsyncApi:
             read="json",
         )
 
+    async def get_tool_page(self, id: str, page: str) -> models.ToolPage:
+        """A page a tool answered with, to show in a frame
+
+        One of a message's meta.pages (#587, contract 1.216). It holds the page's address and what its tool was asked and answered, which the page is told over MCP Apps (2026-01-26). The page is read from its source each time, so a source that's gone or can't start has none.
+        """
+        return await self._client._request(
+            "GET", f"/api/v1/conversations/{id}/pages/{page}", query={}, body=None, answer=models.ToolPage, read="json"
+        )
+
+    async def call_page_tool(self, id: str, page: str, *, body: dict[str, Any]) -> models.MCPToolResult:
+        """Run a tool for a page
+
+        Only a tool of the page's own source, which the source lets its pages use (#587, contract 1.216). It has the permission it has in the chat, so this may wait for tool.requested to be answered; its events carry page, page_source and tool_name. Answers as the source did, an MCP tool result.
+
+        Body fields:
+            name (required): The tool's name at its source.
+            arguments"""
+        return await self._client._request(
+            "POST",
+            f"/api/v1/conversations/{id}/pages/{page}/call",
+            query={},
+            body=body,
+            answer=models.MCPToolResult,
+            read="json",
+        )
+
+    async def read_page_resource(self, id: str, page: str, *, body: dict[str, Any]) -> models.MCPResourceResult:
+        """Read a resource of a page's source for it
+
+        Body fields:
+            uri (required)"""
+        return await self._client._request(
+            "POST",
+            f"/api/v1/conversations/{id}/pages/{page}/resource",
+            query={},
+            body=body,
+            answer=models.MCPResourceResult,
+            read="json",
+        )
+
     async def get_chat_share(self, id: str) -> models.ChatShare:
         """A chat's read-only page on the network, empty when it isn't shared (contract 1.153)"""
         return await self._client._request(
             "GET", f"/api/v1/conversations/{id}/share", query={}, body=None, answer=models.ChatShare, read="json"
         )
 
-    async def share_chat(self, id: str) -> models.ChatShare:
+    async def share_chat(self, id: str, *, body: dict[str, Any] | None = None) -> models.ChatShare:
         """Share a chat as a read-only page on the network, or get the link it has (#1585)
 
-        Members and Visitors need the share_chats capability, off until an Admin allows it."""
+        Members and Visitors need the share_chats capability, off until an Admin allows it.
+
+        Body fields:
+            days: How many days from now the link lasts, also one the chat already has; 0 is until it's switched off (contract 1.221). Without it, a new link has no end and an existing one keeps its own.
+        """
         return await self._client._request(
-            "POST", f"/api/v1/conversations/{id}/share", query={}, body=None, answer=models.ChatShare, read="json"
+            "POST", f"/api/v1/conversations/{id}/share", query={}, body=body, answer=models.ChatShare, read="json"
         )
 
     async def stop_sharing_chat(self, id: str) -> None:
@@ -4430,6 +5444,15 @@ class AsyncApi:
         """What the chat's running turn has done so far"""
         return await self._client._request(
             "GET", f"/api/v1/conversations/{id}/turn", query={}, body=None, answer=models.ChatTurn, read="json"
+        )
+
+    async def get_dashboard(self, *, range: str | None = None) -> models.Dashboard:
+        """What Toskar did over a range of days (#344)
+
+        Counts and speeds from the daily counts, never what was asked: requests by where they came from, how many stayed on the person's own computers, and the models, apps and automations behind them. Admins only (contract 1.187).
+        """
+        return await self._client._request(
+            "GET", f"/api/v1/dashboard", query={"range": range}, body=None, answer=models.Dashboard, read="json"
         )
 
     async def get_dependencies(self) -> models.Dependencies:
@@ -4543,6 +5566,23 @@ class AsyncApi:
             "GET", f"/api/v1/diagnostics/gpu", query={}, body=None, answer=models.GPUSetup, read="json"
         )
 
+    async def get_last_stop(self) -> models.LastStop:
+        """Whether Toskar stopped unexpectedly before this start (#1661)
+
+        stop has what the log said last, scrubbed as a report is: after a crash with its trace, or after something else ended Toskar, such as the system running out of memory. It's left out after a stop that was asked for, and when the computer itself restarted. On Windows only a crash is noticed. It stays until it's dismissed. Admins only (contract 1.171).
+        """
+        return await self._client._request(
+            "GET", f"/api/v1/diagnostics/last-stop", query={}, body=None, answer=models.LastStop, read="json"
+        )
+
+    async def dismiss_last_stop(self) -> None:
+        """Dismiss the last unexpected stop
+
+        Forgets it, once it was reported or put away. Admins only (contract 1.171)."""
+        return await self._client._request(
+            "DELETE", f"/api/v1/diagnostics/last-stop", query={}, body=None, answer=None, read="none"
+        )
+
     async def get_prompt_cache(self, *, days: int | None = None) -> models.PromptCache:
         """How much of chats' later turns each model read from its prompt cache
 
@@ -4557,19 +5597,24 @@ class AsyncApi:
             read="json",
         )
 
-    async def get_report(self) -> models.DiagnosticsReport:
+    async def get_report(self, *, last_stop: bool | None = None) -> models.DiagnosticsReport:
         """What a problem report sends, scrubbed
 
         Versions and the kind of computer, and for an Admin Core's last 40 warnings and errors. Email addresses, keys, tokens, home folder names, the computer's name, and internet addresses are taken out first. Members and paired devices may call it.
         """
         return await self._client._request(
-            "GET", f"/api/v1/diagnostics/report", query={}, body=None, answer=models.DiagnosticsReport, read="json"
+            "GET",
+            f"/api/v1/diagnostics/report",
+            query={"last_stop": last_stop},
+            body=None,
+            answer=models.DiagnosticsReport,
+            read="json",
         )
 
     async def send_report(self) -> None:
         """Send a problem report to Toskar (#588)
 
-        Body {product (core, the default, or apps), app, where, code, error, note, email, details}. Core scrubs the error and note as it scrubs its own report, adds that report when details is true, and sends it to Toskar's report service (https://toskar.ai/api/report, or TOSKAR_REPORT_URL), which files it as an issue in a private repository, grouped with others for the same error and version. A reply address goes to the Toskar team by email, never into the issue. Answers {status: created or added, number}. Each one is listed in What left this computer as problem_report. Members and paired devices may send. 400 REPORT_INVALID; 403 REPORTS_OFF while problem_reports is off (the default); 429 REPORT_RATE_LIMITED; 502 REPORTS_UNAVAILABLE when the service can't be reached or isn't set up, for the client to send by email instead (contract 1.40).
+        Body {product (core, the default, or apps), app, where, code, error, note, email, details, last_stop}. Core scrubs the error and note as it scrubs its own report, adds that report when details is true, and sends it to Toskar's report service (https://toskar.ai/api/report, or TOSKAR_REPORT_URL), which files it as an issue in a private repository, grouped with others for the same error and version. A reply address goes to the Toskar team by email, never into the issue. Answers {status: created or added, number}. Each one is listed in What left this computer as problem_report. Members and paired devices may send. 400 REPORT_INVALID; 403 REPORTS_OFF while problem_reports is off (the default); 429 REPORT_RATE_LIMITED; 502 REPORTS_UNAVAILABLE when the service can't be reached or isn't set up, for the client to send by email instead (contract 1.40).
         """
         return await self._client._request(
             "POST", f"/api/v1/diagnostics/report", query={}, body=None, answer=None, read="none"
@@ -4929,6 +5974,65 @@ class AsyncApi:
             "PUT", f"/api/v1/license", query={}, body=body, answer=models.License, read="json"
         )
 
+    async def list_shared_lists(self) -> list[models.SharedList]:
+        """The shared lists
+
+        Every list with its items, the shopping list first. Every Member and up reads and changes all of them (contract 1.175,
+        """
+        return await self._client._request(
+            "GET", f"/api/v1/lists", query={}, body=None, answer=list[models.SharedList], read="json"
+        )
+
+    async def create_shared_list(self, *, body: dict[str, Any]) -> models.SharedList:
+        """Make a shared list
+
+        Body fields:
+            name (required): Up to 60 characters. Packing and Packing list are the same name."""
+        return await self._client._request(
+            "POST", f"/api/v1/lists", query={}, body=body, answer=models.SharedList, read="json"
+        )
+
+    async def delete_shared_list(self, id: str) -> None:
+        """Delete a shared list and what is on it
+
+        For the person who made it, and Admins."""
+        return await self._client._request(
+            "DELETE", f"/api/v1/lists/{id}", query={}, body=None, answer=None, read="none"
+        )
+
+    async def remove_done_shared_list_items(self, id: str) -> None:
+        """Remove every checked-off item for good"""
+        return await self._client._request(
+            "DELETE", f"/api/v1/lists/{id}/done", query={}, body=None, answer=None, read="none"
+        )
+
+    async def add_shared_list_item(self, id: str, *, body: dict[str, Any]) -> models.SharedListItem:
+        """Add to a shared list
+
+        What is already on the list is returned instead, and what was checked off is put back.
+
+        Body fields:
+            text (required): Up to 200 characters."""
+        return await self._client._request(
+            "POST", f"/api/v1/lists/{id}/items", query={}, body=body, answer=models.SharedListItem, read="json"
+        )
+
+    async def update_shared_list_item(self, id: str, item: str, *, body: dict[str, Any]) -> models.SharedListItem:
+        """Reword an item, check it off, or put it back
+
+        Body fields:
+            text: Up to 200 characters.
+            done: True checks it off."""
+        return await self._client._request(
+            "PATCH", f"/api/v1/lists/{id}/items/{item}", query={}, body=body, answer=models.SharedListItem, read="json"
+        )
+
+    async def remove_shared_list_item(self, id: str, item: str) -> None:
+        """Remove an item for good"""
+        return await self._client._request(
+            "DELETE", f"/api/v1/lists/{id}/items/{item}", query={}, body=None, answer=None, read="none"
+        )
+
     async def list_logs(self) -> list[models.LogFile]:
         """List diagnostic log files"""
         return await self._client._request(
@@ -4946,9 +6050,52 @@ class AsyncApi:
             read="json",
         )
 
-    async def mcp_gallery(self) -> None:
+    async def read_mcpbundle(self, *, lang: str | None = None) -> models.MCPBundle:
+        """Read an MCP bundle (.mcpb), without running it
+
+        The body is the file, up to 512 MB. The answer says what it is, the settings to ask for, and the id to add it with, POST /api/v1/mcp/servers. It is kept for an hour. Admin (#587, contract 1.210).
+        """
+        return await self._client._request(
+            "POST", f"/api/v1/mcp/bundles", query={"lang": lang}, body=None, answer=models.MCPBundle, read="json"
+        )
+
+    async def search_plugin_directory(
+        self, *, q: str | None = None, offset: int | None = None
+    ) -> models.PluginDirectory:
+        """Search the plugins of the Official MCP Registry (#587, contract 1.217)
+
+        From the list toskar.ai makes of the registry once a day, read when this is asked and the copy kept here is over 12 hours old. Only plugins with a file for this kind of computer, 30 at a time, reviewed and most downloaded first. Admin.
+        """
+        return await self._client._request(
+            "GET",
+            f"/api/v1/mcp/directory",
+            query={"q": q, "offset": offset},
+            body=None,
+            answer=models.PluginDirectory,
+            read="json",
+        )
+
+    async def read_listed_plugin(self, *, body: dict[str, Any], lang: str | None = None) -> models.MCPBundle:
+        """Download a plugin of the directory and read it, without running it
+
+        The file comes from its maker's GitHub release, and is kept only with the SHA-256 the registry lists. The answer is what POST /api/v1/mcp/bundles gives for a file, and it is added the same way. Admin (#587, contract 1.217).
+
+        Body fields:
+            name (required): Its name in the registry, such as io.github.ana/weather"""
+        return await self._client._request(
+            "POST",
+            f"/api/v1/mcp/directory/bundle",
+            query={"lang": lang},
+            body=body,
+            answer=models.MCPBundle,
+            read="json",
+        )
+
+    async def mcp_gallery(self, *, redirect_base: str | None = None) -> None:
         """Gallery entries, with programs that are missing and sources already added"""
-        return await self._client._request("GET", f"/api/v1/mcp/gallery", query={}, body=None, answer=None, read="none")
+        return await self._client._request(
+            "GET", f"/api/v1/mcp/gallery", query={"redirect_base": redirect_base}, body=None, answer=None, read="none"
+        )
 
     async def mcp_import_candidates(self) -> None:
         """MCP servers set up in other apps on this computer, with secret values hidden"""
@@ -4961,6 +6108,24 @@ class AsyncApi:
             text"""
         return await self._client._request("POST", f"/api/v1/mcp/parse", query={}, body=body, answer=None, read="none")
 
+    async def get_plugin_rules(self) -> models.PluginRules:
+        """Which plugins may run on this computer (#587, contract 1.215)"""
+        return await self._client._request(
+            "GET", f"/api/v1/mcp/plugin-rules", query={}, body=None, answer=models.PluginRules, read="json"
+        )
+
+    async def set_plugin_rules(self, *, body: dict[str, Any]) -> models.PluginRules:
+        """Turn plugins off, or allow only listed ones (#587, contract 1.215)
+
+        Installed plugins the rules don't allow stop at once and stay installed. Admin.
+
+        Body fields:
+            mode (required): Known values: `any`, `listed`, `off`; others may be added.
+            allowed"""
+        return await self._client._request(
+            "PUT", f"/api/v1/mcp/plugin-rules", query={}, body=body, answer=models.PluginRules, read="json"
+        )
+
     async def list_mcpservers(self) -> list[models.MCPServer]:
         """List MCP tool sources with status, tools, and masked values. Secret values are never returned."""
         return await self._client._request(
@@ -4970,12 +6135,15 @@ class AsyncApi:
     async def add_mcpserver(self, *, body: dict[str, Any] | None = None) -> None:
         """Check a tool source connects and list its tools, then store it and add the tools
 
-        Send a gallery entry ({"preset", "values"}), a spec ({"spec", "values"}), or a server from another app ({"import": {"app", "name"}}). redirect_base is the address the browser uses, for a sign-in. When the service needs a sign-in, the source is stored and sign_in_url is returned.
+        Send a gallery entry ({"preset", "values"}), a spec ({"spec", "values"}), or a server from another app ({"import": {"app", "name"}}), or a bundle file's id ({"bundle", "values"}, contract 1.210). redirect_base is the address the browser uses, for a sign-in. When the service needs a sign-in, the source is stored and sign_in_url is returned.
 
         Body fields:
             preset
             spec
             import
+            bundle: The id POST /api/v1/mcp/bundles gave a file (contract 1.210)
+            update: Lets the bundle replace the version of it that is installed, keeping its settings, policies, and data. The old version stays when the new one can't start (contract 1.213)
+            network: For a bundle in a sandbox that doesn't say what it needs to reach, what it may: hosts, * for any site on the internet, or none (contract 1.211)
             values
             redirect_base"""
         return await self._client._request(
@@ -5061,6 +6229,15 @@ class AsyncApi:
     async def mcp_share(self) -> None:
         """The address and command other apps use to reach Toskar's MCP server"""
         return await self._client._request("GET", f"/api/v1/mcp/share", query={}, body=None, answer=None, read="none")
+
+    async def finish_mcpsign_in(self, *, body: dict[str, Any] | None = None) -> None:
+        """Finish a sign-in with the address the browser ended on, from a browser on another computer (contract 1.168)
+
+        Body fields:
+            address (required)"""
+        return await self._client._request(
+            "POST", f"/api/v1/mcp/sign-in/finish", query={}, body=body, answer=None, read="none"
+        )
 
     async def get_me(self) -> models.Me:
         """Who the request is from (#206)
@@ -5225,7 +6402,8 @@ class AsyncApi:
 
         Body fields:
             content (required)
-            category"""
+            category
+            everyone: Save it for everyone; Admins only (contract 1.173,"""
         return await self._client._request(
             "POST", f"/api/v1/memory", query={}, body=body, answer=models.Memory, read="json"
         )
@@ -5275,6 +6453,24 @@ class AsyncApi:
             "POST", f"/api/v1/memory/restore", query={}, body=body, answer=models.MemoryRestored, read="json"
         )
 
+    async def list_learned_services(self) -> models.LearnedServices:
+        """Which connected services the person uses for what, by their own words (#192, contract 1.195)"""
+        return await self._client._request(
+            "GET", f"/api/v1/memory/services", query={}, body=None, answer=models.LearnedServices, read="json"
+        )
+
+    async def forget_learned_services(self) -> None:
+        """Forget what was learned about every service"""
+        return await self._client._request(
+            "DELETE", f"/api/v1/memory/services", query={}, body=None, answer=None, read="none"
+        )
+
+    async def forget_learned_service(self, service: str) -> None:
+        """Forget what was learned about one service"""
+        return await self._client._request(
+            "DELETE", f"/api/v1/memory/services/{service}", query={}, body=None, answer=None, read="none"
+        )
+
     async def update_memory(self, id: str, *, body: dict[str, Any]) -> models.Memory:
         """Edit, turn off, or keep a memory on this computer only
 
@@ -5284,6 +6480,7 @@ class AsyncApi:
             enabled
             local_only
             project_id: Empty moves a project's memory to the person's own (contract 1.87, #1136). One the person already has is kept instead, and that one is returned. A memory can't be moved into a project.
+            everyone: True shares the memory with everyone, and false makes it the Admin's own (contract 1.173, #1364). One already there is kept instead, and that one is returned. Admins only, as is any change to a memory for everyone.
         """
         return await self._client._request(
             "PATCH", f"/api/v1/memory/{id}", query={}, body=body, answer=models.Memory, read="json"
@@ -5331,7 +6528,7 @@ class AsyncApi:
         A path on this computer as JSON, copied into the models folder (the default; progress comes as model.download events) or used in place with in_place, or the file itself as an application/octet-stream body with filename in the query. The header and tensor bounds are checked first (#467).
 
         Body fields:
-            path (required): An absolute path to a .gguf file on this computer
+            path (required): An absolute path to a .gguf file on this computer, or to an MLX model's folder, which is always used in place (#72)
             in_place
             id
             display_name
@@ -5348,7 +6545,7 @@ class AsyncApi:
     async def find_models_in_other_apps(self) -> models.FoundModels:
         """Models other local AI apps keep on this computer
 
-        GGUF models LM Studio, Ollama (through its manifests), llama.cpp, and GPT4All already downloaded, to add with POST /api/v1/models/import without downloading them again. Only headers and Ollama's manifests are read; incomplete files and vision projectors are left out (#467). GGUF files put in Toskar's own models folder by hand that aren't models yet come first, as app toskar; one is always added in place (#763).
+        GGUF models LM Studio, Ollama (through its manifests), llama.cpp, and GPT4All already downloaded, to add with POST /api/v1/models/import without downloading them again. Only headers and Ollama's manifests are read; incomplete files and vision projectors are left out (#467). GGUF files put in Toskar's own models folder by hand that aren't models yet come first, as app toskar; one is always added in place (#763). Models in Apple's MLX format are listed too, from the same folders and Hugging Face's cache, with why one can't run here as unsupported (#72, contract 1.169).
         """
         return await self._client._request(
             "GET", f"/api/v1/models/import/found", query={}, body=None, answer=models.FoundModels, read="json"
@@ -5357,7 +6554,7 @@ class AsyncApi:
     async def install_model_from_url(
         self, *, body: models.InstallFromURLRequest | dict[str, Any], wait: str | None = None
     ) -> models.ModelInstall:
-        """Download a GGUF from a URL"""
+        """Download a GGUF from a URL, or an MLX model from its Hugging Face repository"""
         return await self._client._request(
             "POST",
             f"/api/v1/models/install-from-url",
@@ -5593,6 +6790,52 @@ class AsyncApi:
             "POST", f"/api/v1/models/{id}/stop", query={}, body=body, answer=models.OK, read="json"
         )
 
+    async def get_move(self) -> models.MoveStatus:
+        """This computer's part in moving Toskar to a new computer (Admin)"""
+        return await self._client._request(
+            "GET", f"/api/v1/move", query={}, body=None, answer=models.MoveStatus, read="json"
+        )
+
+    async def start_move(self, *, body: models.MoveInput | dict[str, Any]) -> models.MoveStatus:
+        """Move a paired computer's Toskar here (Admin)
+
+        Asks the paired computer, where an Admin has to allow it. This one then copies its models and data, and starts again as that computer's Toskar. What was here goes to a pre-restore folder. The other one sets its data aside and starts fresh. GET /move shows how far it is. While its data is handed over, the other one refuses every change with 503 MOVING (contract 1.176,
+        """
+        return await self._client._request(
+            "POST", f"/api/v1/move", query={}, body=body, answer=models.MoveStatus, read="json"
+        )
+
+    async def stop_move(self) -> models.MoveStatus:
+        """Stop a move to this computer, or take back the permission for one from it (Admin)"""
+        return await self._client._request(
+            "DELETE", f"/api/v1/move", query={}, body=None, answer=models.MoveStatus, read="json"
+        )
+
+    async def answer_move(self, *, body: models.MoveAnswer | dict[str, Any]) -> models.MoveStatus:
+        """Allow or refuse the paired computer that asked to take over (Admin)
+
+        Allowing gives that computer everything here, including every person's chats and the saved keys."""
+        return await self._client._request(
+            "POST", f"/api/v1/move/answer", query={}, body=body, answer=models.MoveStatus, read="json"
+        )
+
+    async def delete_moved_models(self) -> models.MoveStatus:
+        """Delete the models left on the computer Toskar moved from (Admin)
+
+        Deletes the model files the new computer copied, when they are still here as they were and no model installed here now uses them. Nothing else in the models folder is touched (contract 1.176,
+        """
+        return await self._client._request(
+            "DELETE", f"/api/v1/move/models", query={}, body=None, answer=models.MoveStatus, read="json"
+        )
+
+    async def take_back_move(self) -> models.MoveStatus:
+        """Use this computer again after its Toskar moved (Admin)
+
+        Puts the data that was set aside back and starts again with it. The computer it moved to keeps its copy."""
+        return await self._client._request(
+            "POST", f"/api/v1/move/take-back", query={}, body=None, answer=models.MoveStatus, read="json"
+        )
+
     async def get_network(self) -> models.NetworkStatus:
         """This computer's network, its Bifrost address and fingerprint, and the computers it trusts"""
         return await self._client._request(
@@ -5621,12 +6864,14 @@ class AsyncApi:
             "POST", f"/api/v1/network/leave", query={}, body=None, answer=models.LeaveResult, read="json"
         )
 
-    async def get_news(self) -> models.News:
+    async def get_news(self, *, language: str | None = None) -> models.News:
         """The AI news from toskar.ai
 
         New open models, runtime releases, and AI labs' announcements, a few lines each, from https://toskar.ai/news.json (#750). Read when asked, at most every six hours, and kept in the data folder so it shows offline; each read is listed in What left this computer as `news`. With the `ai_news` setting off, nothing is read and `enabled` is false. Members and Admins.
         """
-        return await self._client._request("GET", f"/api/v1/news", query={}, body=None, answer=models.News, read="json")
+        return await self._client._request(
+            "GET", f"/api/v1/news", query={"language": language}, body=None, answer=models.News, read="json"
+        )
 
     async def list_nodes(self) -> list[models.Node]:
         """List local and discovered computers"""
@@ -5682,6 +6927,17 @@ class AsyncApi:
             "POST", f"/api/v1/nodes/refresh", query={}, body=None, answer=models.OK, read="json"
         )
 
+    async def update_node(self, id: str, *, body: dict[str, Any]) -> models.Node:
+        """Change how a paired computer is used
+
+        Sets whether Toskar wakes the computer over the network when it sleeps and only it has the model a chat needs (#1362, contract 1.164).
+
+        Body fields:
+            wake_when_needed"""
+        return await self._client._request(
+            "PATCH", f"/api/v1/nodes/{id}", query={}, body=body, answer=models.Node, read="json"
+        )
+
     async def approve_pairing(self, id: str, *, body: dict[str, Any] | None = None) -> models.PairingSession:
         """Approve a pairing offer
 
@@ -5695,6 +6951,15 @@ class AsyncApi:
         """Stop trusting a paired computer"""
         return await self._client._request(
             "POST", f"/api/v1/nodes/{id}/revoke", query={}, body=None, answer=None, read="none"
+        )
+
+    async def wake_node(self, id: str) -> None:
+        """Wake a sleeping paired computer
+
+        Sends a Wake-on-LAN packet for up to 90 seconds, until the computer answers; listNodes says when it's online. Admins may wake any computer, others one with wake_when_needed (#1362, contract 1.164).
+        """
+        return await self._client._request(
+            "POST", f"/api/v1/nodes/{id}/wake", query={}, body=None, answer=None, read="none"
         )
 
     async def list_notifications(
@@ -5836,6 +7101,15 @@ class AsyncApi:
         """
         return await self._client._request(
             "GET", f"/api/v1/oidc/start", query={"return": return_}, body=None, answer=None, read="none"
+        )
+
+    async def get_page_frame(self, token: str) -> bytes:
+        """What a page's frame loads
+
+        The address in a ToolPage's frame, good for ten minutes (#587, contract 1.216). Needs no key, since a frame can't send one: the address is the proof. The page is its source's code. Its Content-Security-Policy gives it an origin of its own and lets it reach only the websites its source names, never Toskar.
+        """
+        return await self._client._request(
+            "GET", f"/api/v1/page-frames/{token}", query={}, body=None, answer=None, read="bytes"
         )
 
     async def list_people(self, *, role: str | None = None, disabled: bool | None = None) -> list[models.Person]:
@@ -6157,6 +7431,104 @@ class AsyncApi:
             "POST", f"/api/v1/privacy/delete-runs", query={}, body=None, answer=None, read="none"
         )
 
+    async def set_nothing_leaves(self, *, body: dict[str, Any]) -> None:
+        """Turn "Nothing leaves this computer" on or off, and set the addresses still allowed (#232, contract 1.189)
+
+        While it's on, Toskar connects to no other computer but the allowed ones: names, IP addresses, and ranges such as 192.168.1.0/24. What was refused fails with NOTHING_LEAVES. GET /api/v1/privacy returns it as nothing_leaves, and GET /api/v1/settings whether it's on.
+
+        Body fields:
+            on (required)
+            allowed"""
+        return await self._client._request(
+            "PUT", f"/api/v1/privacy/nothing-leaves", query={}, body=body, answer=None, read="none"
+        )
+
+    async def get_private_status(self) -> models.PrivateStatus:
+        """Whether your private items are locked (#453)
+
+        Private items are encrypted, and only their own person reads them, whatever anyone's role. Members and up, from a browser or a phone; a key made in API Access is refused with KEY_NOT_PRIVATE (contract 1.188).
+        """
+        return await self._client._request(
+            "GET", f"/api/v1/private", query={}, body=None, answer=models.PrivateStatus, read="json"
+        )
+
+    async def start_private_over(self) -> models.PrivateStatus:
+        """Delete all your private items and their key, for a lost passphrase (#453)"""
+        return await self._client._request(
+            "DELETE", f"/api/v1/private", query={}, body=None, answer=models.PrivateStatus, read="json"
+        )
+
+    async def list_private_items(self) -> list[models.PrivateItem]:
+        """Your private items, pinned first, then what changed last (#453)"""
+        return await self._client._request(
+            "GET", f"/api/v1/private/items", query={}, body=None, answer=list[models.PrivateItem], read="json"
+        )
+
+    async def create_private_item(self, *, body: models.PrivateItemInput | dict[str, Any]) -> models.PrivateItem:
+        """Keep a private note, checklist, or table (#453)"""
+        return await self._client._request(
+            "POST", f"/api/v1/private/items", query={}, body=body, answer=models.PrivateItem, read="json"
+        )
+
+    async def delete_private_items(self, *, body: dict[str, Any]) -> models.PrivateDeleted:
+        """Delete several private items (#453)
+
+        Body fields:
+            ids (required)"""
+        return await self._client._request(
+            "POST", f"/api/v1/private/items/delete", query={}, body=body, answer=models.PrivateDeleted, read="json"
+        )
+
+    async def get_private_item(self, id: str) -> models.PrivateItem:
+        """One private item (#453)"""
+        return await self._client._request(
+            "GET", f"/api/v1/private/items/{id}", query={}, body=None, answer=models.PrivateItem, read="json"
+        )
+
+    async def update_private_item(
+        self, id: str, *, body: models.PrivateItemInput | dict[str, Any]
+    ) -> models.PrivateItem:
+        """Replace a private item's contents (#453)"""
+        return await self._client._request(
+            "PUT", f"/api/v1/private/items/{id}", query={}, body=body, answer=models.PrivateItem, read="json"
+        )
+
+    async def delete_private_item(self, id: str) -> None:
+        """Delete a private item (#453)"""
+        return await self._client._request(
+            "DELETE", f"/api/v1/private/items/{id}", query={}, body=None, answer=None, read="none"
+        )
+
+    async def lock_private(self) -> models.PrivateStatus:
+        """Lock your private items now, on every device (#453)"""
+        return await self._client._request(
+            "POST", f"/api/v1/private/lock", query={}, body=None, answer=models.PrivateStatus, read="json"
+        )
+
+    async def set_private_passphrase(self, *, body: dict[str, Any]) -> models.PrivateRecovery:
+        """Lock your private items with a passphrase, or change it (#453)
+
+        Body fields:
+            passphrase (required)"""
+        return await self._client._request(
+            "PUT", f"/api/v1/private/passphrase", query={}, body=body, answer=models.PrivateRecovery, read="json"
+        )
+
+    async def remove_private_passphrase(self) -> models.PrivateStatus:
+        """Keep your private items without a passphrase (#453)"""
+        return await self._client._request(
+            "DELETE", f"/api/v1/private/passphrase", query={}, body=None, answer=models.PrivateStatus, read="json"
+        )
+
+    async def unlock_private(self, *, body: dict[str, Any]) -> models.PrivateStatus:
+        """Unlock your private items with the passphrase or the recovery code (#453)
+
+        Body fields:
+            passphrase (required)"""
+        return await self._client._request(
+            "POST", f"/api/v1/private/unlock", query={}, body=body, answer=models.PrivateStatus, read="json"
+        )
+
     async def get_profile_pins(self) -> models.ProfilePins:
         """The profiles each pinnable role is kept to (#345)"""
         return await self._client._request(
@@ -6279,6 +7651,27 @@ class AsyncApi:
             "DELETE", f"/api/v1/projects/{id}", query={"chats": chats}, body=None, answer=None, read="none"
         )
 
+    async def list_project_chats(self, id: str) -> list[models.ProjectChat]:
+        """Every person's chats in a project
+
+        Newest first, for anyone in the project (contract 1.174,"""
+        return await self._client._request(
+            "GET", f"/api/v1/projects/{id}/chats", query={}, body=None, answer=list[models.ProjectChat], read="json"
+        )
+
+    async def get_project_chat(self, id: str, chat: str) -> models.ProjectChatView:
+        """Read a chat in a project
+
+        Its title and what was said, without files or steps. Only its own person can go on with it."""
+        return await self._client._request(
+            "GET",
+            f"/api/v1/projects/{id}/chats/{chat}",
+            query={},
+            body=None,
+            answer=models.ProjectChatView,
+            read="json",
+        )
+
     async def add_project_file(self, id: str, *, body: dict[str, Any]) -> models.Project:
         """Add a file to a project
 
@@ -6296,6 +7689,34 @@ class AsyncApi:
         """Remove a file from a project"""
         return await self._client._request(
             "DELETE", f"/api/v1/projects/{id}/files/{name}", query={}, body=None, answer=None, read="none"
+        )
+
+    async def list_project_members(self, id: str) -> list[models.ProjectMember]:
+        """Who a project can be shared with
+
+        Every Member, Admin, and the Owner but the caller, with the access each has now, empty for none. For the person who made the project (contract 1.174,
+        """
+        return await self._client._request(
+            "GET", f"/api/v1/projects/{id}/members", query={}, body=None, answer=list[models.ProjectMember], read="json"
+        )
+
+    async def share_project(self, id: str, *, body: dict[str, Any]) -> models.Project:
+        """Share a project
+
+        Replaces who the project is shared with, for `view` or `chat`. Everyone in it reads all its chats. The chats of someone left out move out of it and stay theirs.
+
+        Body fields:
+            members (required)"""
+        return await self._client._request(
+            "PUT", f"/api/v1/projects/{id}/members", query={}, body=body, answer=models.Project, read="json"
+        )
+
+    async def leave_project(self, id: str) -> None:
+        """Leave a project shared with the caller
+
+        The caller's chats move out of it and stay theirs."""
+        return await self._client._request(
+            "DELETE", f"/api/v1/projects/{id}/members/me", query={}, body=None, answer=None, read="none"
         )
 
     async def get_community_ratings(self) -> models.CommunityRatings:
@@ -6482,6 +7903,12 @@ class AsyncApi:
             body=body,
             answer=models.SettingsView,
             read="json",
+        )
+
+    async def list_shared_chats(self) -> list[models.SharedChatLink]:
+        """The caller's chats that are shared now, newest first (#1824, contract 1.221)"""
+        return await self._client._request(
+            "GET", f"/api/v1/shared", query={}, body=None, answer=list[models.SharedChatLink], read="json"
         )
 
     async def get_shared_chat(self, token: str) -> models.SharedChat:
@@ -6715,7 +8142,8 @@ class AsyncApi:
     async def get_tool_access(self) -> models.ToolAccessList:
         """Who gets each connected source's tools (Admin)
 
-        A source not listed is everyone's. Sources are webapi:<id> and mcp:<id>."""
+        A source not listed is everyone's. Sources are webapi:<id>, mcp:<id> and, for a knowledge source, knowledge:<id>.
+        """
         return await self._client._request(
             "GET", f"/api/v1/tools/access", query={}, body=None, answer=models.ToolAccessList, read="json"
         )
@@ -6740,7 +8168,8 @@ class AsyncApi:
         Body fields:
             request_id (required)
             allow
-            allow_session: Allow for the rest of the session"""
+            allow_session: Allow for the rest of the chat; a click or typing in Toskar's browser, for its site alone (#1370)
+        """
         return await self._client._request(
             "POST", f"/api/v1/tools/decide", query={}, body=body, answer=models.Status, read="json"
         )
@@ -7176,13 +8605,13 @@ class AsyncApi:
             "DELETE", f"/api/v1/voice/personas/{id}", query={}, body=None, answer=models.VoicePersonas, read="json"
         )
 
-    async def voice_realtime(self) -> None:
+    async def voice_realtime(self, *, mouth_shapes: str | None = None) -> None:
         """Live voice mode, over a WebSocket (#795)
 
-        Upgrades to a WebSocket that speaks a subset of OpenAI's Realtime protocol, one JSON event per text message (docs/voice.md; subprotocol realtime). Audio is pcm16, mono, 24 kHz, base64 in input_audio_buffer.append and response.audio.delta. The server finds the end of each turn (server_vad), transcribes it with Whisper, answers it in a chat of the caller's, and speaks the answer with Piper a sentence at a time; talking over an answer stops it. response.done's metadata.toskar_latency has stt_ms, llm_first_token_ms, first_audio_ms, and end_to_end_ms. Visitors and paired devices may use it, with the voice capability (contract 1.100). 426 WEBSOCKET_REQUIRED without an upgrade; 503 SPEECH_UNAVAILABLE when speech isn't set up.
+        Upgrades to a WebSocket that speaks a subset of OpenAI's Realtime protocol, one JSON event per text message (docs/voice.md; subprotocol realtime). Audio is pcm16, mono, 24 kHz, base64 in input_audio_buffer.append and response.audio.delta. The server finds the end of each turn (server_vad), transcribes it with Whisper, answers it in a chat of the caller's, and speaks the answer with Piper a sentence at a time; talking over an answer stops it. response.done's metadata.toskar_latency has stt_ms, llm_first_token_ms, first_audio_ms, and end_to_end_ms. With mouth_shapes=1 in the query, or mouth_shapes true in session.update, each response.audio.delta has mouth, the shapes a voice avatar's mouth takes through its audio (contract 1.198). Visitors and paired devices may use it, with the voice capability (contract 1.100). 426 WEBSOCKET_REQUIRED without an upgrade; 503 SPEECH_UNAVAILABLE when speech isn't set up.
         """
         return await self._client._request(
-            "GET", f"/api/v1/voice/realtime", query={}, body=None, answer=None, read="none"
+            "GET", f"/api/v1/voice/realtime", query={"mouth_shapes": mouth_shapes}, body=None, answer=None, read="none"
         )
 
     async def list_web_apis(self) -> models.WebAPIList:
@@ -7318,6 +8747,8 @@ class AsyncApi:
             top_p: Nucleus sampling for the answer; 0 or left out, the model's own (#839, contract 1.93)
             top_k: Picks from the k most likely tokens; 0 or left out, the model's own (#839, contract 1.93)
             min_p: Drops tokens below this share of the most likely one's chance; 0 or left out, the model's own (#839, contract 1.93)
+            frequency_penalty: Makes a word less likely each time the answer has used it; 0 or left out, the model's own (#454, contract 1.205)
+            presence_penalty: Makes a word less likely once the answer has used it; 0 or left out, the model's own (#454, contract 1.205)
             max_tokens: The most tokens each answer-writing call may use. Left out, the model's default.
             max_completion_tokens: OpenAI's newer name for max_tokens; wins when both are sent.
             reasoning_effort: Effort: minimal and low give Fast, medium Balanced, and high Thorough. none answers at Fast, and a reasoning model answers without thinking first (#840, contract 1.60). Any other value asks a model that answers first by default, such as Qwen 3.5, to think (#593). Known values: `none`, `minimal`, `low`, `medium`, `high`; others may be added.
@@ -7328,6 +8759,25 @@ class AsyncApi:
             yggdrasil"""
         return await self._client._request(
             "POST", f"/v1/chat/completions", query={}, body=body, answer=models.OpenAIChatCompletion, read="json"
+        )
+
+    async def openai_completions(self, *, body: dict[str, Any]) -> models.OpenAICompletion:
+        """OpenAI-compatible text completions, for editors' autocomplete
+
+        Goes on from the prompt with a model on this computer, with no chat template (#1119, contract 1.172). With a suffix, the model writes what belongs between prompt and suffix, when its entry in /v1/models has fill_in_the_middle. Always raw: model is raw:<model id>, and the key needs raw access, as on /v1/chat/completions. OpenAI's other sampling fields apply too.
+
+        Body fields:
+            model (required): raw:<model id>
+            prompt (required): The text to go on from; a list may hold only one.
+            suffix: The text after the gap
+            max_tokens
+            temperature
+            top_p
+            stop
+            stream
+            stream_options"""
+        return await self._client._request(
+            "POST", f"/v1/completions", query={}, body=body, answer=models.OpenAICompletion, read="json"
         )
 
     async def openai_embeddings(self, *, body: dict[str, Any]) -> None:

@@ -82,7 +82,7 @@ fun addMaterial(id: String, body: AddMaterialRequest): TrainingMaterial
 
 Check a tool source connects and list its tools, then store it and add the tools
 
-Send a gallery entry ({"preset", "values"}), a spec ({"spec", "values"}), or a server from another app ({"import": {"app", "name"}}). redirect_base is the address the browser uses, for a sign-in. When the service needs a sign-in, the source is stored and sign_in_url is returned.
+Send a gallery entry ({"preset", "values"}), a spec ({"spec", "values"}), or a server from another app ({"import": {"app", "name"}}), or a bundle file's id ({"bundle", "values"}, contract 1.210). redirect_base is the address the browser uses, for a sign-in. When the service needs a sign-in, the source is stored and sign_in_url is returned.
 
 ```kotlin
 fun addMCPServer(body: AddMCPServerRequest? = null): Unit
@@ -114,12 +114,42 @@ The file joins the project's knowledge, which its chats search. A file with the 
 fun addProjectFile(id: String, body: AddProjectFileRequest): Project
 ```
 
+### addReolinkCamera(body)
+
+Connect a Reolink camera with an address of its own beside the connection's (#1476)
+
+Takes the same values as the connection. Its devices have its ID after the @, such as person@c1, or person@c1.4 for channel 4 when it's a hub. Admins only (contract 1.166).
+
+```kotlin
+fun addReolinkCamera(body: AddReolinkCameraRequest): ConnectorStatus
+```
+
+### addSharedListItem(id, body)
+
+Add to a shared list
+
+What is already on the list is returned instead, and what was checked off is put back.
+
+```kotlin
+fun addSharedListItem(id: String, body: AddSharedListItemRequest): SharedListItem
+```
+
 ### addWebAPI(body)
 
 Add a web API as tools: an OpenAPI description, or a single request; Admin
 
 ```kotlin
 fun addWebAPI(body: WebAPIInput): WebAPI
+```
+
+### answerMove(body)
+
+Allow or refuse the paired computer that asked to take over (Admin)
+
+Allowing gives that computer everything here, including every person's chats and the saved keys.
+
+```kotlin
+fun answerMove(body: MoveAnswer): MoveStatus
 ```
 
 ### anthropicCountTokens()
@@ -156,6 +186,16 @@ Search Hugging Face for GGUF models
 
 ```kotlin
 fun browseModels(q: String? = null, limit: Long? = null): List<BrowseModel>
+```
+
+### callPageTool(id, page, body)
+
+Run a tool for a page
+
+Only a tool of the page's own source, which the source lets its pages use (#587, contract 1.216). It has the permission it has in the chat, so this may wait for tool.requested to be answered; its events carry page, page_source and tool_name. Answers as the source did, an MCP tool result.
+
+```kotlin
+fun callPageTool(id: String, page: String, body: CallPageToolRequest): MCPToolResult
 ```
 
 ### cancelBenchmark(id)
@@ -314,6 +354,16 @@ Clear one cache
 fun clearCache(name: String): Unit
 ```
 
+### closeChatBrowser(id)
+
+Stop the turn and close the chat's browser
+
+Forgets the page and its sign-ins (contract 1.177).
+
+```kotlin
+fun closeChatBrowser(id: String): Unit
+```
+
 ### compactConversation(id)
 
 Compact a chat now (#342)
@@ -390,6 +440,20 @@ Create a diagnostics bundle
 fun createDiagnostics(body: CreateDiagnosticsRequest? = null): DiagnosticsBundle
 ```
 
+### createDraftedAutomation(id, draftId)
+
+Create the automation an answer drafted, as it was drafted
+
+For the card under an answer with meta.automation (contract 1.185). The request can't change the draft, so a phone's key may make it. Creating it again returns the automation it already made.
+
+Parameters:
+
+- `draftId`: The draft's id, from the answer's meta.automation
+
+```kotlin
+fun createDraftedAutomation(id: String, draftId: String): Automation
+```
+
 ### createExampleAI()
 
 Create the example specialized AI
@@ -434,6 +498,14 @@ slug (2 to 40 lowercase letters, digits, or dashes) and name are required. It st
 fun createPortal(body: JsonObject): Portal
 ```
 
+### createPrivateItem(body)
+
+Keep a private note, checklist, or table (#453)
+
+```kotlin
+fun createPrivateItem(body: PrivateItemInput): PrivateItem
+```
+
 ### createProfile(body)
 
 Create a profile
@@ -448,6 +520,14 @@ Make a project
 
 ```kotlin
 fun createProject(body: ProjectInput): Project
+```
+
+### createSharedList(body)
+
+Make a shared list
+
+```kotlin
+fun createSharedList(body: CreateSharedListRequest): SharedList
 ```
 
 ### createTask(body)
@@ -625,6 +705,16 @@ Remove this person's rating, withdrawing it first if it was shared
 fun deleteModelRating(id: String): Unit
 ```
 
+### deleteMovedModels()
+
+Delete the models left on the computer Toskar moved from (Admin)
+
+Deletes the model files the new computer copied, when they are still here as they were and no model installed here now uses them. Nothing else in the models folder is touched (contract 1.176,
+
+```kotlin
+fun deleteMovedModels(): MoveStatus
+```
+
 ### deleteNotificationDestination(id)
 
 Remove a destination, its stored secret, and its waiting deliveries
@@ -641,6 +731,22 @@ Its guests can no longer chat.
 
 ```kotlin
 fun deletePortal(id: String): Unit
+```
+
+### deletePrivateItem(id)
+
+Delete a private item (#453)
+
+```kotlin
+fun deletePrivateItem(id: String): Unit
+```
+
+### deletePrivateItems(body)
+
+Delete several private items (#453)
+
+```kotlin
+fun deletePrivateItems(body: DeletePrivateItemsRequest): PrivateDeleted
 ```
 
 ### deleteProfile(id)
@@ -671,6 +777,16 @@ Delete run records now
 
 ```kotlin
 fun deleteRunRecords(): Unit
+```
+
+### deleteSharedList(id)
+
+Delete a shared list and what is on it
+
+For the person who made it, and Admins.
+
+```kotlin
+fun deleteSharedList(id: String): Unit
 ```
 
 ### deleteSwarm(id)
@@ -762,6 +878,16 @@ A device's own key disconnects it, as the apps do when the person removes this c
 
 ```kotlin
 fun disconnectThisDevice(): Unit
+```
+
+### dismissLastStop()
+
+Dismiss the last unexpected stop
+
+Forgets it, once it was reported or put away. Admins only (contract 1.171).
+
+```kotlin
+fun dismissLastStop(): Unit
 ```
 
 ### dismissMemoryChange(id)
@@ -872,10 +998,34 @@ fun exportStatus(id: String, rev: String): ExportStatus
 
 Models other local AI apps keep on this computer
 
-GGUF models LM Studio, Ollama (through its manifests), llama.cpp, and GPT4All already downloaded, to add with POST /api/v1/models/import without downloading them again. Only headers and Ollama's manifests are read; incomplete files and vision projectors are left out (#467). GGUF files put in Toskar's own models folder by hand that aren't models yet come first, as app toskar; one is always added in place (#763).
+GGUF models LM Studio, Ollama (through its manifests), llama.cpp, and GPT4All already downloaded, to add with POST /api/v1/models/import without downloading them again. Only headers and Ollama's manifests are read; incomplete files and vision projectors are left out (#467). GGUF files put in Toskar's own models folder by hand that aren't models yet come first, as app toskar; one is always added in place (#763). Models in Apple's MLX format are listed too, from the same folders and Hugging Face's cache, with why one can't run here as unsupported (#72, contract 1.169).
 
 ```kotlin
 fun findModelsInOtherApps(): FoundModels
+```
+
+### finishMCPSignIn(body)
+
+Finish a sign-in with the address the browser ended on, from a browser on another computer (contract 1.168)
+
+```kotlin
+fun finishMCPSignIn(body: FinishMCPSignInRequest? = null): Unit
+```
+
+### forgetLearnedService(service)
+
+Forget what was learned about one service
+
+```kotlin
+fun forgetLearnedService(service: String): Unit
+```
+
+### forgetLearnedServices()
+
+Forget what was learned about every service
+
+```kotlin
+fun forgetLearnedServices(): Unit
 ```
 
 ### forgetOwnAvatar()
@@ -900,6 +1050,21 @@ AGPL corresponding-source offer
 
 ```kotlin
 fun getAbout(): SourceOffer
+```
+
+### getAccessRecord(action, personId, before, limit, format)
+
+Who signed in, opened, changed, or deleted what, newest first (#232, contract 1.190)
+
+For Admins. on and keep_days are the record's settings, entries is a page of it, and next is the before that lists the entries after these. An entry has names and IDs, never what a chat or file says. Reading the record is an entry too.
+
+Parameters:
+
+- `limit`: Up to 500; 50 when it's left out
+- `format`: csv answers with the whole record as a file
+
+```kotlin
+fun getAccessRecord(action: String? = null, personId: String? = null, before: Long? = null, limit: Long? = null, format: String? = null): AccessRecordPage
 ```
 
 ### getAI(id)
@@ -963,7 +1128,17 @@ fun getBackup(): BackupStatus
 Get benchmark job status and results
 
 ```kotlin
-fun getBenchmark(id: String): JsonObject
+fun getBenchmark(id: String): BenchmarkJob
+```
+
+### getCameraPicture(device)
+
+What a Reolink camera sees now (#1476)
+
+Admins only (contract 1.166). The picture isn't kept.
+
+```kotlin
+fun getCameraPicture(device: String? = null): ByteArray
 ```
 
 ### getCapabilities(ask)
@@ -976,6 +1151,16 @@ Parameters:
 
 ```kotlin
 fun getCapabilities(ask: String? = null): JsonElement?
+```
+
+### getChatBrowser(id, after)
+
+What the chat's browser shows, live
+
+For watching Toskar in its browser (contract 1.177, #1370). With after, the version last seen, it waits up to 20 seconds for something newer, so ask again and again to follow it. A picture comes only when it's newer than after.
+
+```kotlin
+fun getChatBrowser(id: String, after: Long? = null): BrowserView
 ```
 
 ### getChatImports()
@@ -1030,6 +1215,20 @@ What the model sees in place of the chat's older messages, through which message
 
 ```kotlin
 fun getConversationSummary(id: String): ConversationSummary
+```
+
+### getDashboard(range)
+
+What Toskar did over a range of days (#344)
+
+Counts and speeds from the daily counts, never what was asked: requests by where they came from, how many stayed on the person's own computers, and the models, apps and automations behind them. Admins only (contract 1.187).
+
+Parameters:
+
+- `range`: How many days, today included; 30d when absent
+
+```kotlin
+fun getDashboard(range: String? = null): Dashboard
 ```
 
 ### getDependencies()
@@ -1140,6 +1339,16 @@ One source
 fun getKnowledgeSource(id: String): KnowledgeSource
 ```
 
+### getLastStop()
+
+Whether Toskar stopped unexpectedly before this start (#1661)
+
+stop has what the log said last, scrubbed as a report is: after a crash with its trace, or after something else ended Toskar, such as the system running out of memory. It's left out after a stop that was asked for, and when the computer itself restarted. On Windows only a crash is noticed. It stays until it's dismissed. Admins only (contract 1.171).
+
+```kotlin
+fun getLastStop(): LastStop
+```
+
 ### getLicense()
 
 Toskar Pro's trial or Unlock, as its desktop app last said
@@ -1208,6 +1417,14 @@ This person's rating of a model, and exactly what sharing it would send
 fun getModelRating(id: String): ModelRating
 ```
 
+### getMove()
+
+This computer's part in moving Toskar to a new computer (Admin)
+
+```kotlin
+fun getMove(): MoveStatus
+```
+
 ### getNetwork()
 
 This computer's network, its Bifrost address and fingerprint, and the computers it trusts
@@ -1216,14 +1433,18 @@ This computer's network, its Bifrost address and fingerprint, and the computers 
 fun getNetwork(): NetworkStatus
 ```
 
-### getNews()
+### getNews(language)
 
 The AI news from toskar.ai
 
 New open models, runtime releases, and AI labs' announcements, a few lines each, from https://toskar.ai/news.json (#750). Read when asked, at most every six hours, and kept in the data folder so it shows offline; each read is listed in What left this computer as `news`. With the `ai_news` setting off, nothing is read and `enabled` is false. Members and Admins.
 
+Parameters:
+
+- `language`: The App language to show the news in, such as fr (contract 1.196). The main model on this computer translates the newest 30 items in the background; ask again while `translation` is working. A language the app doesn't have is English.
+
 ```kotlin
-fun getNews(): News
+fun getNews(language: String? = null): News
 ```
 
 ### getNextApiTLS()
@@ -1280,6 +1501,16 @@ The sound voice chat, the phone, the car and the door play in place of the bubbl
 fun getOwnThinkingSound(): ByteArray
 ```
 
+### getPageFrame(token)
+
+What a page's frame loads
+
+The address in a ToolPage's frame, good for ten minutes (#587, contract 1.216). Needs no key, since a frame can't send one: the address is the proof. The page is its source's code. Its Content-Security-Policy gives it an origin of its own and lets it reach only the websites its source names, never Toskar.
+
+```kotlin
+fun getPageFrame(token: String): ByteArray
+```
+
 ### getPerson(id)
 
 One person (#592)
@@ -1294,6 +1525,14 @@ How the person likes answers
 
 ```kotlin
 fun getPersonalization(): PersonalStyle
+```
+
+### getPluginRules()
+
+Which plugins may run on this computer (#587, contract 1.215)
+
+```kotlin
+fun getPluginRules(): PluginRules
 ```
 
 ### getPortal(id)
@@ -1332,6 +1571,24 @@ Run record retention and a 30-day summary of what left this computer
 fun getPrivacy(): Unit
 ```
 
+### getPrivateItem(id)
+
+One private item (#453)
+
+```kotlin
+fun getPrivateItem(id: String): PrivateItem
+```
+
+### getPrivateStatus()
+
+Whether your private items are locked (#453)
+
+Private items are encrypted, and only their own person reads them, whatever anyone's role. Members and up, from a browser or a phone; a key made in API Access is refused with KEY_NOT_PRIVATE (contract 1.188).
+
+```kotlin
+fun getPrivateStatus(): PrivateStatus
+```
+
 ### getProfile(id)
 
 One profile
@@ -1354,6 +1611,16 @@ One project
 
 ```kotlin
 fun getProject(id: String): Project
+```
+
+### getProjectChat(id, chat)
+
+Read a chat in a project
+
+Its title and what was said, without files or steps. Only its own person can go on with it.
+
+```kotlin
+fun getProjectChat(id: String, chat: String): ProjectChatView
 ```
 
 ### getPromptCache(days)
@@ -1398,14 +1665,18 @@ enabled, port, address (a forwarded address, when set), listening (the address i
 fun getRemoteAccess(): Unit
 ```
 
-### getReport()
+### getReport(lastStop)
 
 What a problem report sends, scrubbed
 
 Versions and the kind of computer, and for an Admin Core's last 40 warnings and errors. Email addresses, keys, tokens, home folder names, the computer's name, and internet addresses are taken out first. Members and paired devices may call it.
 
+Parameters:
+
+- `lastStop`: true for the log from before Toskar last stopped unexpectedly, with a crash's trace, in place of the latest warnings and errors (#1661, contract 1.171). Admins only.
+
 ```kotlin
-fun getReport(): DiagnosticsReport
+fun getReport(lastStop: Boolean? = null): DiagnosticsReport
 ```
 
 ### getRestoreStatus()
@@ -1492,10 +1763,20 @@ fun getTask(id: String): Task
 
 Who gets each connected source's tools (Admin)
 
-A source not listed is everyone's. Sources are webapi:<id> and mcp:<id>.
+A source not listed is everyone's. Sources are webapi:<id>, mcp:<id> and, for a knowledge source, knowledge:<id>.
 
 ```kotlin
 fun getToolAccess(): ToolAccessList
+```
+
+### getToolPage(id, page)
+
+A page a tool answered with, to show in a frame
+
+One of a message's meta.pages (#587, contract 1.216). It holds the page's address and what its tool was asked and answered, which the page is told over MCP Apps (2026-01-26). The page is read from its source each time, so a source that's gone or can't start has none.
+
+```kotlin
+fun getToolPage(id: String, page: String): ToolPage
 ```
 
 ### getTopicAttempts(id, days)
@@ -1540,6 +1821,16 @@ What video generation has installed, the models on offer, and any setup in progr
 
 ```kotlin
 fun getVideoSetup(): ImageSetup
+```
+
+### handBackChatBrowser(id, body)
+
+Hand the page back to Toskar
+
+Toskar reads the page again and goes on. It also answers browser.handover, the tool Toskar asks for help with (contract 1.177).
+
+```kotlin
+fun handBackChatBrowser(id: String, body: HandBackChatBrowserRequest? = null): BrowserView
 ```
 
 ### importChats(body, preview, chats, projectId, projects)
@@ -1611,7 +1902,7 @@ fun installModel(id: String, body: InstallModelRequest? = null, wait: String? = 
 
 ### installModelFromURL(body, wait)
 
-Download a GGUF from a URL
+Download a GGUF from a URL, or an MLX model from its Hugging Face repository
 
 Parameters:
 
@@ -1659,12 +1950,32 @@ Models, settings, and this computer's identity stay.
 fun leaveNetwork(): LeaveResult
 ```
 
+### leaveProject(id)
+
+Leave a project shared with the caller
+
+The caller's chats move out of it and stay theirs.
+
+```kotlin
+fun leaveProject(id: String): Unit
+```
+
 ### listAIs()
 
 Specialized AIs
 
 ```kotlin
 fun listAIs(): List<SpecializedAI>
+```
+
+### listAnimalAlerts()
+
+The cameras that can tell about animals, and each one's alert (#1508)
+
+The connected cameras that say when they notice motion. An alert is an automation with an alert; model is the one that looks at the pictures. Admins only (contract 1.165).
+
+```kotlin
+fun listAnimalAlerts(): AnimalAlerts
 ```
 
 ### listAPIKeys()
@@ -1701,7 +2012,7 @@ fun listAutomations(): List<Automation>
 List recent benchmark jobs
 
 ```kotlin
-fun listBenchmarks(): List<JsonObject>
+fun listBenchmarks(): List<BenchmarkJob>
 ```
 
 ### listBenchmarkWorkloads()
@@ -1718,6 +2029,16 @@ Caches with their declared policies and sizes
 
 ```kotlin
 fun listCaches(): List<CacheInfo>
+```
+
+### listCameraMotions()
+
+The connected cameras that turn, and how (#1476)
+
+Admins only (contract 1.166). A camera that doesn't answer is left out.
+
+```kotlin
+fun listCameraMotions(): CameraMotions
 ```
 
 ### listComfyWorkflows()
@@ -1847,6 +2168,14 @@ Connected knowledge sources
 
 ```kotlin
 fun listKnowledgeSources(): List<KnowledgeSource>
+```
+
+### listLearnedServices()
+
+Which connected services the person uses for what, by their own words (#192, contract 1.195)
+
+```kotlin
+fun listLearnedServices(): LearnedServices
 ```
 
 ### listLiveFigures()
@@ -1997,12 +2326,40 @@ A portal's invited visitors (#205)
 fun listPortalVisitors(id: String): List<Person>
 ```
 
+### listPrivateItems()
+
+Your private items, pinned first, then what changed last (#453)
+
+```kotlin
+fun listPrivateItems(): List<PrivateItem>
+```
+
 ### listProfiles()
 
 List AI profiles
 
 ```kotlin
 fun listProfiles(): List<JsonObject>
+```
+
+### listProjectChats(id)
+
+Every person's chats in a project
+
+Newest first, for anyone in the project (contract 1.174,
+
+```kotlin
+fun listProjectChats(id: String): List<ProjectChat>
+```
+
+### listProjectMembers(id)
+
+Who a project can be shared with
+
+Every Member, Admin, and the Owner but the caller, with the access each has now, empty for none. For the person who made the project (contract 1.174,
+
+```kotlin
+fun listProjectMembers(id: String): List<ProjectMember>
 ```
 
 ### listProjects()
@@ -2037,6 +2394,34 @@ Runtimes and whether each is installed
 
 ```kotlin
 fun listRuntimes(): List<RuntimeInfo>
+```
+
+### listSharedBenchmarks()
+
+The benchmarks shared with the community from this computer
+
+Newest first, each with exactly what was sent (contract 1.194, #964). Admins only.
+
+```kotlin
+fun listSharedBenchmarks(): List<SharedBenchmark>
+```
+
+### listSharedChats()
+
+The caller's chats that are shared now, newest first (#1824, contract 1.221)
+
+```kotlin
+fun listSharedChats(): List<SharedChatLink>
+```
+
+### listSharedLists()
+
+The shared lists
+
+Every list with its items, the shopping list first. Every Member and up reads and changes all of them (contract 1.175,
+
+```kotlin
+fun listSharedLists(): List<SharedList>
 ```
 
 ### listSwarms(projectId)
@@ -2093,6 +2478,14 @@ Web APIs turned into tools, with their operations (#1139); Admin
 fun listWebAPIs(): WebAPIList
 ```
 
+### lockPrivate()
+
+Lock your private items now, on every device (#453)
+
+```kotlin
+fun lockPrivate(): PrivateStatus
+```
+
 ### makeAutomationHook(id)
 
 Make a webhook trigger's link
@@ -2131,12 +2524,16 @@ Adds its message to the profile's example questions and forgets the attempts wit
 fun markOnTopic(id: String, aid: String): Unit
 ```
 
-### mcpGallery()
+### mcpGallery(redirectBase)
 
 Gallery entries, with programs that are missing and sources already added
 
+Parameters:
+
+- `redirectBase`: The address the browser reaches Toskar at, for the redirect_uri of an entry whose sign-in needs an app of your own (contract 1.168)
+
 ```kotlin
-fun mcpGallery(): Unit
+fun mcpGallery(redirectBase: String? = null): Unit
 ```
 
 ### mcpImportCandidates()
@@ -2229,6 +2626,16 @@ Shelves of models: Hugging Face's rankings, left out what doesn't run here, and 
 
 ```kotlin
 fun modelStore(): ModelStore
+```
+
+### moveCamera(body)
+
+Turn a camera a step or to a saved position, save or remove a position, or have it follow what it sees (#1476)
+
+Admins only (contract 1.166). A step turns the camera for half a second, and always stops it.
+
+```kotlin
+fun moveCamera(body: CameraMoveInput): Unit
 ```
 
 ### moveSubscription()
@@ -2345,7 +2752,7 @@ fun ollamaPs(): JsonObject
 
 Ollama model management
 
-Ollama's API, for apps that offer only Ollama (#1356, contract 1.120). Keys and permissions are as on /v1/chat/completions, and errors are Ollama's {"error": message}. pull, push, create, copy, and delete answer 403: Toskar manages its models on its Models page.
+Ollama's API, for apps that offer only Ollama (#1356, contract 1.120). Keys and permissions are as on /v1/chat/completions, and errors are Ollama's {"error": message}. Downloads nothing: a name /api/tags lists answers status success, and any other answers 404, with the names to pick from in its error (#1463).
 
 ```kotlin
 fun ollamaPull(): JsonObject
@@ -2399,6 +2806,16 @@ temperature and max_tokens apply to the calls that write the answer (#70). The t
 
 ```kotlin
 fun openaiChatCompletions(body: OpenaiChatCompletionsRequest): OpenAIChatCompletion
+```
+
+### openaiCompletions(body)
+
+OpenAI-compatible text completions, for editors' autocomplete
+
+Goes on from the prompt with a model on this computer, with no chat template (#1119, contract 1.172). With a suffix, the model writes what belongs between prompt and suffix, when its entry in /v1/models has fill_in_the_middle. Always raw: model is raw:<model id>, and the key needs raw access, as on /v1/chat/completions. OpenAI's other sampling fields apply too.
+
+```kotlin
+fun openaiCompletions(body: OpenaiCompletionsRequest): OpenAICompletion
 ```
 
 ### openaiEmbeddings(body)
@@ -2590,6 +3007,16 @@ Check an automation and show its next runs without saving it
 fun previewAutomation(body: AutomationInput): AutomationPreview
 ```
 
+### previewBenchmarkShare(id)
+
+What sharing a finished benchmark would send, model by model
+
+Sends nothing (contract 1.194, #964). Admins only.
+
+```kotlin
+fun previewBenchmarkShare(id: String): List<BenchmarkShare>
+```
+
 ### previewModelFromURL(body)
 
 What a download from a URL would bring, without downloading it
@@ -2672,6 +3099,42 @@ Read text aloud on this computer; the audio is kept as a file in the chat
 fun readAloud(body: ReadAloudRequest): SpokenText
 ```
 
+### readListedPlugin(body, lang)
+
+Download a plugin of the directory and read it, without running it
+
+The file comes from its maker's GitHub release, and is kept only with the SHA-256 the registry lists. The answer is what POST /api/v1/mcp/bundles gives for a file, and it is added the same way. Admin (#587, contract 1.217).
+
+Parameters:
+
+- `lang`: The language to describe it in, such as pt-BR, when the file has a translation near it (contract 1.222)
+
+```kotlin
+fun readListedPlugin(body: ReadListedPluginRequest, lang: String? = null): MCPBundle
+```
+
+### readMCPBundle(body, lang)
+
+Read an MCP bundle (.mcpb), without running it
+
+The body is the file, up to 512 MB. The answer says what it is, the settings to ask for, and the id to add it with, POST /api/v1/mcp/servers. It is kept for an hour. Admin (#587, contract 1.210).
+
+Parameters:
+
+- `lang`: The language to describe it in, such as pt-BR, when the file has a translation near it (contract 1.222)
+
+```kotlin
+fun readMCPBundle(body: ByteArray, lang: String? = null): MCPBundle
+```
+
+### readPageResource(id, page, body)
+
+Read a resource of a page's source for it
+
+```kotlin
+fun readPageResource(id: String, page: String, body: ReadPageResourceRequest): MCPResourceResult
+```
+
 ### receivePairingOffer(body)
 
 Receive a pairing offer from another computer
@@ -2738,6 +3201,14 @@ Deletes its program and model; the voices made are kept and read in their langua
 fun removeCloning(): VoiceSettings
 ```
 
+### removeDoneSharedListItems(id)
+
+Remove every checked-off item for good
+
+```kotlin
+fun removeDoneSharedListItems(id: String): Unit
+```
+
 ### removeImageModel(id)
 
 Delete an installed image model to free its space
@@ -2798,12 +3269,36 @@ They're disabled and signed out at once.
 fun removePortalVisitor(id: String, vid: String): Unit
 ```
 
+### removePrivatePassphrase()
+
+Keep your private items without a passphrase (#453)
+
+```kotlin
+fun removePrivatePassphrase(): PrivateStatus
+```
+
 ### removeProjectFile(id, name)
 
 Remove a file from a project
 
 ```kotlin
 fun removeProjectFile(id: String, name: String): Unit
+```
+
+### removeReolinkCamera(camera)
+
+Remove a camera beside the connection's (#1476)
+
+```kotlin
+fun removeReolinkCamera(camera: String): ConnectorStatus
+```
+
+### removeSharedListItem(id, item)
+
+Remove an item for good
+
+```kotlin
+fun removeSharedListItem(id: String, item: String): Unit
 ```
 
 ### removeVideoModel(id)
@@ -2980,6 +3475,30 @@ Search connected knowledge
 fun searchKnowledge(body: SearchKnowledgeRequest): List<KnowledgeHit>
 ```
 
+### searchPluginDirectory(q, offset)
+
+Search the plugins of the Official MCP Registry (#587, contract 1.217)
+
+From the list toskar.ai makes of the registry once a day, read when this is asked and the copy kept here is over 12 hours old. Only plugins with a file for this kind of computer, 30 at a time, reviewed and most downloaded first. Admin.
+
+Parameters:
+
+- `q`: Words that must all be in its name, title, or description
+
+```kotlin
+fun searchPluginDirectory(q: String? = null, offset: Long? = null): PluginDirectory
+```
+
+### sendChatBrowserInput(id, body)
+
+Click and type on a page taken over
+
+In order, on the page itself. What is typed is neither kept nor logged (contract 1.177).
+
+```kotlin
+fun sendChatBrowserInput(id: String, body: BrowserInputRequest? = null): Unit
+```
+
 ### sendClientToolResult(body)
 
 Send the result of one of the app's own tools
@@ -2994,10 +3513,28 @@ fun sendClientToolResult(body: ClientToolResult): ClientToolAnswered
 
 Send a problem report to Toskar (#588)
 
-Body {product (core, the default, or apps), app, where, code, error, note, email, details}. Core scrubs the error and note as it scrubs its own report, adds that report when details is true, and sends it to Toskar's report service (https://toskar.ai/api/report, or TOSKAR_REPORT_URL), which files it as an issue in a private repository, grouped with others for the same error and version. A reply address goes to the Toskar team by email, never into the issue. Answers {status: created or added, number}. Each one is listed in What left this computer as problem_report. Members and paired devices may send. 400 REPORT_INVALID; 403 REPORTS_OFF while problem_reports is off (the default); 429 REPORT_RATE_LIMITED; 502 REPORTS_UNAVAILABLE when the service can't be reached or isn't set up, for the client to send by email instead (contract 1.40).
+Body {product (core, the default, or apps), app, where, code, error, note, email, details, last_stop}. Core scrubs the error and note as it scrubs its own report, adds that report when details is true, and sends it to Toskar's report service (https://toskar.ai/api/report, or TOSKAR_REPORT_URL), which files it as an issue in a private repository, grouped with others for the same error and version. A reply address goes to the Toskar team by email, never into the issue. Answers {status: created or added, number}. Each one is listed in What left this computer as problem_report. Members and paired devices may send. 400 REPORT_INVALID; 403 REPORTS_OFF while problem_reports is off (the default); 429 REPORT_RATE_LIMITED; 502 REPORTS_UNAVAILABLE when the service can't be reached or isn't set up, for the client to send by email instead (contract 1.40).
 
 ```kotlin
 fun sendReport(): Unit
+```
+
+### setAccessRecord(body)
+
+Turn the access record on or off, and set how long it's kept (contract 1.190)
+
+```kotlin
+fun setAccessRecord(body: SetAccessRecordRequest): Unit
+```
+
+### setAnimalAlert(body)
+
+Turn a camera's animal alert on or off, and set its animals (#1508)
+
+Turning one on also starts downloading a model that can see pictures when none is installed and one fits. Turning it off keeps the automation, paused. Admins only (contract 1.165).
+
+```kotlin
+fun setAnimalAlert(body: AnimalAlertSet): AnimalAlerts
 ```
 
 ### setAPIKeyPermissions(id, body)
@@ -3116,6 +3653,16 @@ The request's person's App language, assistant language, model suggestions, thin
 fun setMyPreferences(body: SetMyPreferencesRequest): JsonObject
 ```
 
+### setNothingLeaves(body)
+
+Turn "Nothing leaves this computer" on or off, and set the addresses still allowed (#232, contract 1.189)
+
+While it's on, Toskar connects to no other computer but the allowed ones: names, IP addresses, and ranges such as 192.168.1.0/24. What was refused fails with NOTHING_LEAVES. GET /api/v1/privacy returns it as nothing_leaves, and GET /api/v1/settings whether it's on.
+
+```kotlin
+fun setNothingLeaves(body: SetNothingLeavesRequest): Unit
+```
+
 ### setOwnAvatar(body)
 
 Keep your own voice chat avatar
@@ -3162,6 +3709,24 @@ profiles: a list replaces their role's pin, [] is any profile, and null is their
 
 ```kotlin
 fun setPersonProfiles(id: String, body: SetPersonProfilesRequest): Person
+```
+
+### setPluginRules(body)
+
+Turn plugins off, or allow only listed ones (#587, contract 1.215)
+
+Installed plugins the rules don't allow stop at once and stay installed. Admin.
+
+```kotlin
+fun setPluginRules(body: SetPluginRulesRequest): PluginRules
+```
+
+### setPrivatePassphrase(body)
+
+Lock your private items with a passphrase, or change it (#453)
+
+```kotlin
+fun setPrivatePassphrase(body: SetPrivatePassphraseRequest): PrivateRecovery
 ```
 
 ### setQuietHours(body)
@@ -3252,14 +3817,34 @@ Starts installing every missing need that this computer, or a paired one, can in
 fun setUpFeature(id: String): Feature
 ```
 
-### shareChat(id)
+### shareBenchmark(id, body)
+
+Share a finished benchmark's speeds with the community
+
+Sends exactly what the preview says and a random rating ID to the ratings service, and answers as the preview does. Sharing the same model and setup again replaces what was shared. The share_benchmarks setting does this for every benchmark that finishes. Admins only (contract 1.194, #964).
+
+```kotlin
+fun shareBenchmark(id: String, body: ShareBenchmarkRequest? = null): List<BenchmarkShare>
+```
+
+### shareChat(id, body)
 
 Share a chat as a read-only page on the network, or get the link it has (#1585)
 
 Members and Visitors need the share_chats capability, off until an Admin allows it.
 
 ```kotlin
-fun shareChat(id: String): ChatShare
+fun shareChat(id: String, body: ShareChatRequest? = null): ChatShare
+```
+
+### shareProject(id, body)
+
+Share a project
+
+Replaces who the project is shared with, for `view` or `chat`. Everyone in it reads all its chats. The chats of someone left out move out of it and stay theirs.
+
+```kotlin
+fun shareProject(id: String, body: ShareProjectRequest): Project
 ```
 
 ### showMessageVersion(id, mid)
@@ -3329,7 +3914,7 @@ fun speechVoices(): VoiceSettings
 Start a multi-model benchmark
 
 ```kotlin
-fun startBenchmark(body: JsonObject): JsonObject
+fun startBenchmark(body: BenchmarkRequest): BenchmarkJob
 ```
 
 ### startDevicePairing(body)
@@ -3364,6 +3949,16 @@ Load a model
 fun startModel(id: String, body: StartModelRequest? = null): RunningModelView
 ```
 
+### startMove(body)
+
+Move a paired computer's Toskar here (Admin)
+
+Asks the paired computer, where an Admin has to allow it. This one then copies its models and data, and starts again as that computer's Toskar. What was here goes to a pre-restore folder. The other one sets its data aside and starts fresh. GET /move shows how far it is. While its data is handed over, the other one refuses every change with 503 MOVING (contract 1.176,
+
+```kotlin
+fun startMove(body: MoveInput): MoveStatus
+```
+
 ### startOIDC()
 
 Go to the provider to sign in (#206)
@@ -3372,6 +3967,14 @@ Redirects to the provider with PKCE, and sets a short-lived cookie with the sign
 
 ```kotlin
 fun startOIDC(`return`: String? = null): Unit
+```
+
+### startPrivateOver()
+
+Delete all your private items and their key, for a lost passphrase (#453)
+
+```kotlin
+fun startPrivateOver(): PrivateStatus
 ```
 
 ### startSubscriptionCheckout()
@@ -3438,6 +4041,14 @@ Unload a model instance
 fun stopModel(id: String, body: StopModelRequest? = null): OK
 ```
 
+### stopMove()
+
+Stop a move to this computer, or take back the permission for one from it (Admin)
+
+```kotlin
+fun stopMove(): MoveStatus
+```
+
 ### stopSharingChat(id)
 
 Switch a chat's share link off
@@ -3454,6 +4065,26 @@ Stops every agent and the coordinator's turn. What they wrote stays in their cha
 
 ```kotlin
 fun stopSwarm(id: String): ChatStopped
+```
+
+### takeBackMove()
+
+Use this computer again after its Toskar moved (Admin)
+
+Puts the data that was set aside back and starts again with it. The computer it moved to keeps its copy.
+
+```kotlin
+fun takeBackMove(): MoveStatus
+```
+
+### takeOverChatBrowser(id)
+
+Take over the page
+
+Toskar finishes the step it is on, then waits until the page is handed back (contract 1.177).
+
+```kotlin
+fun takeOverChatBrowser(id: String): BrowserView
 ```
 
 ### testNotificationDestination(id)
@@ -3564,6 +4195,14 @@ Undo one learned change
 fun undoMemoryChange(id: String): Unit
 ```
 
+### unlockPrivate(body)
+
+Unlock your private items with the passphrase or the recovery code (#453)
+
+```kotlin
+fun unlockPrivate(body: UnlockPrivateRequest): PrivateStatus
+```
+
 ### unregisterPush()
 
 Stop pushes to this device
@@ -3656,6 +4295,16 @@ Edit, turn off, or keep a memory on this computer only
 fun updateMemory(id: String, body: UpdateMemoryRequest): Memory
 ```
 
+### updateNode(id, body)
+
+Change how a paired computer is used
+
+Sets whether Toskar wakes the computer over the network when it sleeps and only it has the model a chat needs (#1362, contract 1.164).
+
+```kotlin
+fun updateNode(id: String, body: UpdateNodeRequest): JsonObject
+```
+
 ### updateNotificationDestination(id, body)
 
 Change a destination; an empty password keeps the stored one
@@ -3672,6 +4321,14 @@ Any of slug, name, profile_id, tools (none, read_only, profile), memory, languag
 
 ```kotlin
 fun updatePortal(id: String, body: JsonObject): Portal
+```
+
+### updatePrivateItem(id, body)
+
+Replace a private item's contents (#453)
+
+```kotlin
+fun updatePrivateItem(id: String, body: PrivateItemInput): PrivateItem
 ```
 
 ### updateProfile(id, body)
@@ -3692,12 +4349,28 @@ Fields left out stay as they are. folder needs the admin role and must be a fold
 fun updateProject(id: String, body: ProjectInput): Project
 ```
 
+### updateReolinkCamera(camera, body)
+
+Change a camera beside the connection's; a blank password keeps the stored one (#1476)
+
+```kotlin
+fun updateReolinkCamera(camera: String, body: UpdateReolinkCameraRequest): ConnectorStatus
+```
+
 ### updateSettings(body)
 
 Update settings
 
 ```kotlin
 fun updateSettings(body: JsonObject): JsonObject
+```
+
+### updateSharedListItem(id, item, body)
+
+Reword an item, check it off, or put it back
+
+```kotlin
+fun updateSharedListItem(id: String, item: String, body: UpdateSharedListItemRequest): SharedListItem
 ```
 
 ### updateVoicePersona(id, body)
@@ -3736,6 +4409,16 @@ The body is the .toskarbackup file itself. Returns the path to give POST /backup
 fun uploadBackup(body: ByteArray): UploadedBackup
 ```
 
+### useComfyWorkflow(name, body)
+
+Use a ComfyUI workflow for new pictures or clips (Admin)
+
+The workflow then makes image.generate's pictures or video.generate's clips in place of the built-in engine, unless a profile chooses otherwise. Another workflow with that use loses it. Empty runs it only by name. The workflow must take a prompt.
+
+```kotlin
+fun useComfyWorkflow(name: String, body: UseComfyWorkflowRequest): ComfyWorkflow
+```
+
 ### useImageBuild(body)
 
 Switch stable-diffusion.cpp to its CPU build, or back to its GPU build
@@ -3766,14 +4449,28 @@ Voices an Admin made from this computer's voices, each with a name, a language a
 fun voicePersonas(): VoicePersonas
 ```
 
-### voiceRealtime()
+### voiceRealtime(mouthShapes)
 
 Live voice mode, over a WebSocket (#795)
 
-Upgrades to a WebSocket that speaks a subset of OpenAI's Realtime protocol, one JSON event per text message (docs/voice.md; subprotocol realtime). Audio is pcm16, mono, 24 kHz, base64 in input_audio_buffer.append and response.audio.delta. The server finds the end of each turn (server_vad), transcribes it with Whisper, answers it in a chat of the caller's, and speaks the answer with Piper a sentence at a time; talking over an answer stops it. response.done's metadata.toskar_latency has stt_ms, llm_first_token_ms, first_audio_ms, and end_to_end_ms. Visitors and paired devices may use it, with the voice capability (contract 1.100). 426 WEBSOCKET_REQUIRED without an upgrade; 503 SPEECH_UNAVAILABLE when speech isn't set up.
+Upgrades to a WebSocket that speaks a subset of OpenAI's Realtime protocol, one JSON event per text message (docs/voice.md; subprotocol realtime). Audio is pcm16, mono, 24 kHz, base64 in input_audio_buffer.append and response.audio.delta. The server finds the end of each turn (server_vad), transcribes it with Whisper, answers it in a chat of the caller's, and speaks the answer with Piper a sentence at a time; talking over an answer stops it. response.done's metadata.toskar_latency has stt_ms, llm_first_token_ms, first_audio_ms, and end_to_end_ms. With mouth_shapes=1 in the query, or mouth_shapes true in session.update, each response.audio.delta has mouth, the shapes a voice avatar's mouth takes through its audio (contract 1.198). Visitors and paired devices may use it, with the voice capability (contract 1.100). 426 WEBSOCKET_REQUIRED without an upgrade; 503 SPEECH_UNAVAILABLE when speech isn't set up.
+
+Parameters:
+
+- `mouthShapes`: 1 adds mouth to each response.audio.delta: [{at_ms, shape}], where shape is closed, open, wide, round or teeth (contract 1.198)
 
 ```kotlin
-fun voiceRealtime(): Unit
+fun voiceRealtime(mouthShapes: String? = null): Unit
+```
+
+### wakeNode(id)
+
+Wake a sleeping paired computer
+
+Sends a Wake-on-LAN packet for up to 90 seconds, until the computer answers; listNodes says when it's online. Admins may wake any computer, others one with wake_when_needed (#1362, contract 1.164).
+
+```kotlin
+fun wakeNode(id: String): Unit
 ```
 
 ### warmModel(body)
@@ -3792,4 +4489,14 @@ Where the provider sends the Admin's browser back after signing in to a web API 
 
 ```kotlin
 fun webAPISignInCallback(state: String? = null, code: String? = null, error: String? = null): Unit
+```
+
+### withdrawSharedBenchmarks(model)
+
+Take back every shared benchmark of a model
+
+The ratings service deletes them (contract 1.194). Admins only.
+
+```kotlin
+fun withdrawSharedBenchmarks(model: String): Unit
 ```

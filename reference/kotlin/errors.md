@@ -24,12 +24,24 @@ The codes Toskar Core and the SDK answer errors with, as `ToskarException.code`,
 | `ErrorCodes.BAD_REQUEST` | {{detail}} |
 | `ErrorCodes.BAD_RESPONSE` | The Toskar service sent an answer the app couldn't read (HTTP {{status}}). Try again; if it keeps happening, report it. |
 | `ErrorCodes.BENCHMARK_LIST_FAILED` | Couldn't list benchmarks. |
+| `ErrorCodes.BENCHMARK_NOT_DONE` | This benchmark isn’t done yet, so there is nothing to share. |
+| `ErrorCodes.BENCHMARK_NOT_SHAREABLE` | These speeds can’t be compared with others’, so there is nothing to share. |
+| `ErrorCodes.BENCHMARK_NOT_SHARED` | No results of this model are shared. |
+| `ErrorCodes.BENCHMARK_SHARE_FAILED` | {{detail}} |
+| `ErrorCodes.BENCHMARK_SHARE_UNREACHABLE` | The ratings service couldn’t be reached. Try again later. |
+| `ErrorCodes.BENCHMARK_SHARE_UNSUPPORTED` | The ratings service doesn’t take benchmarks yet. Try again after its next update. |
 | `ErrorCodes.BENCHMARK_START_FAILED` | {{detail}} |
 | `ErrorCodes.BENCHMARK_UNSUPPORTED` | Benchmarks aren't available on this computer. |
 | `ErrorCodes.BILLING_UNAVAILABLE` | Billing couldn't be reached. Try again in a minute. |
+| `ErrorCodes.BROWSER_INPUT_FAILED` | The page didn't take that. Try again. |
+| `ErrorCodes.BROWSER_NOT_OPEN` | No page is open in this chat's browser anymore. |
+| `ErrorCodes.BROWSER_NOT_TAKEN_OVER` | Take over the page before using it. |
+| `ErrorCodes.BROWSER_UNAVAILABLE` | The browser isn't available here. |
 | `ErrorCodes.BROWSE_FAILED` | {{detail}} |
 | `ErrorCodes.CACHE_NOT_FOUND` | No cache has that name. |
 | `ErrorCodes.CAMERA_ADDRESS` | Enter the camera's address, such as 192.168.1.50. |
+| `ErrorCodes.CAMERA_GATEWAY_UNREACHABLE` | Nothing answers at reolink-cli's gateway address, {{address}}. Check “reolink-cli gateway” in the Reolink connection under Settings › Connections, or leave it empty. |
+| `ErrorCodes.CAMERA_NO_MOTION` | That camera isn't connected, or it doesn't tell Toskar when it notices motion. |
 | `ErrorCodes.CAMERA_SPEAKER_UNREACHABLE` | Toskar couldn't reach the camera's speaker, so the visitor wasn't answered. Check that the camera is on and on the same network as this computer. |
 | `ErrorCodes.CAMERA_UNREACHABLE` | Toskar couldn't reach a camera at that address. Check the address, and that the camera's HTTP or HTTPS server is on. |
 | `ErrorCodes.CAPABILITY_OFF` | This is turned off for your account. Ask {{admin}} or another Admin to turn it on. |
@@ -42,6 +54,7 @@ The codes Toskar Core and the SDK answer errors with, as `ToskarException.code`,
 | `ErrorCodes.COMFYUI_FAILED` | {{detail}} |
 | `ErrorCodes.COMPACT_FAILED` | The chat couldn't be compacted: {{detail}} |
 | `ErrorCodes.COMPANION_LIMIT` | A device connected through another can't connect more. Connect it from the phone. |
+| `ErrorCodes.COMPUTER_DIDNT_WAKE` | {{computer}} didn't wake up. Turn it on, or choose a model that another computer has. |
 | `ErrorCodes.COMPUTER_OFFLINE` | The computer running this model is offline. |
 | `ErrorCodes.CONFIRM_NAME` | To remove {{name}}, type their name to confirm. |
 | `ErrorCodes.CONFLICT` | {{detail}} |
@@ -57,6 +70,7 @@ The codes Toskar Core and the SDK answer errors with, as `ToskarException.code`,
 | `ErrorCodes.CONVERSATION_UPDATE_FAILED` | {{detail}} |
 | `ErrorCodes.CREATE_FAILED` | {{detail}} |
 | `ErrorCodes.CROSS_SITE` | That change didn't come from Toskar's own pages, so it was refused. |
+| `ErrorCodes.DASHBOARD_FAILED` | The dashboard can't be shown right now. Try again in a moment. |
 | `ErrorCodes.DECIDE_FAILED` | {{detail}} |
 | `ErrorCodes.DELETE_FAILED` | {{detail}} |
 | `ErrorCodes.DEPENDENCY_NOT_UPDATABLE` | This program is updated with Toskar, so it can't be updated on its own. |
@@ -73,6 +87,10 @@ The codes Toskar Core and the SDK answer errors with, as `ToskarException.code`,
 | `ErrorCodes.EMAIL_INVALID` | That isn't an email address. |
 | `ErrorCodes.EMAIL_TAKEN` | Someone else has that email address. |
 | `ErrorCodes.EMPTY_ANSWER` | The model didn't write an answer. Try again, or choose another model. |
+| `ErrorCodes.EVENT_GONE` | The plugin or tool source this waits for no longer has the event {{event}}. |
+| `ErrorCodes.EVENT_SOURCE_GONE` | The plugin or tool source this waits for was removed. |
+| `ErrorCodes.EVENT_SOURCE_OFF` | The plugin or tool source this waits for is turned off. Turn it on in Settings › Tools. |
+| `ErrorCodes.EVENT_WAIT_FAILED` | Toskar can't wait for its event now and keeps trying: {{reason}} |
 | `ErrorCodes.EXAMPLES_FULL` | The profile has 20 example questions. Remove one to add this. |
 | `ErrorCodes.EXTERNAL_BAD_URL` | The base URL must start with http:// or https://, such as https://api.openai.com/v1. |
 | `ErrorCodes.EXTERNAL_FAILED` | {{detail}} |
@@ -82,6 +100,8 @@ The codes Toskar Core and the SDK answer errors with, as `ToskarException.code`,
 | `ErrorCodes.FEATURE_UNKNOWN` | Toskar doesn't know that feature. |
 | `ErrorCodes.FILE_NOT_FOUND` | That file isn't here anymore. |
 | `ErrorCodes.FIT_FAILED` | {{detail}} |
+| `ErrorCodes.FRIGATE_SIGN_IN` | Frigate didn't accept the sign-in. Check the user name and password. |
+| `ErrorCodes.FRIGATE_UNREACHABLE` | Toskar couldn't reach Frigate at that address. Check the address, such as 192.168.1.20:8971, and that Frigate is running. |
 | `ErrorCodes.GPU_SETUP_FAILED` | Couldn't check this computer's GPU setup. |
 | `ErrorCodes.HARDWARE_DETECT_FAILED` | Toskar couldn't fully detect this computer's hardware. Some details may be missing. |
 | `ErrorCodes.HARDWARE_UNAVAILABLE` | Hardware detection isn't available. |
@@ -92,6 +112,7 @@ The codes Toskar Core and the SDK answer errors with, as `ToskarException.code`,
 | `ErrorCodes.IMPORT_UNKNOWN_FORMAT` | This isn't a ChatGPT, Claude, or Open WebUI chat export. Choose the .zip ChatGPT or Claude emailed you, or Open WebUI's exported .json. |
 | `ErrorCodes.INSTALL_FAILED` | {{detail}} |
 | `ErrorCodes.INTERNAL_ERROR` | {{detail}} |
+| `ErrorCodes.INVALID_ADDRESS` | That isn't an address. Write a name such as nas.local, an IP address, or a range such as 192.168.1.0/24. |
 | `ErrorCodes.INVALID_AUDIO` | The recording must be a WAV file of 3 seconds to a minute. |
 | `ErrorCodes.INVALID_AVATAR` | {{detail}} |
 | `ErrorCodes.INVALID_BODY` | {{detail}} |
@@ -101,6 +122,7 @@ The codes Toskar Core and the SDK answer errors with, as `ToskarException.code`,
 | `ErrorCodes.INVALID_JSON` | {{detail}} |
 | `ErrorCodes.INVALID_LOCALE` | That isn't a language Toskar recognizes. |
 | `ErrorCodes.INVALID_PERSONALIZATION` | {{detail}} |
+| `ErrorCodes.INVALID_RANGE` | The Dashboard shows today, or 7, 30, or 90 days. |
 | `ErrorCodes.INVALID_RATING` | A rating is 1 to 5 stars, with reasons from the list. |
 | `ErrorCodes.INVALID_RETENTION` | {{detail}} |
 | `ErrorCodes.INVALID_SETTING` | “{{value}}” isn't a valid value for {{setting}}. |
@@ -124,11 +146,23 @@ The codes Toskar Core and the SDK answer errors with, as `ToskarException.code`,
 | `ErrorCodes.KEYS_FAILED` | Their keys couldn't be read: {{detail}} |
 | `ErrorCodes.KEY_CHAT_ONLY` | This key is for chat only, so it can't do this. Use another key from Settings › API keys. |
 | `ErrorCodes.KEY_NOT_FOUND` | They have no key with that id. |
+| `ErrorCodes.KEY_NOT_PRIVATE` | An API key can't reach private notes. Open them in Toskar. |
 | `ErrorCodes.KNOWLEDGE_SOURCE_NOT_FOUND` | That knowledge source was removed. |
 | `ErrorCodes.KNOWLEDGE_SYNC_FAILED` | {{detail}} |
 | `ErrorCodes.LAN_ACCESS_FAILED` | Local network access couldn't be turned on. |
 | `ErrorCodes.LAN_ACCESS_OFF` | Local network access is off on this computer, so it only answers apps on it. |
+| `ErrorCodes.LIST_BUILTIN` | The shopping list is always there, so it can't be deleted. |
+| `ErrorCodes.LIST_EXISTS` | There's already a list with that name. |
+| `ErrorCodes.LIST_FULL` | That's too many. A list holds {{items}} items, and there can be {{lists}} lists. |
+| `ErrorCodes.LIST_ITEM_NOT_FOUND` | That item isn't on the list any more. |
+| `ErrorCodes.LIST_NAME` | Give the list a name, up to {{max}} characters. |
+| `ErrorCodes.LIST_NOT_FOUND` | That list was deleted. |
+| `ErrorCodes.LIST_NOT_YOURS` | Only the person who made a list, or an Admin, can delete it. |
+| `ErrorCodes.LIST_TEXT` | Write something, up to {{max}} characters. |
 | `ErrorCodes.LIVE_FIGURES_FAILED` | Couldn't read this computer's CPU, memory, and GPU figures. |
+| `ErrorCodes.LOCAL_APP_KEY` | {{service}} didn't accept the API key. Copy it again from its {{where}}. |
+| `ErrorCodes.LOCAL_APP_OTHER` | That's {{other}}, not {{service}}. Check the address. |
+| `ErrorCodes.LOCAL_APP_UNREACHABLE` | Toskar couldn't reach {{service}} at that address. Check the address, such as 192.168.1.20:{{port}}, and that {{service}} is running. |
 | `ErrorCodes.LOGS_LIST_FAILED` | Couldn't list the log files. |
 | `ErrorCodes.LOG_NOT_FOUND` | That log file couldn't be opened. |
 | `ErrorCodes.MARK_FAILED` | Couldn't mark that as on topic. |
@@ -139,6 +173,10 @@ The codes Toskar Core and the SDK answer errors with, as `ToskarException.code`,
 | `ErrorCodes.MESSAGES_LIST_FAILED` | {{detail}} |
 | `ErrorCodes.MESSAGE_NOT_FOUND` | That message isn't in this chat anymore. Reload the chat and try again. |
 | `ErrorCodes.METHOD_NOT_ALLOWED` | The Toskar service doesn't take that request ({{route}}). Update the app and the service to the same version. |
+| `ErrorCodes.MLX_ARCHITECTURE` | Toskar can't run {{architecture}} models in the MLX format yet. Get the same model as a GGUF file instead. |
+| `ErrorCodes.MLX_NEEDS_MAC` | This model is in Apple's MLX format, which runs only on a Mac with an M1 chip or newer. Get the same model as a GGUF file to run it on this computer. |
+| `ErrorCodes.MLX_NOT_IN_REPO` | This Hugging Face page has no model in the MLX format. Open its Files tab and use the link to one of its .gguf files instead. |
+| `ErrorCodes.MLX_SANDBOXED` | This model is in the MLX format, which Toskar from the Mac App Store can't run. Use Toskar from toskar.ai, or get the same model as a GGUF file. |
 | `ErrorCodes.MODELS_LIST_FAILED` | Couldn't list models. |
 | `ErrorCodes.MODEL_BUSY` | {{detail}} |
 | `ErrorCodes.MODEL_FILE_INVALID` | This isn't a model Toskar can use: {{detail}}. |
@@ -146,10 +184,12 @@ The codes Toskar Core and the SDK answer errors with, as `ToskarException.code`,
 | `ErrorCodes.MODEL_FILE_NOT_PROJECTOR` | This is a model, not a vision projector. |
 | `ErrorCodes.MODEL_FILE_PROJECTOR` | This is a vision projector, which helps a model see pictures. Add the model it belongs to. |
 | `ErrorCodes.MODEL_IMPORT_FAILED` | {{detail}} |
+| `ErrorCodes.MODEL_LINK_UNSUPPORTED` | This link isn't to a model Toskar can download. Use the link to a .gguf file, or the Hugging Face page of a model in the MLX format. |
 | `ErrorCodes.MODEL_NAME_INVALID` | Give the model a name of 1 to 120 characters. |
 | `ErrorCodes.MODEL_NOT_EDITABLE` | Only a model you added can be renamed or tagged. |
 | `ErrorCodes.MODEL_NOT_FOUND` | No model has that ID. |
 | `ErrorCodes.MODEL_NOT_INSTALLED` | {{model_id}} isn't installed. |
+| `ErrorCodes.MODEL_REPO_UNREADABLE` | Toskar couldn't read this page on Hugging Face. Check the link and your internet connection. The model may also be private, or ask you to accept its terms first. |
 | `ErrorCodes.MODEL_SLOTS_CONTEXT` | With {{slots}} agents at once, each would get {{context_per_slot}} tokens of context, less than the {{needed}} a task needs. Choose a bigger context window or fewer agents. |
 | `ErrorCodes.MODEL_SLOTS_INVALID` | Choose 1 to {{max}} agents at once. |
 | `ErrorCodes.MODEL_SLOTS_MEMORY` | This model doesn't fit this computer's memory with {{slots}} agents at once. Choose fewer. |
@@ -158,11 +198,15 @@ The codes Toskar Core and the SDK answer errors with, as `ToskarException.code`,
 | `ErrorCodes.MOVE_FAILED` | Toskar's relay didn't move the subscription ({{relay_code}}). |
 | `ErrorCodes.MOVE_NEEDS_COMPUTER` | To move it, Toskar's relay needs to hear from the computer it's on now: turn that computer on once, or wait until it has been off for 3 days. |
 | `ErrorCodes.MOVE_TOO_SOON` | The subscription moved less than a day ago. It can move again tomorrow. |
+| `ErrorCodes.MOVING` | Toskar is moving to {{name}}, so nothing can change here now. Use it there in a few minutes. |
 | `ErrorCodes.NAME_INVALID` | A name is 1 to 80 characters. |
 | `ErrorCodes.NEEDS_APPROVAL` | This needs your approval before the automation can go on. |
 | `ErrorCodes.NEWS_UNAVAILABLE` | The AI news couldn't be read from toskar.ai. Check the internet connection and try again. |
 | `ErrorCodes.NODES_LIST_FAILED` | Couldn't list computers. |
 | `ErrorCodes.NODE_NOT_FOUND` | No paired computer has that ID. |
+| `ErrorCodes.NODE_UPDATE_FAILED` | {{detail}} |
+| `ErrorCodes.NOTHING_LEAVES` | "Nothing leaves this computer" is on, so Toskar can't connect to that. An Admin can change it in Settings › Privacy & security. |
+| `ErrorCodes.NOTHING_LEAVES_FIXED` | This was set where Toskar is deployed, so it can't be changed in Settings. |
 | `ErrorCodes.NOTHING_TO_COMPACT` | This chat is too short to compact. |
 | `ErrorCodes.NOTIFICATIONS_DISABLED` | Notifications are turned off. |
 | `ErrorCodes.NOTIFICATIONS_FAILED` | {{detail}} |
@@ -209,6 +253,9 @@ The codes Toskar Core and the SDK answer errors with, as `ToskarException.code`,
 | `ErrorCodes.PERSON_NOT_FOUND` | That person isn't here. |
 | `ErrorCodes.PINS_FAILED` | Couldn't read which profiles people are pinned to. |
 | `ErrorCodes.PIN_INVALID` | That pin can't be saved. Only Members and Visitors are pinned, and only to profiles that exist. |
+| `ErrorCodes.PLUGIN_DOWNLOAD_FAILED` | The plugin's file couldn't be downloaded from GitHub. Try again in a moment. |
+| `ErrorCodes.PLUGIN_FILE_CHANGED` | The file on GitHub isn't the one the MCP Registry lists, so Toskar didn't keep it. Its maker may have replaced it. Try again tomorrow, or tell them. |
+| `ErrorCodes.PLUGIN_LIST_UNAVAILABLE` | The plugin directory couldn't be read from toskar.ai. Check the internet connection and try again. |
 | `ErrorCodes.PORTAL_BUSY` | This chat is busy. Try again in a moment. |
 | `ErrorCodes.PORTAL_INVALID` | That portal setting can't be used. |
 | `ErrorCodes.PORTAL_INVITE` | This chat is by invitation. Open the link you were sent, or ask for a new one. |
@@ -222,6 +269,16 @@ The codes Toskar Core and the SDK answer errors with, as `ToskarException.code`,
 | `ErrorCodes.PORTAL_TOO_LONG` | A message here can be {{max}} characters at most. |
 | `ErrorCodes.PREFERENCE_CANNOT_GRANT_TOOLS` | Preferences and memories can't give permission to use tools. Change what tools may do in Settings → Tool permissions or in a profile. |
 | `ErrorCodes.PRIVACY_FAILED` | {{detail}} |
+| `ErrorCodes.PRIVATE_FULL` | You can keep {{max}} private notes. Delete some first. |
+| `ErrorCodes.PRIVATE_ITEM` | Write something: a title of up to {{title}} characters, up to {{text}} characters of text, and up to {{entries}} entries of {{entry}} characters. |
+| `ErrorCodes.PRIVATE_LOCKED` | Your private notes are locked. Unlock them on the Private notes page. |
+| `ErrorCodes.PRIVATE_NOT_FOUND` | That private note is gone. |
+| `ErrorCodes.PRIVATE_NO_ONE` | Private notes belong to a person who is signed in as a Member or an Admin. |
+| `ErrorCodes.PRIVATE_PASSPHRASE_SHORT` | A passphrase needs at least {{min}} characters. |
+| `ErrorCodes.PRIVATE_TABLE` | A table can have up to {{rows}} rows and {{columns}} columns, with up to {{cell}} characters in each cell. |
+| `ErrorCodes.PRIVATE_TAGS` | An item can have up to {{tags}} tags of up to {{tag}} characters. |
+| `ErrorCodes.PRIVATE_TOO_MANY_TRIES` | Too many wrong tries. Wait 15 minutes, then try again. |
+| `ErrorCodes.PRIVATE_WRONG_PASSPHRASE` | That passphrase or recovery code doesn't open your notes. |
 | `ErrorCodes.PROFILES_LIST_FAILED` | Couldn't list profiles. |
 | `ErrorCodes.PROFILE_CREATE_FAILED` | {{detail}} |
 | `ErrorCodes.PROFILE_NAME_TAKEN` | A profile is already called {{name}}. Choose another name. |
@@ -231,6 +288,8 @@ The codes Toskar Core and the SDK answer errors with, as `ToskarException.code`,
 | `ErrorCodes.PROJECT_FILE_NOT_FOUND` | That file isn't in the project. |
 | `ErrorCodes.PROJECT_NAME_REQUIRED` | Name the project. |
 | `ErrorCodes.PROJECT_NOT_FOUND` | That project was removed. |
+| `ErrorCodes.PROJECT_OWNER_ONLY` | Only the person who made this project can change it. |
+| `ErrorCodes.PROJECT_VIEW_ONLY` | This project is shared with you to view, not to chat in. |
 | `ErrorCodes.PROXY_REFUSED` | Your sign-in doesn't give you a role on this Toskar. Ask its Owner to add you to a group that does. |
 | `ErrorCodes.PUSH_DEVICE_ONLY` | Only a paired phone or tablet can turn on notifications. |
 | `ErrorCodes.PUSH_FAILED` | {{detail}} |
@@ -278,6 +337,8 @@ The codes Toskar Core and the SDK answer errors with, as `ToskarException.code`,
 | `ErrorCodes.RUNS_FAILED` | {{detail}} |
 | `ErrorCodes.RUNTIMES_LIST_FAILED` | {{detail}} |
 | `ErrorCodes.RUNTIME_ERROR` | The model's engine ran into an error. |
+| `ErrorCodes.RUNTIME_LIBRARY_MISSING` | llama.cpp can't start, because this computer has no {{library}}. Install it in a terminal with: {{command}}. Then start the model again. |
+| `ErrorCodes.RUNTIME_LIBRARY_UNKNOWN` | llama.cpp can't start, because this computer has no {{library}}. Install the package that has it, then start the model again. |
 | `ErrorCodes.RUNTIME_NOT_INSTALLED` | {{runtime}} isn't set up yet. Choose Start on a model in Models, and Toskar sets it up. |
 | `ErrorCodes.RUNTIME_SETUP_FAILED` | {{runtime}} couldn't be set up, so the model can't start ({{reason}}). Check this computer's internet connection, then choose Start again. |
 | `ErrorCodes.RUN_NOT_FOUND` | That run isn't recorded, or its record was removed. |
@@ -314,7 +375,9 @@ The codes Toskar Core and the SDK answer errors with, as `ToskarException.code`,
 | `ErrorCodes.TASK_CREATE_FAILED` | {{detail}} |
 | `ErrorCodes.TASK_FAILED` | {{detail}} |
 | `ErrorCodes.TASK_INTERRUPTED` | Toskar stopped before this finished. |
+| `ErrorCodes.TONE_BROWSER_ONLY` | Turn this tone on in Settings › Personalization, in a web browser. |
 | `ErrorCodes.TOOLS_FAILED` | {{detail}} |
+| `ErrorCodes.TOOL_DENIED` | This tool isn't allowed. |
 | `ErrorCodes.TOOL_SOURCE_ENTRY_NOT_FOUND` | That gallery entry or app setting wasn't found. |
 | `ErrorCodes.TOOL_TEST_FAILED` | {{detail}} |
 | `ErrorCodes.TOOL_UPDATE_FAILED` | {{detail}} |
@@ -330,6 +393,8 @@ The codes Toskar Core and the SDK answer errors with, as `ToskarException.code`,
 | `ErrorCodes.USERNAME_INVALID` | A username is 3 to 32 letters, digits, dots, dashes, or underscores. |
 | `ErrorCodes.USERNAME_TAKEN` | That username is taken. |
 | `ErrorCodes.VOICE_UNAVAILABLE` | Live voice isn't available on this computer. |
+| `ErrorCodes.WAKE_FAILED` | {{detail}} |
+| `ErrorCodes.WAKE_UNKNOWN` | Toskar doesn't know how to wake that computer yet. Turn it on once, with an up-to-date Toskar running. |
 | `ErrorCodes.WARM_FAILED` | {{detail}} |
 | `ErrorCodes.WEBSOCKET_REQUIRED` | Live voice needs a WebSocket connection. |
 | `ErrorCodes.WEB_TOOL_INVALID` | {{reason}} |
