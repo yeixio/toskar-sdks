@@ -359,7 +359,7 @@ public sealed record PersonalStyle
     public string? Length { get; init; }
 
     /// <summary>
-    /// Known values: `friendly`, `neutral`, `direct`; others may be added.
+    /// unhinged is crude, for an adult's own chats. It needs the crude_tone capability, and an API key or paired device can't turn it on (403 CAPABILITY_OFF, 400 TONE_BROWSER_ONLY; contract 1.178, Known values: `friendly`, `neutral`, `direct`, `unhinged`; others may be added.
     /// </summary>
     [JsonPropertyName("tone")]
     public string? Tone { get; init; }
@@ -396,6 +396,72 @@ public sealed record UploadedBackup
 {
     [JsonPropertyName("path")]
     public required string Path { get; init; }
+}
+
+public sealed record MoveInput
+{
+    /// <summary>
+    /// The paired computer's node ID
+    /// </summary>
+    [JsonPropertyName("from")]
+    public required string From { get; init; }
+
+    /// <summary>
+    /// Leave the models to be downloaded again
+    /// </summary>
+    [JsonPropertyName("skip_models")]
+    public bool? SkipModels { get; init; }
+}
+
+public sealed record MoveAnswer
+{
+    [JsonPropertyName("node_id")]
+    public required string NodeId { get; init; }
+
+    [JsonPropertyName("allow")]
+    public required bool Allow { get; init; }
+}
+
+public sealed record MoveComputer
+{
+    [JsonPropertyName("node_id")]
+    public required string NodeId { get; init; }
+
+    [JsonPropertyName("name")]
+    public required string Name { get; init; }
+}
+
+public sealed record MoveStatus
+{
+    /// <summary>
+    /// The paired computers a move could come from
+    /// </summary>
+    [JsonPropertyName("computers")]
+    public required List<MoveComputer> Computers { get; init; }
+
+    /// <summary>
+    /// The last move to this computer since Toskar started
+    /// </summary>
+    [JsonPropertyName("here")]
+    public MoveStatusHere? Here { get; init; }
+
+    /// <summary>
+    /// A paired computer that asked for what this one has
+    /// </summary>
+    [JsonPropertyName("away")]
+    public MoveStatusAway? Away { get; init; }
+
+    /// <summary>
+    /// Where this computer's Toskar went, after it moved
+    /// </summary>
+    [JsonPropertyName("moved")]
+    public MoveStatusMoved? Moved { get; init; }
+
+    /// <summary>
+    /// Toskar is about to start again
+    /// </summary>
+    [JsonPropertyName("restarting")]
+    public bool? Restarting { get; init; }
 }
 
 public sealed record RestoreInput
@@ -570,6 +636,12 @@ public sealed record ComfyWorkflow
 
     [JsonPropertyName("nodes")]
     public required long Nodes { get; init; }
+
+    /// <summary>
+    /// What new ones are made with it; absent when it runs only by name Known values: `pictures`, `clips`; others may be added.
+    /// </summary>
+    [JsonPropertyName("use_for")]
+    public string? UseFor { get; init; }
 }
 
 public sealed record ExternalServer
@@ -1226,6 +1298,753 @@ public sealed record Model
     public List<ModelLanguages>? Languages { get; init; }
 }
 
+public sealed record BenchmarkRequest
+{
+    /// <summary>
+    /// Also measure each model answering several requests at once (contract 1.167). With a sweep, no workload_ids means none, not all.
+    /// </summary>
+    [JsonPropertyName("sweep")]
+    public BenchmarkRequestSweep? Sweep { get; init; }
+
+    /// <summary>
+    /// Also measure each model through one long chat (contract 1.180). As with a sweep, no workload_ids means none.
+    /// </summary>
+    [JsonPropertyName("session")]
+    public BenchmarkRequestSession? Session { get; init; }
+
+    /// <summary>
+    /// Also measure each model with guessing ahead (speculative decoding) on and off (contract 1.181). As with a sweep, no workload_ids means none.
+    /// </summary>
+    [JsonPropertyName("guessing")]
+    public bool? Guessing { get; init; }
+
+    /// <summary>
+    /// Also measure each model with less and less of it on the graphics card (contract 1.182). As with a sweep, no workload_ids means none.
+    /// </summary>
+    [JsonPropertyName("offload")]
+    public bool? Offload { get; init; }
+
+    /// <summary>
+    /// Also measure what Toskar's tools, and a picture, add to a question (contract 1.183). As with a sweep, no workload_ids means none.
+    /// </summary>
+    [JsonPropertyName("extras")]
+    public bool? Extras { get; init; }
+
+    /// <summary>
+    /// Also count how many questions with one right answer each model gets right (contract 1.219). As with a sweep, no workload_ids means none.
+    /// </summary>
+    [JsonPropertyName("answers")]
+    public bool? Answers { get; init; }
+
+    /// <summary>
+    /// Also measure this computer and the paired ones that have the model, each alone and all together (contract 1.185). As with a sweep, no workload_ids means none.
+    /// </summary>
+    [JsonPropertyName("together")]
+    public bool? Together { get; init; }
+}
+
+/// <summary>
+/// One computer of a BenchmarkTogether (contract 1.185).
+/// </summary>
+public sealed record BenchmarkComputer
+{
+    [JsonPropertyName("node_id")]
+    public required string NodeId { get; init; }
+
+    [JsonPropertyName("node_name")]
+    public required string NodeName { get; init; }
+
+    /// <summary>
+    /// How many of the questions it answered
+    /// </summary>
+    [JsonPropertyName("answers")]
+    public required long Answers { get; init; }
+}
+
+/// <summary>
+/// How fast computers with the same model answer a pile of questions, each computer one at a time (contract 1.185). The questions are shared out; the model isn't split.
+/// </summary>
+public sealed record BenchmarkTogether
+{
+    [JsonPropertyName("model_id")]
+    public required string ModelId { get; init; }
+
+    /// <summary>
+    /// This computer's setup, in the job's fingerprints. The paired ones ran the model with their own settings.
+    /// </summary>
+    [JsonPropertyName("fingerprint")]
+    public string? Fingerprint { get; init; }
+
+    /// <summary>
+    /// One computer on its own, or all that answered together; empty when the model wasn't measured
+    /// </summary>
+    [JsonPropertyName("computers")]
+    public List<BenchmarkComputer>? Computers { get; init; }
+
+    [JsonPropertyName("answers")]
+    public required long Answers { get; init; }
+
+    /// <summary>
+    /// How long all the answers took, reading the questions included
+    /// </summary>
+    [JsonPropertyName("seconds")]
+    public required double Seconds { get; init; }
+
+    /// <summary>
+    /// All the answers' tokens over that time
+    /// </summary>
+    [JsonPropertyName("tok_per_sec")]
+    public required double TokPerSec { get; init; }
+
+    /// <summary>
+    /// Why there are no speeds: `no_others` (no paired computer that is on has the model), `load`, or `failed`
+    /// </summary>
+    [JsonPropertyName("reason")]
+    public string? Reason { get; init; }
+
+    [JsonPropertyName("error")]
+    public string? Error { get; init; }
+}
+
+/// <summary>
+/// How a model answers a question on its own, with tools, or with a picture (contract 1.183).
+/// </summary>
+public sealed record BenchmarkExtra
+{
+    [JsonPropertyName("model_id")]
+    public required string ModelId { get; init; }
+
+    /// <summary>
+    /// The setup it was measured with, in the job's fingerprints
+    /// </summary>
+    [JsonPropertyName("fingerprint")]
+    public string? Fingerprint { get; init; }
+
+    /// <summary>
+    /// `plain`, `tools` (what a chat tells the model about Toskar's tools), or `picture`; empty when the model wasn't measured
+    /// </summary>
+    [JsonPropertyName("with")]
+    public string? With { get; init; }
+
+    /// <summary>
+    /// What the model read before its first answer
+    /// </summary>
+    [JsonPropertyName("prompt_tokens")]
+    public long? PromptTokens { get; init; }
+
+    /// <summary>
+    /// The wait for the first answer's first word, with nothing of it read before
+    /// </summary>
+    [JsonPropertyName("wait_ms")]
+    public required double WaitMs { get; init; }
+
+    /// <summary>
+    /// The wait after the chat's next message
+    /// </summary>
+    [JsonPropertyName("next_wait_ms")]
+    public required double NextWaitMs { get; init; }
+
+    /// <summary>
+    /// What the answers were written at
+    /// </summary>
+    [JsonPropertyName("tok_per_sec")]
+    public required double TokPerSec { get; init; }
+
+    /// <summary>
+    /// Why there are no speeds: `no_tools` (the model can't call tools), `no_pictures` (it can't see pictures), `window`, `load`, `failed`, or `short`
+    /// </summary>
+    [JsonPropertyName("reason")]
+    public string? Reason { get; init; }
+
+    [JsonPropertyName("error")]
+    public string? Error { get; init; }
+}
+
+/// <summary>
+/// How many questions with one right answer a model got right, without tools (contract 1.219).
+/// </summary>
+public sealed record BenchmarkAnswers
+{
+    [JsonPropertyName("model_id")]
+    public required string ModelId { get; init; }
+
+    /// <summary>
+    /// The setup it was measured with, in the job's fingerprints
+    /// </summary>
+    [JsonPropertyName("fingerprint")]
+    public string? Fingerprint { get; init; }
+
+    [JsonPropertyName("right")]
+    public required long Right { get; init; }
+
+    /// <summary>
+    /// How many it was asked; 0 when it wasn't measured
+    /// </summary>
+    [JsonPropertyName("of")]
+    public required long Of { get; init; }
+
+    [JsonPropertyName("kinds")]
+    public List<BenchmarkAnswerKind>? Kinds { get; init; }
+
+    [JsonPropertyName("wrong")]
+    public List<BenchmarkWrongAnswer>? Wrong { get; init; }
+
+    /// <summary>
+    /// How long all the answers took
+    /// </summary>
+    [JsonPropertyName("seconds")]
+    public required double Seconds { get; init; }
+
+    /// <summary>
+    /// Why there is no count: `load` or `failed`
+    /// </summary>
+    [JsonPropertyName("reason")]
+    public string? Reason { get; init; }
+
+    [JsonPropertyName("error")]
+    public string? Error { get; init; }
+}
+
+/// <summary>
+/// The count for one kind of question (contract 1.219).
+/// </summary>
+public sealed record BenchmarkAnswerKind
+{
+    /// <summary>
+    /// `math`, `logic`, `multihop` (putting facts together), or `trick`
+    /// </summary>
+    [JsonPropertyName("kind")]
+    public required string Kind { get; init; }
+
+    [JsonPropertyName("right")]
+    public required long Right { get; init; }
+
+    [JsonPropertyName("of")]
+    public required long Of { get; init; }
+}
+
+/// <summary>
+/// A question a model got wrong (contract 1.219).
+/// </summary>
+public sealed record BenchmarkWrongAnswer
+{
+    [JsonPropertyName("question")]
+    public required string Question { get; init; }
+
+    /// <summary>
+    /// Its final answer; empty when it never got to one
+    /// </summary>
+    [JsonPropertyName("answer")]
+    public required string Answer { get; init; }
+
+    /// <summary>
+    /// The right answer
+    /// </summary>
+    [JsonPropertyName("solution")]
+    public required string Solution { get; init; }
+}
+
+/// <summary>
+/// A model's speed with part of it on the graphics card and the rest on the processor (contract 1.182).
+/// </summary>
+public sealed record BenchmarkOffload
+{
+    [JsonPropertyName("model_id")]
+    public required string ModelId { get; init; }
+
+    /// <summary>
+    /// The setup it was measured with, in the job's fingerprints
+    /// </summary>
+    [JsonPropertyName("fingerprint")]
+    public string? Fingerprint { get; init; }
+
+    /// <summary>
+    /// Layers on the card: as many as fit in the first result, none in the last
+    /// </summary>
+    [JsonPropertyName("layers")]
+    public required long Layers { get; init; }
+
+    /// <summary>
+    /// Layers the model has
+    /// </summary>
+    [JsonPropertyName("layers_total")]
+    public long? LayersTotal { get; init; }
+
+    /// <summary>
+    /// What it takes on the card, when the runtime says
+    /// </summary>
+    [JsonPropertyName("gpu_memory_bytes")]
+    public long? GpuMemoryBytes { get; init; }
+
+    /// <summary>
+    /// What answers were written at
+    /// </summary>
+    [JsonPropertyName("tok_per_sec")]
+    public required double TokPerSec { get; init; }
+
+    /// <summary>
+    /// What prompts were read at
+    /// </summary>
+    [JsonPropertyName("prompt_tok_per_sec")]
+    public required double PromptTokPerSec { get; init; }
+
+    /// <summary>
+    /// The wait for the first word
+    /// </summary>
+    [JsonPropertyName("wait_ms")]
+    public required double WaitMs { get; init; }
+
+    /// <summary>
+    /// Why there are no speeds: `no_card` (the model doesn't run on a graphics card here, or can't be split), `window`, `load`, `failed`, or `short`
+    /// </summary>
+    [JsonPropertyName("reason")]
+    public string? Reason { get; init; }
+
+    [JsonPropertyName("error")]
+    public string? Error { get; init; }
+}
+
+/// <summary>
+/// A model's speed at one kind of writing, with guessing ahead on or off (contract 1.181).
+/// </summary>
+public sealed record BenchmarkGuess
+{
+    [JsonPropertyName("model_id")]
+    public required string ModelId { get; init; }
+
+    /// <summary>
+    /// The setup it was measured with, in the job's fingerprints
+    /// </summary>
+    [JsonPropertyName("fingerprint")]
+    public string? Fingerprint { get; init; }
+
+    /// <summary>
+    /// `new_text`, `edit_text` (a pasted letter, corrected), or `edit_code` (pasted code, changed); empty when the model wasn't measured
+    /// </summary>
+    [JsonPropertyName("task")]
+    public string? Task { get; init; }
+
+    /// <summary>
+    /// Whether it guessed ahead
+    /// </summary>
+    [JsonPropertyName("guessing")]
+    public required bool Guessing { get; init; }
+
+    /// <summary>
+    /// What it guessed with: `draft` (a small second model), `mtp` (the model's own prediction head), or `chat` (text already in the chat)
+    /// </summary>
+    [JsonPropertyName("with")]
+    public string? With { get; init; }
+
+    /// <summary>
+    /// What the answers were written at
+    /// </summary>
+    [JsonPropertyName("tok_per_sec")]
+    public required double TokPerSec { get; init; }
+
+    /// <summary>
+    /// Tokens it guessed
+    /// </summary>
+    [JsonPropertyName("draft_tokens")]
+    public long? DraftTokens { get; init; }
+
+    /// <summary>
+    /// Guessed tokens it kept
+    /// </summary>
+    [JsonPropertyName("draft_accepted")]
+    public long? DraftAccepted { get; init; }
+
+    /// <summary>
+    /// Why there is no speed: `no_guessing` (the model doesn't guess ahead here), `window`, `load`, `failed`, or `short`
+    /// </summary>
+    [JsonPropertyName("reason")]
+    public string? Reason { get; init; }
+
+    [JsonPropertyName("error")]
+    public string? Error { get; init; }
+}
+
+/// <summary>
+/// One conversation that grows message by message (contract 1.180).
+/// </summary>
+public sealed record BenchmarkSession
+{
+    /// <summary>
+    /// Messages the person sends; 24 when left out
+    /// </summary>
+    [JsonPropertyName("turns")]
+    public long? Turns { get; init; }
+}
+
+/// <summary>
+/// Exactly what sharing one model's benchmark sends, besides a random rating ID: numbers and fixed words, never what was asked or answered (contract 1.194, #964).
+/// </summary>
+public sealed record BenchmarkSends
+{
+    [JsonPropertyName("destination")]
+    public required string Destination { get; init; }
+
+    /// <summary>
+    /// Which model a rating is about. Ratings of different formats, quantizations, runtimes, or backends are never combined.
+    /// </summary>
+    [JsonPropertyName("model")]
+    public required BenchmarkSendsModel Model { get; init; }
+
+    [JsonPropertyName("runtime_version")]
+    public string? RuntimeVersion { get; init; }
+
+    /// <summary>
+    /// A computer's class: never a name, serial, or address.
+    /// </summary>
+    [JsonPropertyName("hardware")]
+    public required BenchmarkSendsHardware Hardware { get; init; }
+
+    /// <summary>
+    /// The model file's public checksum
+    /// </summary>
+    [JsonPropertyName("file_sha256")]
+    public string? FileSha256 { get; init; }
+
+    [JsonPropertyName("app_version")]
+    public string? AppVersion { get; init; }
+
+    [JsonPropertyName("results")]
+    public required List<BenchmarkSendsResults> Results { get; init; }
+}
+
+/// <summary>
+/// What sharing a benchmark would send for one of its models, and whether that was done (contract 1.194).
+/// </summary>
+public sealed record BenchmarkShare
+{
+    [JsonPropertyName("model_id")]
+    public required string ModelId { get; init; }
+
+    [JsonPropertyName("model_name")]
+    public required string ModelName { get; init; }
+
+    /// <summary>
+    /// False when its speeds can't be compared with others'; reason says why
+    /// </summary>
+    [JsonPropertyName("shareable")]
+    public required bool Shareable { get; init; }
+
+    [JsonPropertyName("reason")]
+    public string? Reason { get; init; }
+
+    [JsonPropertyName("sends")]
+    public BenchmarkSends? Sends { get; init; }
+
+    /// <summary>
+    /// When exactly these results were shared
+    /// </summary>
+    [JsonPropertyName("shared_at")]
+    public DateTimeOffset? SharedAt { get; init; }
+}
+
+/// <summary>
+/// A benchmark the community has from this computer (contract 1.194).
+/// </summary>
+public sealed record SharedBenchmark
+{
+    [JsonPropertyName("model_id")]
+    public required string ModelId { get; init; }
+
+    [JsonPropertyName("model_name")]
+    public required string ModelName { get; init; }
+
+    [JsonPropertyName("sent")]
+    public required BenchmarkSends Sent { get; init; }
+
+    [JsonPropertyName("shared_at")]
+    public required DateTimeOffset SharedAt { get; init; }
+}
+
+/// <summary>
+/// One message of a long chat (contract 1.180).
+/// </summary>
+public sealed record BenchmarkTurn
+{
+    [JsonPropertyName("model_id")]
+    public required string ModelId { get; init; }
+
+    /// <summary>
+    /// The setup it was measured with, in the job's fingerprints
+    /// </summary>
+    [JsonPropertyName("fingerprint")]
+    public string? Fingerprint { get; init; }
+
+    /// <summary>
+    /// The message's place in the chat, from 1
+    /// </summary>
+    [JsonPropertyName("turn")]
+    public required long Turn { get; init; }
+
+    /// <summary>
+    /// The whole chat so far
+    /// </summary>
+    [JsonPropertyName("prompt_tokens")]
+    public required long PromptTokens { get; init; }
+
+    /// <summary>
+    /// How many of them the model remembered instead of reading again, when the runtime says
+    /// </summary>
+    [JsonPropertyName("cached_tokens")]
+    public long? CachedTokens { get; init; }
+
+    /// <summary>
+    /// What the answer was written at
+    /// </summary>
+    [JsonPropertyName("tok_per_sec")]
+    public required double TokPerSec { get; init; }
+
+    /// <summary>
+    /// The wait for its first word
+    /// </summary>
+    [JsonPropertyName("wait_ms")]
+    public required double WaitMs { get; init; }
+
+    /// <summary>
+    /// Why there are no speeds: `window`, `load`, `failed`, or `short`
+    /// </summary>
+    [JsonPropertyName("reason")]
+    public string? Reason { get; init; }
+
+    [JsonPropertyName("error")]
+    public string? Error { get; init; }
+}
+
+/// <summary>
+/// Measures every number of requests at once with every prompt length (contract 1.167).
+/// </summary>
+public sealed record BenchmarkSweep
+{
+    /// <summary>
+    /// Requests at once: 1, 2, 4, and 8 when empty.
+    /// </summary>
+    [JsonPropertyName("concurrency")]
+    public List<long>? Concurrency { get; init; }
+
+    /// <summary>
+    /// About how long each prompt is: 512, 4096, and 16384 when empty.
+    /// </summary>
+    [JsonPropertyName("prompt_tokens")]
+    public List<long>? PromptTokens { get; init; }
+}
+
+/// <summary>
+/// A model's speed with a number of requests at once and a prompt length (contract 1.167). Only the time when as many requests as the model takes at once are being written counts.
+/// </summary>
+public sealed record BenchmarkPoint
+{
+    [JsonPropertyName("model_id")]
+    public required string ModelId { get; init; }
+
+    /// <summary>
+    /// The setup it was measured with, in the job's fingerprints. Points with different ones aren't comparable.
+    /// </summary>
+    [JsonPropertyName("fingerprint")]
+    public string? Fingerprint { get; init; }
+
+    /// <summary>
+    /// The length asked for
+    /// </summary>
+    [JsonPropertyName("prompt_tokens")]
+    public required long PromptTokens { get; init; }
+
+    /// <summary>
+    /// The length the model counted
+    /// </summary>
+    [JsonPropertyName("measured_prompt_tokens")]
+    public long? MeasuredPromptTokens { get; init; }
+
+    [JsonPropertyName("concurrency")]
+    public required long Concurrency { get; init; }
+
+    /// <summary>
+    /// Requests the model took at once; more wait their turn
+    /// </summary>
+    [JsonPropertyName("slots")]
+    public long? Slots { get; init; }
+
+    [JsonPropertyName("requests")]
+    public long? Requests { get; init; }
+
+    /// <summary>
+    /// What all requests together were written at
+    /// </summary>
+    [JsonPropertyName("tok_per_sec")]
+    public required double TokPerSec { get; init; }
+
+    /// <summary>
+    /// What each request was written at
+    /// </summary>
+    [JsonPropertyName("user_tok_per_sec")]
+    public required double UserTokPerSec { get; init; }
+
+    /// <summary>
+    /// What all prompts together were read at
+    /// </summary>
+    [JsonPropertyName("prompt_tok_per_sec")]
+    public required double PromptTokPerSec { get; init; }
+
+    /// <summary>
+    /// The usual wait for the first word
+    /// </summary>
+    [JsonPropertyName("wait_ms")]
+    public required double WaitMs { get; init; }
+
+    /// <summary>
+    /// What the graphics cards drew on average, idle draw included (contract 1.184); left out when none says
+    /// </summary>
+    [JsonPropertyName("card_watts")]
+    public double? CardWatts { get; init; }
+
+    /// <summary>
+    /// The energy the graphics cards took for each token written, reading the prompts included (contract 1.184)
+    /// </summary>
+    [JsonPropertyName("card_joules_per_token")]
+    public double? CardJoulesPerToken { get; init; }
+
+    /// <summary>
+    /// All the memory the model took, on the graphics card and beside it, when its runtime says (contract 1.197)
+    /// </summary>
+    [JsonPropertyName("memory_bytes")]
+    public long? MemoryBytes { get; init; }
+
+    /// <summary>
+    /// Why there are no speeds: `window` (longer than the model's window), `load` (it didn't start with room for this), `failed` (a request failed), or `short` (the answers didn't overlap).
+    /// </summary>
+    [JsonPropertyName("reason")]
+    public string? Reason { get; init; }
+
+    [JsonPropertyName("error")]
+    public string? Error { get; init; }
+}
+
+/// <summary>
+/// The setup a speed was measured with (contract 1.167). Two results compare only when their ids are the same.
+/// </summary>
+public sealed record BenchmarkFingerprint
+{
+    [JsonPropertyName("id")]
+    public required string Id { get; init; }
+
+    [JsonPropertyName("model_id")]
+    public required string ModelId { get; init; }
+
+    [JsonPropertyName("model_sha256")]
+    public string? ModelSha256 { get; init; }
+
+    [JsonPropertyName("model_bytes")]
+    public long? ModelBytes { get; init; }
+
+    [JsonPropertyName("quantization")]
+    public string? Quantization { get; init; }
+
+    [JsonPropertyName("toskar_version")]
+    public string? ToskarVersion { get; init; }
+
+    [JsonPropertyName("runtime")]
+    public string? Runtime { get; init; }
+
+    [JsonPropertyName("runtime_version")]
+    public string? RuntimeVersion { get; init; }
+
+    [JsonPropertyName("backend")]
+    public string? Backend { get; init; }
+
+    [JsonPropertyName("devices")]
+    public List<string>? Devices { get; init; }
+
+    [JsonPropertyName("layers_offloaded")]
+    public long? LayersOffloaded { get; init; }
+
+    [JsonPropertyName("layers_total")]
+    public long? LayersTotal { get; init; }
+
+    /// <summary>
+    /// The chat window of each slot
+    /// </summary>
+    [JsonPropertyName("window")]
+    public long? Window { get; init; }
+
+    [JsonPropertyName("slots")]
+    public long? Slots { get; init; }
+
+    /// <summary>
+    /// `off` when the model doesn't guess ahead, `draft` or `mtp` when a second model or its own prediction head guesses, or empty when it guesses from the chat alone
+    /// </summary>
+    [JsonPropertyName("speculation")]
+    public string? Speculation { get; init; }
+
+    [JsonPropertyName("adapters")]
+    public List<string>? Adapters { get; init; }
+
+    [JsonPropertyName("os")]
+    public string? Os { get; init; }
+
+    [JsonPropertyName("arch")]
+    public string? Arch { get; init; }
+
+    [JsonPropertyName("processor")]
+    public string? Processor { get; init; }
+
+    [JsonPropertyName("memory_bytes")]
+    public long? MemoryBytes { get; init; }
+}
+
+public sealed record BenchmarkJob
+{
+    /// <summary>
+    /// The sweep's results (contract 1.167)
+    /// </summary>
+    [JsonPropertyName("points")]
+    public List<BenchmarkPoint>? Points { get; init; }
+
+    /// <summary>
+    /// The long chat's results, in order (contract 1.180). A chat that would pass the model's window has fewer than asked for.
+    /// </summary>
+    [JsonPropertyName("turns")]
+    public List<BenchmarkTurn>? Turns { get; init; }
+
+    /// <summary>
+    /// The speeds with guessing ahead on and off (contract 1.181)
+    /// </summary>
+    [JsonPropertyName("guesses")]
+    public List<BenchmarkGuess>? Guesses { get; init; }
+
+    /// <summary>
+    /// The speeds with less and less of a model on the graphics card, most first (contract 1.182)
+    /// </summary>
+    [JsonPropertyName("offloads")]
+    public List<BenchmarkOffload>? Offloads { get; init; }
+
+    /// <summary>
+    /// The speeds with tools and pictures (contract 1.183)
+    /// </summary>
+    [JsonPropertyName("extras")]
+    public List<BenchmarkExtra>? Extras { get; init; }
+
+    /// <summary>
+    /// How many questions each model got right (contract 1.219)
+    /// </summary>
+    [JsonPropertyName("answers")]
+    public List<BenchmarkAnswers>? Answers { get; init; }
+
+    /// <summary>
+    /// The speeds of each computer alone, and of all together (contract 1.185)
+    /// </summary>
+    [JsonPropertyName("together")]
+    public List<BenchmarkTogether>? Together { get; init; }
+
+    /// <summary>
+    /// The setups its points and samples were measured with, by id (contract 1.167)
+    /// </summary>
+    [JsonPropertyName("fingerprints")]
+    public Dictionary<string, BenchmarkFingerprint>? Fingerprints { get; init; }
+}
+
 /// <summary>
 /// The folders in a folder on this computer (#1581).
 /// </summary>
@@ -1271,6 +2090,12 @@ public sealed record ChatShare
     public DateTimeOffset? CreatedAt { get; init; }
 
     /// <summary>
+    /// When the link stops by itself (contract 1.221); missing on one that lasts until it's switched off
+    /// </summary>
+    [JsonPropertyName("expires_at")]
+    public DateTimeOffset? ExpiresAt { get; init; }
+
+    /// <summary>
     /// The link others on the network open, such as http://192.168.1.20:7331/s/&lt;token&gt;
     /// </summary>
     [JsonPropertyName("url")]
@@ -1281,6 +2106,48 @@ public sealed record ChatShare
     /// </summary>
     [JsonPropertyName("reachable")]
     public bool? Reachable { get; init; }
+}
+
+/// <summary>
+/// A chat that is shared now (#1824, contract 1.221).
+/// </summary>
+public sealed record SharedChatLink
+{
+    [JsonPropertyName("token")]
+    public string? Token { get; init; }
+
+    /// <summary>
+    /// Where it opens on this computer, such as /s/&lt;token&gt;
+    /// </summary>
+    [JsonPropertyName("path")]
+    public string? Path { get; init; }
+
+    [JsonPropertyName("created_at")]
+    public DateTimeOffset? CreatedAt { get; init; }
+
+    /// <summary>
+    /// When the link stops by itself (contract 1.221); missing on one that lasts until it's switched off
+    /// </summary>
+    [JsonPropertyName("expires_at")]
+    public DateTimeOffset? ExpiresAt { get; init; }
+
+    /// <summary>
+    /// The link others on the network open, such as http://192.168.1.20:7331/s/&lt;token&gt;
+    /// </summary>
+    [JsonPropertyName("url")]
+    public string? Url { get; init; }
+
+    /// <summary>
+    /// False while this computer answers only itself, so the link opens nowhere else yet
+    /// </summary>
+    [JsonPropertyName("reachable")]
+    public bool? Reachable { get; init; }
+
+    [JsonPropertyName("conversation_id")]
+    public required string ConversationId { get; init; }
+
+    [JsonPropertyName("title")]
+    public required string Title { get; init; }
 }
 
 /// <summary>
@@ -1413,6 +2280,126 @@ public sealed record InstallFromURLRequest
 
     [JsonPropertyName("node_id")]
     public string? NodeId { get; init; }
+}
+
+/// <summary>
+/// What a chat's browser shows (contract 1.177,
+/// </summary>
+public sealed record BrowserView
+{
+    [JsonPropertyName("open")]
+    public required bool Open { get; init; }
+
+    /// <summary>
+    /// Grows with each change
+    /// </summary>
+    [JsonPropertyName("version")]
+    public required long Version { get; init; }
+
+    [JsonPropertyName("url")]
+    public string? Url { get; init; }
+
+    [JsonPropertyName("title")]
+    public string? Title { get; init; }
+
+    /// <summary>
+    /// What Toskar is doing there; left out between steps Known values: `opening`, `clicking`, `typing`, `reading`; others may be added.
+    /// </summary>
+    [JsonPropertyName("doing")]
+    public string? Doing { get; init; }
+
+    /// <summary>
+    /// What it does it to: a site, or a button's text
+    /// </summary>
+    [JsonPropertyName("target")]
+    public string? Target { get; init; }
+
+    /// <summary>
+    /// What Toskar asks the person to take over for
+    /// </summary>
+    [JsonPropertyName("asked")]
+    public string? Asked { get; init; }
+
+    /// <summary>
+    /// The person has the page and Toskar waits
+    /// </summary>
+    [JsonPropertyName("taken_over")]
+    public required bool TakenOver { get; init; }
+
+    /// <summary>
+    /// A JPEG picture of the page, when it's newer than after
+    /// </summary>
+    [JsonPropertyName("frame")]
+    public string? Frame { get; init; }
+
+    /// <summary>
+    /// The page's width, which clicks are measured in
+    /// </summary>
+    [JsonPropertyName("width")]
+    public double? Width { get; init; }
+
+    [JsonPropertyName("height")]
+    public double? Height { get; init; }
+}
+
+/// <summary>
+/// One thing a person did on a page they took over (contract 1.177).
+/// </summary>
+public sealed record BrowserInput
+{
+    /// <summary>
+    /// Known values: `move`, `down`, `up`, `wheel`, `keydown`, `keyup`, `text`, `back`, `reload`; others may be added.
+    /// </summary>
+    [JsonPropertyName("type")]
+    public required string Type { get; init; }
+
+    [JsonPropertyName("x")]
+    public double? X { get; init; }
+
+    [JsonPropertyName("y")]
+    public double? Y { get; init; }
+
+    /// <summary>
+    /// Known values: `left`, `middle`, `right`; others may be added.
+    /// </summary>
+    [JsonPropertyName("button")]
+    public string? Button { get; init; }
+
+    [JsonPropertyName("clicks")]
+    public long? Clicks { get; init; }
+
+    [JsonPropertyName("dx")]
+    public double? Dx { get; init; }
+
+    [JsonPropertyName("dy")]
+    public double? Dy { get; init; }
+
+    [JsonPropertyName("key")]
+    public string? Key { get; init; }
+
+    [JsonPropertyName("code")]
+    public string? Code { get; init; }
+
+    [JsonPropertyName("key_code")]
+    public long? KeyCode { get; init; }
+
+    /// <summary>
+    /// What a key types
+    /// </summary>
+    [JsonPropertyName("text")]
+    public string? Text { get; init; }
+
+    /// <summary>
+    /// Alt 1, Ctrl 2, Meta 4, and Shift 8, added up
+    /// </summary>
+    [JsonPropertyName("modifiers")]
+    public long? Modifiers { get; init; }
+}
+
+public sealed record BrowserInputRequest
+{
+    [JsonPropertyName("events")]
+    public required List<BrowserInput> Events { get; init; }
 }
 
 public sealed record ChatTurn
@@ -1587,7 +2574,7 @@ public sealed record Artifact
 }
 
 /// <summary>
-/// Related chats kept together with what they share: instructions, files, a folder on the Toskar computer, a default profile and model, and a memory of their own (contract 1.87, #1136). It belongs to the person who made it.
+/// Related chats kept together with what they share: instructions, files, a folder on the Toskar computer, a default profile and model, and a memory of their own (contract 1.87, #1136). It belongs to the person who made it, who may share it (#1364).
 /// </summary>
 public sealed record Project
 {
@@ -1647,6 +2634,150 @@ public sealed record Project
     /// </summary>
     [JsonPropertyName("updated_at")]
     public required DateTimeOffset UpdatedAt { get; init; }
+
+    /// <summary>
+    /// What someone else's project is shared with the caller for; left out for their own (contract 1.174, #1364). Known values: `view`, `chat`; others may be added.
+    /// </summary>
+    [JsonPropertyName("access")]
+    public string? Access { get; init; }
+
+    /// <summary>
+    /// Who made a project shared with the caller.
+    /// </summary>
+    [JsonPropertyName("owner_name")]
+    public string? OwnerName { get; init; }
+
+    /// <summary>
+    /// Who the project is shared with. Everyone in a shared project reads all its chats.
+    /// </summary>
+    [JsonPropertyName("members")]
+    public List<ProjectMember>? Members { get; init; }
+}
+
+/// <summary>
+/// A list every Member can read and change (contract 1.175, #1364).
+/// </summary>
+public sealed record SharedList
+{
+    [JsonPropertyName("id")]
+    public required string Id { get; init; }
+
+    [JsonPropertyName("name")]
+    public required string Name { get; init; }
+
+    /// <summary>
+    /// The built-in shopping list, which clients name in the App language and which can't be deleted.
+    /// </summary>
+    [JsonPropertyName("shopping")]
+    public required bool Shopping { get; init; }
+
+    /// <summary>
+    /// True for the person who made it, and for an Admin.
+    /// </summary>
+    [JsonPropertyName("can_delete")]
+    public required bool CanDelete { get; init; }
+
+    /// <summary>
+    /// Items still to do first, then what was checked off.
+    /// </summary>
+    [JsonPropertyName("items")]
+    public required List<SharedListItem> Items { get; init; }
+
+    [JsonPropertyName("created_at")]
+    public required DateTimeOffset CreatedAt { get; init; }
+}
+
+/// <summary>
+/// One thing on a shared list.
+/// </summary>
+public sealed record SharedListItem
+{
+    [JsonPropertyName("id")]
+    public required string Id { get; init; }
+
+    [JsonPropertyName("text")]
+    public required string Text { get; init; }
+
+    [JsonPropertyName("done")]
+    public required bool Done { get; init; }
+
+    /// <summary>
+    /// The person's name, empty for someone who is no longer on this Toskar.
+    /// </summary>
+    [JsonPropertyName("added_by")]
+    public required string AddedBy { get; init; }
+
+    /// <summary>
+    /// Who checked it off.
+    /// </summary>
+    [JsonPropertyName("done_by")]
+    public required string DoneBy { get; init; }
+
+    [JsonPropertyName("created_at")]
+    public required DateTimeOffset CreatedAt { get; init; }
+
+    [JsonPropertyName("updated_at")]
+    public required DateTimeOffset UpdatedAt { get; init; }
+}
+
+/// <summary>
+/// One person a project is shared with (contract 1.174,
+/// </summary>
+public sealed record ProjectMember
+{
+    [JsonPropertyName("person_id")]
+    public required string PersonId { get; init; }
+
+    [JsonPropertyName("name")]
+    public required string Name { get; init; }
+
+    /// <summary>
+    /// `view`, or `chat` for viewing and chatting; empty for someone it could be shared with and isn't.
+    /// </summary>
+    [JsonPropertyName("access")]
+    public required string Access { get; init; }
+}
+
+/// <summary>
+/// One chat in a project, whoever's it is (contract 1.174).
+/// </summary>
+public sealed record ProjectChat
+{
+    [JsonPropertyName("id")]
+    public required string Id { get; init; }
+
+    [JsonPropertyName("title")]
+    public required string Title { get; init; }
+
+    [JsonPropertyName("person_name")]
+    public required string PersonName { get; init; }
+
+    /// <summary>
+    /// The caller's own chat
+    /// </summary>
+    [JsonPropertyName("mine")]
+    public required bool Mine { get; init; }
+
+    [JsonPropertyName("updated_at")]
+    public required DateTimeOffset UpdatedAt { get; init; }
+}
+
+/// <summary>
+/// A chat in a project, to read (contract 1.174).
+/// </summary>
+public sealed record ProjectChatView
+{
+    [JsonPropertyName("title")]
+    public required string Title { get; init; }
+
+    [JsonPropertyName("person_name")]
+    public required string PersonName { get; init; }
+
+    [JsonPropertyName("mine")]
+    public required bool Mine { get; init; }
+
+    [JsonPropertyName("messages")]
+    public required List<SharedMessage> Messages { get; init; }
 }
 
 /// <summary>
@@ -1979,7 +3110,7 @@ public sealed record ToolAccess
 public sealed record ToolAccessInput
 {
     /// <summary>
-    /// webapi:&lt;id&gt; or mcp:&lt;id&gt;
+    /// webapi:&lt;id&gt;, mcp:&lt;id&gt; or knowledge:&lt;id&gt;
     /// </summary>
     [JsonPropertyName("source")]
     public required string Source { get; init; }
@@ -2324,6 +3455,33 @@ public sealed record MemoryLearning
     public required List<MemoryChange> Changes { get; init; }
 }
 
+public sealed record LearnedServices
+{
+    [JsonPropertyName("services")]
+    public required List<LearnedService> Services { get; init; }
+}
+
+/// <summary>
+/// A connected service and the words in the person's messages that go with it (#192). Their messages aren't kept for this.
+/// </summary>
+public sealed record LearnedService
+{
+    /// <summary>
+    /// The service's id, the start of its tools' ids
+    /// </summary>
+    [JsonPropertyName("service")]
+    public required string Service { get; init; }
+
+    [JsonPropertyName("name")]
+    public required string Name { get; init; }
+
+    [JsonPropertyName("words")]
+    public required List<LearnedServiceWords> Words { get; init; }
+
+    [JsonPropertyName("used_at")]
+    public required DateTimeOffset UsedAt { get; init; }
+}
+
 public sealed record MemoryRestored
 {
     [JsonPropertyName("undone")]
@@ -2418,6 +3576,12 @@ public sealed record Memory
     /// </summary>
     [JsonPropertyName("project_id")]
     public string? ProjectId { get; init; }
+
+    /// <summary>
+    /// A memory for everyone, which Admins write and every Member's chats use (#1364, contract 1.173).
+    /// </summary>
+    [JsonPropertyName("everyone")]
+    public bool? Everyone { get; init; }
 
     [JsonPropertyName("created_at")]
     public required DateTimeOffset CreatedAt { get; init; }
@@ -2774,6 +3938,12 @@ public sealed record AutomationInput
     public AutomationInputSay? Say { get; init; }
 
     /// <summary>
+    /// Tells about animals its one camera sees (#1508, contract 1.165). Needs a device trigger, the camera's motion: each change starts a look by a model on this computer, and only an animal in animals starts a run, with its picture. animals are bear, moose, mountain_lion, wolf, boar, deer, coyote, fox, raccoon, dog and cat, or any alone; an empty list is bear, moose and deer. Only an Admin or the Owner sets it.
+    /// </summary>
+    [JsonPropertyName("alert")]
+    public AutomationInputAlert? Alert { get; init; }
+
+    /// <summary>
     /// Calls the automation may make on its own (#586), such as Home Assistant's light.turn_on on light.porch. A call that matches one runs without asking, even in a run a trigger started; other calls that change things are skipped. Each argument listed must equal the call's, ignoring case; a Home Assistant action names its service and entity_id. At most 20. On update, an empty list removes them.
     /// </summary>
     [JsonPropertyName("actions")]
@@ -2858,6 +4028,12 @@ public sealed record Automation
     public AutomationSay? Say { get; init; }
 
     /// <summary>
+    /// Tells about animals its one camera sees (#1508, contract 1.165). Needs a device trigger, the camera's motion: each change starts a look by a model on this computer, and only an animal in animals starts a run, with its picture. animals are bear, moose, mountain_lion, wolf, boar, deer, coyote, fox, raccoon, dog and cat, or any alone; an empty list is bear, moose and deer. Only an Admin or the Owner sets it.
+    /// </summary>
+    [JsonPropertyName("alert")]
+    public AutomationAlert? Alert { get; init; }
+
+    /// <summary>
     /// Calls the automation may make on its own (#586), such as Home Assistant's light.turn_on on light.porch. A call that matches one runs without asking, even in a run a trigger started; other calls that change things are skipped. Each argument listed must equal the call's, ignoring case; a Home Assistant action names its service and entity_id. At most 20. On update, an empty list removes them.
     /// </summary>
     [JsonPropertyName("actions")]
@@ -2913,6 +4089,18 @@ public sealed record Automation
 
     [JsonPropertyName("last_error_details")]
     public JsonObject? LastErrorDetails { get; init; }
+
+    /// <summary>
+    /// Why nothing can start it now, such as its plugin being turned off (#587, contract 1.212).
+    /// </summary>
+    [JsonPropertyName("trigger_error")]
+    public string? TriggerError { get; init; }
+
+    [JsonPropertyName("trigger_error_code")]
+    public string? TriggerErrorCode { get; init; }
+
+    [JsonPropertyName("trigger_error_details")]
+    public JsonObject? TriggerErrorDetails { get; init; }
 
     /// <summary>
     /// `last_status` and LastResult summarize the newest occurrence. List fills them.
@@ -3859,6 +5047,12 @@ public sealed record Event
     [JsonPropertyName("node_id")]
     public string? NodeId { get; init; }
 
+    /// <summary>
+    /// The HTTP request the event came from: the same as that answer's X-Request-Id header and request_id in daemon.log (contract 1.199)
+    /// </summary>
+    [JsonPropertyName("request_id")]
+    public string? RequestId { get; init; }
+
     [JsonPropertyName("payload")]
     public JsonObject? Payload { get; init; }
 
@@ -4260,6 +5454,18 @@ public sealed record MessageMeta
     /// </summary>
     [JsonPropertyName("reasoning")]
     public MessageMetaReasoning? Reasoning { get; init; }
+
+    /// <summary>
+    /// What plugins and tool sources show for their tools' answers, to open with GET /api/v1/conversations/{id}/pages/{page} (#587, contract 1.216).
+    /// </summary>
+    [JsonPropertyName("pages")]
+    public List<MessageMetaPages>? Pages { get; init; }
+
+    /// <summary>
+    /// Marks a question and answer about the person's private notes (#453, contract 1.188). A chat keeps which they were, never what they say; the question's words aren't kept either.
+    /// </summary>
+    [JsonPropertyName("private")]
+    public MessageMetaPrivate? Private { get; init; }
 }
 
 /// <summary>
@@ -4575,6 +5781,57 @@ public sealed record ModelWarmResponse
 
     [JsonPropertyName("status")]
     public required string Status { get; init; }
+}
+
+public sealed record AccessRecordPage
+{
+    [JsonPropertyName("on")]
+    public required bool On { get; init; }
+
+    [JsonPropertyName("keep_days")]
+    public required long KeepDays { get; init; }
+
+    [JsonPropertyName("by")]
+    public string? By { get; init; }
+
+    [JsonPropertyName("at")]
+    public DateTimeOffset? At { get; init; }
+
+    [JsonPropertyName("next")]
+    public long? Next { get; init; }
+
+    [JsonPropertyName("entries")]
+    public required List<AccessEntry> Entries { get; init; }
+}
+
+public sealed record AccessEntry
+{
+    [JsonPropertyName("id")]
+    public required long Id { get; init; }
+
+    [JsonPropertyName("at")]
+    public required DateTimeOffset At { get; init; }
+
+    [JsonPropertyName("person_id")]
+    public string? PersonId { get; init; }
+
+    [JsonPropertyName("person")]
+    public string? Person { get; init; }
+
+    /// <summary>
+    /// session, api_key, or this_computer
+    /// </summary>
+    [JsonPropertyName("via")]
+    public string? Via { get; init; }
+
+    [JsonPropertyName("address")]
+    public string? Address { get; init; }
+
+    [JsonPropertyName("action")]
+    public required string Action { get; init; }
+
+    [JsonPropertyName("target")]
+    public string? Target { get; init; }
 }
 
 /// <summary>
@@ -4960,6 +6217,12 @@ public sealed record QualityResult
     [JsonPropertyName("scores")]
     public required Dictionary<string, QualityResultScoresValue> Scores { get; init; }
 
+    /// <summary>
+    /// How many cases it passed of each thing the Quality and Reasoning sets ask for: lookup, direct, memory, making, honest, math, logic, multihop, and trick. Rows from before have none (contract 1.220)
+    /// </summary>
+    [JsonPropertyName("areas")]
+    public Dictionary<string, QualityResultAreasValue>? Areas { get; init; }
+
     [JsonPropertyName("seconds_per_question")]
     public double? SecondsPerQuestion { get; init; }
 
@@ -5053,6 +6316,12 @@ public sealed record StoreModel
     [JsonPropertyName("source_url")]
     public required string SourceUrl { get; init; }
 
+    /// <summary>
+    /// Mlx for a model in Apple's MLX format, whose SourceURL is its repository's page (#1709, contract 1.201); empty for a GGUF file.
+    /// </summary>
+    [JsonPropertyName("format")]
+    public string? Format { get; init; }
+
     [JsonPropertyName("size_bytes")]
     public long? SizeBytes { get; init; }
 
@@ -5112,7 +6381,7 @@ public sealed record StoreModel
 }
 
 /// <summary>
-/// A Hugging Face browse-all hit (GGUF filtered).
+/// A Hugging Face browse-all hit, a GGUF file or, on a Mac that runs them, a model in Apple's MLX format (#1709).
 /// </summary>
 public sealed record BrowseModel
 {
@@ -5133,6 +6402,12 @@ public sealed record BrowseModel
 
     [JsonPropertyName("source_url")]
     public required string SourceUrl { get; init; }
+
+    /// <summary>
+    /// Mlx for a model in Apple's MLX format, whose SourceURL is its repository's page (#1709, contract 1.201); empty for a GGUF file.
+    /// </summary>
+    [JsonPropertyName("format")]
+    public string? Format { get; init; }
 
     [JsonPropertyName("size_bytes")]
     public long? SizeBytes { get; init; }
@@ -5160,6 +6435,12 @@ public sealed record URLPreview
 
     [JsonPropertyName("filename")]
     public required string Filename { get; init; }
+
+    /// <summary>
+    /// Gguf, or mlx for a model in Apple's MLX format, whose Filename is its repository's name (#1709, contract 1.201).
+    /// </summary>
+    [JsonPropertyName("format")]
+    public required string Format { get; init; }
 
     /// <summary>
     /// The model file's size, and ProjectorBytes its vision projector's, both from the repository; 0 when it didn't say.
@@ -5193,18 +6474,30 @@ public sealed record URLPreview
 }
 
 /// <summary>
-/// A GGUF model another local AI app already downloaded on this computer, which can be added without downloading it again (#467).
+/// A model another local AI app already downloaded on this computer, which can be added without downloading it again (#467).
 /// </summary>
 public sealed record FoundModel
 {
     /// <summary>
-    /// Lmstudio, ollama, llamacpp, or gpt4all; toskar is a file put in Toskar's own models folder by hand (#763).
+    /// Lmstudio, ollama, llamacpp, gpt4all, or huggingface, whose cache mlx-lm downloads to; toskar is a file put in Toskar's own models folder by hand (#763).
     /// </summary>
     [JsonPropertyName("app")]
     public required string App { get; init; }
 
     /// <summary>
-    /// The file; an Ollama model is its blob, named by digest.
+    /// Gguf, or mlx for a model in Apple's format (#72, contract 1.169).
+    /// </summary>
+    [JsonPropertyName("format")]
+    public required string Format { get; init; }
+
+    /// <summary>
+    /// Why the model can't run on this computer, as an error code: MLX_NEEDS_MAC, MLX_ARCHITECTURE, or MLX_SANDBOXED (contract 1.169). Missing when it can.
+    /// </summary>
+    [JsonPropertyName("unsupported")]
+    public string? Unsupported { get; init; }
+
+    /// <summary>
+    /// The file, or an MLX model's folder; an Ollama model is its blob, named by digest.
     /// </summary>
     [JsonPropertyName("path")]
     public required string Path { get; init; }
@@ -5567,6 +6860,12 @@ public sealed record AutomationDetail
     public AutomationDetailSay? Say { get; init; }
 
     /// <summary>
+    /// Tells about animals its one camera sees (#1508, contract 1.165). Needs a device trigger, the camera's motion: each change starts a look by a model on this computer, and only an animal in animals starts a run, with its picture. animals are bear, moose, mountain_lion, wolf, boar, deer, coyote, fox, raccoon, dog and cat, or any alone; an empty list is bear, moose and deer. Only an Admin or the Owner sets it.
+    /// </summary>
+    [JsonPropertyName("alert")]
+    public AutomationDetailAlert? Alert { get; init; }
+
+    /// <summary>
     /// Calls the automation may make on its own (#586), such as Home Assistant's light.turn_on on light.porch. A call that matches one runs without asking, even in a run a trigger started; other calls that change things are skipped. Each argument listed must equal the call's, ignoring case; a Home Assistant action names its service and entity_id. At most 20. On update, an empty list removes them.
     /// </summary>
     [JsonPropertyName("actions")]
@@ -5618,6 +6917,18 @@ public sealed record AutomationDetail
     public JsonObject? LastErrorDetails { get; init; }
 
     /// <summary>
+    /// Why nothing can start it now, such as its plugin being turned off (#587, contract 1.212).
+    /// </summary>
+    [JsonPropertyName("trigger_error")]
+    public string? TriggerError { get; init; }
+
+    [JsonPropertyName("trigger_error_code")]
+    public string? TriggerErrorCode { get; init; }
+
+    [JsonPropertyName("trigger_error_details")]
+    public JsonObject? TriggerErrorDetails { get; init; }
+
+    /// <summary>
     /// `last_status` and LastResult summarize the newest occurrence. List fills them.
     /// </summary>
     [JsonPropertyName("last_status")]
@@ -5634,6 +6945,393 @@ public sealed record AutomationDetail
     /// </summary>
     [JsonPropertyName("history_more")]
     public required bool HistoryMore { get; init; }
+}
+
+/// <summary>
+/// What Toskar did over a range of days (#344, contract 1.187).
+/// </summary>
+public sealed record Dashboard
+{
+    /// <summary>
+    /// Known values: `today`, `7d`, `30d`, `90d`; others may be added.
+    /// </summary>
+    [JsonPropertyName("range")]
+    public required string Range { get; init; }
+
+    [JsonPropertyName("from")]
+    public required string From { get; init; }
+
+    [JsonPropertyName("to")]
+    public required string To { get; init; }
+
+    [JsonPropertyName("totals")]
+    public required DashboardTotals Totals { get; init; }
+
+    [JsonPropertyName("before")]
+    public DashboardTotals? Before { get; init; }
+
+    [JsonPropertyName("days")]
+    public required List<DashboardDay> Days { get; init; }
+
+    [JsonPropertyName("models")]
+    public required List<DashboardModel> Models { get; init; }
+
+    [JsonPropertyName("apps")]
+    public required List<DashboardApp> Apps { get; init; }
+
+    [JsonPropertyName("automations")]
+    public required DashboardAutomations Automations { get; init; }
+}
+
+/// <summary>
+/// Counts over some days. online are the requests that sent something off the person's own computers, and external those a server outside Toskar answered. The averages are absent when nothing was measured.
+/// </summary>
+public sealed record DashboardTotals
+{
+    [JsonPropertyName("requests")]
+    public required long Requests { get; init; }
+
+    [JsonPropertyName("failed")]
+    public required long Failed { get; init; }
+
+    [JsonPropertyName("online")]
+    public required long Online { get; init; }
+
+    [JsonPropertyName("external")]
+    public required long External { get; init; }
+
+    [JsonPropertyName("completion_tokens")]
+    public required long CompletionTokens { get; init; }
+
+    [JsonPropertyName("tok_per_sec")]
+    public double? TokPerSec { get; init; }
+
+    [JsonPropertyName("first_token_ms")]
+    public double? FirstTokenMs { get; init; }
+}
+
+/// <summary>
+/// One day's requests, by where they came from.
+/// </summary>
+public sealed record DashboardDay
+{
+    [JsonPropertyName("day")]
+    public required string Day { get; init; }
+
+    [JsonPropertyName("chat")]
+    public required long Chat { get; init; }
+
+    [JsonPropertyName("automations")]
+    public required long Automations { get; init; }
+
+    [JsonPropertyName("apps")]
+    public required long Apps { get; init; }
+
+    [JsonPropertyName("portals")]
+    public required long Portals { get; init; }
+
+    [JsonPropertyName("completion_tokens")]
+    public required long CompletionTokens { get; init; }
+
+    [JsonPropertyName("tok_per_sec")]
+    public double? TokPerSec { get; init; }
+
+    [JsonPropertyName("first_token_ms")]
+    public double? FirstTokenMs { get; init; }
+}
+
+/// <summary>
+/// How much a model was used.
+/// </summary>
+public sealed record DashboardModel
+{
+    [JsonPropertyName("id")]
+    public required string Id { get; init; }
+
+    [JsonPropertyName("name")]
+    public required string Name { get; init; }
+
+    [JsonPropertyName("requests")]
+    public required long Requests { get; init; }
+
+    [JsonPropertyName("completion_tokens")]
+    public required long CompletionTokens { get; init; }
+
+    [JsonPropertyName("tok_per_sec")]
+    public double? TokPerSec { get; init; }
+}
+
+/// <summary>
+/// How much an API key asked. name is absent for a key that is gone.
+/// </summary>
+public sealed record DashboardApp
+{
+    [JsonPropertyName("id")]
+    public required string Id { get; init; }
+
+    [JsonPropertyName("name")]
+    public string? Name { get; init; }
+
+    [JsonPropertyName("requests")]
+    public required long Requests { get; init; }
+}
+
+/// <summary>
+/// Everyone's automation runs in the range, and the asking person's own automations that run next or whose last run failed.
+/// </summary>
+public sealed record DashboardAutomations
+{
+    [JsonPropertyName("runs")]
+    public required long Runs { get; init; }
+
+    [JsonPropertyName("failed")]
+    public required long Failed { get; init; }
+
+    [JsonPropertyName("next")]
+    public required List<DashboardAutomation> Next { get; init; }
+
+    [JsonPropertyName("failing")]
+    public required List<DashboardAutomation> Failing { get; init; }
+}
+
+/// <summary>
+/// One automation, with why its last run failed.
+/// </summary>
+public sealed record DashboardAutomation
+{
+    [JsonPropertyName("id")]
+    public required string Id { get; init; }
+
+    [JsonPropertyName("name")]
+    public required string Name { get; init; }
+
+    [JsonPropertyName("next_run_at")]
+    public DateTimeOffset? NextRunAt { get; init; }
+
+    [JsonPropertyName("last_run_at")]
+    public DateTimeOffset? LastRunAt { get; init; }
+
+    [JsonPropertyName("error")]
+    public string? Error { get; init; }
+
+    [JsonPropertyName("error_code")]
+    public string? ErrorCode { get; init; }
+
+    [JsonPropertyName("error_details")]
+    public JsonObject? ErrorDetails { get; init; }
+}
+
+/// <summary>
+/// One of a person's own encrypted notes, checklists, or tables (#453, contract 1.188).
+/// </summary>
+public sealed record PrivateItem
+{
+    [JsonPropertyName("id")]
+    public required string Id { get; init; }
+
+    /// <summary>
+    /// Known values: `note`, `checklist`, `table`; others may be added.
+    /// </summary>
+    [JsonPropertyName("kind")]
+    public required string Kind { get; init; }
+
+    [JsonPropertyName("title")]
+    public required string Title { get; init; }
+
+    [JsonPropertyName("text")]
+    public string? Text { get; init; }
+
+    [JsonPropertyName("entries")]
+    public required List<PrivateEntry> Entries { get; init; }
+
+    [JsonPropertyName("pinned")]
+    public required bool Pinned { get; init; }
+
+    /// <summary>
+    /// The words its person sorts it by (contract 1.203).
+    /// </summary>
+    [JsonPropertyName("tags")]
+    public required List<string> Tags { get; init; }
+
+    /// <summary>
+    /// A table's rows, all as long as the first, which names the columns (contract 1.204).
+    /// </summary>
+    [JsonPropertyName("rows")]
+    public List<List<string>>? Rows { get; init; }
+
+    [JsonPropertyName("created_at")]
+    public required DateTimeOffset CreatedAt { get; init; }
+
+    [JsonPropertyName("updated_at")]
+    public required DateTimeOffset UpdatedAt { get; init; }
+}
+
+/// <summary>
+/// One line of a private checklist.
+/// </summary>
+public sealed record PrivateEntry
+{
+    [JsonPropertyName("text")]
+    public required string Text { get; init; }
+
+    [JsonPropertyName("done")]
+    public required bool Done { get; init; }
+}
+
+/// <summary>
+/// A private item to keep, or what one becomes.
+/// </summary>
+public sealed record PrivateItemInput
+{
+    /// <summary>
+    /// Known values: `note`, `checklist`, `table`; others may be added.
+    /// </summary>
+    [JsonPropertyName("kind")]
+    public required string Kind { get; init; }
+
+    [JsonPropertyName("title")]
+    public string? Title { get; init; }
+
+    [JsonPropertyName("text")]
+    public string? Text { get; init; }
+
+    [JsonPropertyName("entries")]
+    public List<PrivateEntry>? Entries { get; init; }
+
+    [JsonPropertyName("pinned")]
+    public bool? Pinned { get; init; }
+
+    /// <summary>
+    /// Up to 10, of up to 40 characters each. Left out, a changed item keeps its own (contract 1.203).
+    /// </summary>
+    [JsonPropertyName("tags")]
+    public List<string>? Tags { get; init; }
+
+    /// <summary>
+    /// A table's rows, the first naming the columns: up to 200, of up to 12 cells of up to 200 characters. Empty rows and columns are dropped. Left out, a changed table keeps its own (contract 1.204).
+    /// </summary>
+    [JsonPropertyName("rows")]
+    public List<List<string>>? Rows { get; init; }
+}
+
+/// <summary>
+/// Whether a passphrase locks a person's private items, and whether they are locked now.
+/// </summary>
+public sealed record PrivateStatus
+{
+    [JsonPropertyName("passphrase")]
+    public required bool Passphrase { get; init; }
+
+    [JsonPropertyName("locked")]
+    public required bool Locked { get; init; }
+}
+
+/// <summary>
+/// The code that opens the items when the passphrase is lost. It is shown once.
+/// </summary>
+public sealed record PrivateRecovery
+{
+    [JsonPropertyName("recovery_code")]
+    public required string RecoveryCode { get; init; }
+}
+
+/// <summary>
+/// How many private items were deleted.
+/// </summary>
+public sealed record PrivateDeleted
+{
+    [JsonPropertyName("deleted")]
+    public required long Deleted { get; init; }
+}
+
+/// <summary>
+/// The cameras that can tell about animals they see (#1508, contract 1.165).
+/// </summary>
+public sealed record AnimalAlerts
+{
+    [JsonPropertyName("cameras")]
+    public required List<AnimalCamera> Cameras { get; init; }
+
+    /// <summary>
+    /// The animals an alert can be for, besides any
+    /// </summary>
+    [JsonPropertyName("animals")]
+    public required List<string> Animals { get; init; }
+
+    /// <summary>
+    /// The animals a new alert is for
+    /// </summary>
+    [JsonPropertyName("default")]
+    public required List<string> Default { get; init; }
+
+    [JsonPropertyName("model")]
+    public AnimalModel? Model { get; init; }
+}
+
+/// <summary>
+/// A camera that notices motion, and its alert.
+/// </summary>
+public sealed record AnimalCamera
+{
+    [JsonPropertyName("connector")]
+    public required string Connector { get; init; }
+
+    [JsonPropertyName("device")]
+    public required string Device { get; init; }
+
+    [JsonPropertyName("name")]
+    public required string Name { get; init; }
+
+    [JsonPropertyName("enabled")]
+    public required bool Enabled { get; init; }
+
+    [JsonPropertyName("animals")]
+    public required List<string> Animals { get; init; }
+
+    /// <summary>
+    /// The alert's automation, once it has been turned on
+    /// </summary>
+    [JsonPropertyName("automation_id")]
+    public string? AutomationId { get; init; }
+}
+
+/// <summary>
+/// The model that looks at the pictures. Absent with no cameras.
+/// </summary>
+public sealed record AnimalModel
+{
+    [JsonPropertyName("id")]
+    public string? Id { get; init; }
+
+    [JsonPropertyName("name")]
+    public string? Name { get; init; }
+
+    [JsonPropertyName("size_bytes")]
+    public long? SizeBytes { get; init; }
+
+    /// <summary>
+    /// ready, missing (turning an alert on downloads it), downloading, or none, when no model that can see fits this computer Known values: `ready`, `missing`, `downloading`, `none`; others may be added.
+    /// </summary>
+    [JsonPropertyName("state")]
+    public required string State { get; init; }
+}
+
+/// <summary>
+/// Turns a camera's alert on or off. Animals left out stay as they are, or are bear, moose and deer for a new alert.
+/// </summary>
+public sealed record AnimalAlertSet
+{
+    [JsonPropertyName("connector")]
+    public required string Connector { get; init; }
+
+    [JsonPropertyName("device")]
+    public required string Device { get; init; }
+
+    [JsonPropertyName("enabled")]
+    public required bool Enabled { get; init; }
+
+    [JsonPropertyName("animals")]
+    public List<string>? Animals { get; init; }
 }
 
 /// <summary>
@@ -5709,6 +7407,12 @@ public sealed record AutomationRequest
     /// </summary>
     [JsonPropertyName("say")]
     public AutomationRequestSay? Say { get; init; }
+
+    /// <summary>
+    /// Animals to tell about, for a request about what a camera sees (#1508, contract 1.165)
+    /// </summary>
+    [JsonPropertyName("alert")]
+    public AutomationRequestAlert? Alert { get; init; }
 }
 
 /// <summary>
@@ -5793,6 +7497,12 @@ public sealed record AutomationRunInfo
     /// </summary>
     [JsonPropertyName("saved_file")]
     public string? SavedFile { get; init; }
+
+    /// <summary>
+    /// The artifact with the picture its result is about, such as the animal a camera saw (#1508, contract 1.165).
+    /// </summary>
+    [JsonPropertyName("picture_id")]
+    public string? PictureId { get; init; }
 }
 
 /// <summary>
@@ -5931,6 +7641,99 @@ public sealed record ConnectorStatus
     /// </summary>
     [JsonPropertyName("helper")]
     public ConnectorStatusHelper? Helper { get; init; }
+
+    /// <summary>
+    /// Reolink cameras with an address of their own beside this connection's (#1476).
+    /// </summary>
+    [JsonPropertyName("cameras")]
+    public List<ConnectorStatusCameras>? Cameras { get; init; }
+}
+
+/// <summary>
+/// A camera that turns, and how it can (#1476, contract 1.166).
+/// </summary>
+public sealed record CameraMotion
+{
+    /// <summary>
+    /// Such as camera@4
+    /// </summary>
+    [JsonPropertyName("device")]
+    public required string Device { get; init; }
+
+    [JsonPropertyName("name")]
+    public required string Name { get; init; }
+
+    /// <summary>
+    /// Turns left and right
+    /// </summary>
+    [JsonPropertyName("pan")]
+    public required bool Pan { get; init; }
+
+    /// <summary>
+    /// Turns up and down
+    /// </summary>
+    [JsonPropertyName("tilt")]
+    public required bool Tilt { get; init; }
+
+    [JsonPropertyName("zoom")]
+    public required bool Zoom { get; init; }
+
+    /// <summary>
+    /// Those saved in the camera, by Toskar or the Reolink app
+    /// </summary>
+    [JsonPropertyName("positions")]
+    public required List<CameraMotionPositions> Positions { get; init; }
+
+    [JsonPropertyName("can_save")]
+    public required bool CanSave { get; init; }
+
+    /// <summary>
+    /// Whether it turns by itself after a person, animal or vehicle; missing for a camera that can't.
+    /// </summary>
+    [JsonPropertyName("follows")]
+    public bool? Follows { get; init; }
+}
+
+public sealed record CameraMotions
+{
+    [JsonPropertyName("cameras")]
+    public required List<CameraMotion> Cameras { get; init; }
+}
+
+/// <summary>
+/// One thing for a camera to do: send one of step, position, save, forget and follow (#1476, contract 1.166).
+/// </summary>
+public sealed record CameraMoveInput
+{
+    [JsonPropertyName("device")]
+    public required string Device { get; init; }
+
+    /// <summary>
+    /// Known values: `left`, `right`, `up`, `down`, `closer`, `wider`; others may be added.
+    /// </summary>
+    [JsonPropertyName("step")]
+    public string? Step { get; init; }
+
+    /// <summary>
+    /// The saved position to turn to
+    /// </summary>
+    [JsonPropertyName("position")]
+    public long? Position { get; init; }
+
+    /// <summary>
+    /// The name to save where it points now as
+    /// </summary>
+    [JsonPropertyName("save")]
+    public string? Save { get; init; }
+
+    /// <summary>
+    /// The saved position to remove
+    /// </summary>
+    [JsonPropertyName("forget")]
+    public long? Forget { get; init; }
+
+    [JsonPropertyName("follow")]
+    public bool? Follow { get; init; }
 }
 
 /// <summary>
@@ -5970,6 +7773,57 @@ public sealed record DiagnosticsReport
     /// </summary>
     [JsonPropertyName("log")]
     public List<string>? Log { get; init; }
+}
+
+/// <summary>
+/// Whether Toskar stopped unexpectedly before this start.
+/// </summary>
+public sealed record LastStop
+{
+    [JsonPropertyName("stop")]
+    public UnexpectedStop? Stop { get; init; }
+}
+
+/// <summary>
+/// One unexpected stop. All its text is scrubbed.
+/// </summary>
+public sealed record UnexpectedStop
+{
+    /// <summary>
+    /// When it stopped, or the last the log heard of it.
+    /// </summary>
+    [JsonPropertyName("at")]
+    public required DateTimeOffset At { get; init; }
+
+    /// <summary>
+    /// crashed is an error in Toskar itself; killed is a stop from outside. Known values: `crashed`, `killed`; others may be added.
+    /// </summary>
+    [JsonPropertyName("kind")]
+    public required string Kind { get; init; }
+
+    /// <summary>
+    /// The Toskar that stopped.
+    /// </summary>
+    [JsonPropertyName("version")]
+    public string? Version { get; init; }
+
+    /// <summary>
+    /// A crash's first line.
+    /// </summary>
+    [JsonPropertyName("reason")]
+    public string? Reason { get; init; }
+
+    /// <summary>
+    /// The last lines before it stopped, at every level.
+    /// </summary>
+    [JsonPropertyName("log")]
+    public List<string>? Log { get; init; }
+
+    /// <summary>
+    /// Where in Toskar it crashed.
+    /// </summary>
+    [JsonPropertyName("trace")]
+    public List<string>? Trace { get; init; }
 }
 
 /// <summary>
@@ -6156,6 +8010,297 @@ public sealed record LogFile
 }
 
 /// <summary>
+/// One page of a search in the plugin directory (#587, contract 1.217).
+/// </summary>
+public sealed record PluginDirectory
+{
+    [JsonPropertyName("plugins")]
+    public required List<DirectoryPlugin> Plugins { get; init; }
+
+    /// <summary>
+    /// How many match and run on this kind of computer
+    /// </summary>
+    [JsonPropertyName("total")]
+    public required long Total { get; init; }
+
+    /// <summary>
+    /// When toskar.ai last wrote the list
+    /// </summary>
+    [JsonPropertyName("updated")]
+    public string? Updated { get; init; }
+
+    /// <summary>
+    /// The list couldn't be read just now; this is the kept copy
+    /// </summary>
+    [JsonPropertyName("stale")]
+    public bool? Stale { get; init; }
+}
+
+/// <summary>
+/// A plugin of the Official MCP Registry (#587, contract 1.217).
+/// </summary>
+public sealed record DirectoryPlugin
+{
+    /// <summary>
+    /// Its name in the registry, which checked who owns the part before the slash
+    /// </summary>
+    [JsonPropertyName("name")]
+    public required string Name { get; init; }
+
+    [JsonPropertyName("title")]
+    public required string Title { get; init; }
+
+    [JsonPropertyName("description")]
+    public required string Description { get; init; }
+
+    [JsonPropertyName("version")]
+    public required string Version { get; init; }
+
+    /// <summary>
+    /// The day this version was listed, such as 2026-12-23
+    /// </summary>
+    [JsonPropertyName("published")]
+    public string? Published { get; init; }
+
+    [JsonPropertyName("website")]
+    public string? Website { get; init; }
+
+    [JsonPropertyName("repository")]
+    public string? Repository { get; init; }
+
+    /// <summary>
+    /// How often its files were downloaded from GitHub, when known
+    /// </summary>
+    [JsonPropertyName("downloads")]
+    public long? Downloads { get; init; }
+
+    /// <summary>
+    /// Toskar's makers looked at this version
+    /// </summary>
+    [JsonPropertyName("reviewed")]
+    public bool? Reviewed { get; init; }
+
+    /// <summary>
+    /// This version is installed here
+    /// </summary>
+    [JsonPropertyName("installed")]
+    public bool? Installed { get; init; }
+}
+
+/// <summary>
+/// What an MCP bundle's file says about itself, before anything of it runs (#587, contract 1.210).
+/// </summary>
+public sealed record MCPBundle
+{
+    /// <summary>
+    /// The file's SHA-256. Give it as bundle to add the file.
+    /// </summary>
+    [JsonPropertyName("id")]
+    public required string Id { get; init; }
+
+    [JsonPropertyName("name")]
+    public required string Name { get; init; }
+
+    [JsonPropertyName("version")]
+    public required string Version { get; init; }
+
+    [JsonPropertyName("description")]
+    public string? Description { get; init; }
+
+    [JsonPropertyName("author")]
+    public string? Author { get; init; }
+
+    [JsonPropertyName("homepage")]
+    public string? Homepage { get; init; }
+
+    /// <summary>
+    /// The settings it asks for, in the form's order.
+    /// </summary>
+    [JsonPropertyName("fields")]
+    public required List<MCPBundleFields> Fields { get; init; }
+
+    [JsonPropertyName("tools")]
+    public required List<MCPBundleTools> Tools { get; init; }
+
+    /// <summary>
+    /// The rules here don't let it be added: listed is one that isn't on the list. Its id is the fingerprint to list (contract 1.215). Known values: `off`, `listed`; others may be added.
+    /// </summary>
+    [JsonPropertyName("blocked")]
+    public string? Blocked { get; init; }
+
+    /// <summary>
+    /// A program it needs that is not installed, such as Node.js.
+    /// </summary>
+    [JsonPropertyName("missing")]
+    public string? Missing { get; init; }
+
+    /// <summary>
+    /// The version of it that is already here. Its settings are the fields' defaults (contract 1.213).
+    /// </summary>
+    [JsonPropertyName("installed")]
+    public string? Installed { get; init; }
+
+    /// <summary>
+    /// What its signature amounts to: unknown is one nobody this computer trusts vouches for, and expired one whose certificate has ended since (contract 1.214). Known values: `none`, `unknown`, `signed`, `expired`; others may be added.
+    /// </summary>
+    [JsonPropertyName("signature")]
+    public required string Signature { get; init; }
+
+    /// <summary>
+    /// Who signed it, when signature is signed or expired (contract 1.214).
+    /// </summary>
+    [JsonPropertyName("publisher")]
+    public string? Publisher { get; init; }
+
+    /// <summary>
+    /// The authority that vouches for publisher (contract 1.214).
+    /// </summary>
+    [JsonPropertyName("issuer")]
+    public string? Issuer { get; init; }
+
+    /// <summary>
+    /// Who signed the installed version, when this file isn't signed by them (contract 1.214).
+    /// </summary>
+    [JsonPropertyName("installed_publisher")]
+    public string? InstalledPublisher { get; init; }
+
+    /// <summary>
+    /// Who made that one, when it is someone else (contract 1.213).
+    /// </summary>
+    [JsonPropertyName("installed_author")]
+    public string? InstalledAuthor { get; init; }
+
+    /// <summary>
+    /// What of network the installed version didn't ask for (contract 1.213).
+    /// </summary>
+    [JsonPropertyName("new_network")]
+    public List<string>? NewNetwork { get; init; }
+
+    /// <summary>
+    /// What the installed version may reach, when the file doesn't say what it needs (contract 1.213).
+    /// </summary>
+    [JsonPropertyName("reaches")]
+    public List<string>? Reaches { get; init; }
+
+    /// <summary>
+    /// Whether it will run in a sandbox: missing is a computer that could and lacks bubblewrap (contract 1.211). Known values: `on`, `missing`, `off`; others may be added.
+    /// </summary>
+    [JsonPropertyName("sandbox")]
+    public required string Sandbox { get; init; }
+
+    /// <summary>
+    /// What it asks to reach: hosts, * for any site, or a setting's label in braces. Left out when the file doesn't say (contract 1.211).
+    /// </summary>
+    [JsonPropertyName("network")]
+    public List<string>? Network { get; init; }
+
+    /// <summary>
+    /// The folder and file settings it may use, by label (contract 1.211).
+    /// </summary>
+    [JsonPropertyName("folders")]
+    public required List<MCPBundleFolders> Folders { get; init; }
+}
+
+/// <summary>
+/// What an MCP tool answered, as the Model Context Protocol has it.
+/// </summary>
+public sealed record MCPToolResult
+{
+    [JsonPropertyName("content")]
+    public List<JsonObject>? Content { get; init; }
+
+    [JsonPropertyName("structuredContent")]
+    public JsonObject? StructuredContent { get; init; }
+
+    [JsonPropertyName("isError")]
+    public bool? IsError { get; init; }
+}
+
+/// <summary>
+/// What an MCP resource holds, as the Model Context Protocol has it.
+/// </summary>
+public sealed record MCPResourceResult
+{
+    [JsonPropertyName("contents")]
+    public required List<JsonObject> Contents { get; init; }
+}
+
+/// <summary>
+/// A page a tool answered with, to show in a frame (#587, contract 1.216).
+/// </summary>
+public sealed record ToolPage
+{
+    [JsonPropertyName("id")]
+    public required string Id { get; init; }
+
+    [JsonPropertyName("source")]
+    public required string Source { get; init; }
+
+    [JsonPropertyName("tool")]
+    public required string Tool { get; init; }
+
+    [JsonPropertyName("title")]
+    public required string Title { get; init; }
+
+    /// <summary>
+    /// The tool's arguments.
+    /// </summary>
+    [JsonPropertyName("args")]
+    public required JsonObject Args { get; init; }
+
+    /// <summary>
+    /// Its answer, an MCP tool result.
+    /// </summary>
+    [JsonPropertyName("result")]
+    public required JsonObject Result { get; init; }
+
+    /// <summary>
+    /// The page's address, good for ten minutes. It holds code from the source, so show it only in a frame with sandbox="allow-scripts allow-forms".
+    /// </summary>
+    [JsonPropertyName("frame")]
+    public required string Frame { get; init; }
+
+    /// <summary>
+    /// Whether the page asks for a border; left out when it doesn't say.
+    /// </summary>
+    [JsonPropertyName("border")]
+    public bool? Border { get; init; }
+}
+
+/// <summary>
+/// Which plugins, sources installed from an MCP bundle, may run on this computer. They bind Admins too (contract 1.215).
+/// </summary>
+public sealed record PluginRules
+{
+    /// <summary>
+    /// Known values: `any`, `listed`, `off`; others may be added.
+    /// </summary>
+    [JsonPropertyName("mode")]
+    public required string Mode { get; init; }
+
+    /// <summary>
+    /// What may run while mode is listed: publishers of signed plugins, by name, and files, by their SHA-256.
+    /// </summary>
+    [JsonPropertyName("allowed")]
+    public required List<string> Allowed { get; init; }
+
+    /// <summary>
+    /// Set where Toskar is deployed, with TOSKAR_PLUGINS, so it can't be changed.
+    /// </summary>
+    [JsonPropertyName("fixed")]
+    public bool? Fixed { get; init; }
+
+    /// <summary>
+    /// Who changed it last.
+    /// </summary>
+    [JsonPropertyName("by")]
+    public string? By { get; init; }
+
+    [JsonPropertyName("at")]
+    public DateTimeOffset? At { get; init; }
+}
+
+/// <summary>
 /// What may be shown about a source: never a secret value.
 /// </summary>
 public sealed record MCPServer
@@ -6171,6 +8316,12 @@ public sealed record MCPServer
 
     [JsonPropertyName("preset")]
     public string? Preset { get; init; }
+
+    /// <summary>
+    /// Set for a source installed from an MCP bundle (contract 1.210).
+    /// </summary>
+    [JsonPropertyName("plugin")]
+    public MCPServerPlugin? Plugin { get; init; }
 
     /// <summary>
     /// "local" for a program on this computer, "remote" for a web address.
@@ -6250,6 +8401,12 @@ public sealed record MCPServer
     [JsonPropertyName("has_prompts")]
     public required bool HasPrompts { get; init; }
 
+    /// <summary>
+    /// What it can say happened, which an automation can wait for (#587, contract 1.212).
+    /// </summary>
+    [JsonPropertyName("events")]
+    public List<MCPServerEvents>? Events { get; init; }
+
     [JsonPropertyName("tools")]
     public required List<MCPServerTools> Tools { get; init; }
 
@@ -6318,6 +8475,12 @@ public sealed record News
     /// </summary>
     [JsonPropertyName("stale")]
     public bool? Stale { get; init; }
+
+    /// <summary>
+    /// How translating into `language` goes: working, ask again for more; failed, the rest stays in English for now; done. Left out for English (contract 1.196). Known values: `working`, `failed`, `done`; others may be added.
+    /// </summary>
+    [JsonPropertyName("translation")]
+    public string? Translation { get; init; }
 }
 
 /// <summary>
@@ -7258,6 +9421,12 @@ public sealed record MemoryList
     [JsonPropertyName("memories")]
     public required List<Memory> Memories { get; init; }
 
+    /// <summary>
+    /// The memory for everyone, which only Admins change (#1364, contract 1.173).
+    /// </summary>
+    [JsonPropertyName("everyone")]
+    public required List<Memory> Everyone { get; init; }
+
     [JsonPropertyName("categories")]
     public required List<string> Categories { get; init; }
 }
@@ -7515,6 +9684,42 @@ public sealed record OpenAIModel
     /// </summary>
     [JsonPropertyName("owned_by")]
     public required string OwnedBy { get; init; }
+
+    /// <summary>
+    /// true for a raw:&lt;model&gt; that takes a suffix on /v1/completions, for an editor's autocomplete (#1119, contract 1.172); left out otherwise
+    /// </summary>
+    [JsonPropertyName("fill_in_the_middle")]
+    public bool? FillInTheMiddle { get; init; }
+}
+
+/// <summary>
+/// An OpenAI text completion.
+/// </summary>
+public sealed record OpenAICompletion
+{
+    [JsonPropertyName("id")]
+    public required string Id { get; init; }
+
+    /// <summary>
+    /// Known values: `text_completion`; others may be added.
+    /// </summary>
+    [JsonPropertyName("object")]
+    public required string Object { get; init; }
+
+    [JsonPropertyName("created")]
+    public required long Created { get; init; }
+
+    /// <summary>
+    /// raw:&lt;model id&gt;, as asked
+    /// </summary>
+    [JsonPropertyName("model")]
+    public required string Model { get; init; }
+
+    [JsonPropertyName("choices")]
+    public required List<OpenAICompletionChoices> Choices { get; init; }
+
+    [JsonPropertyName("usage")]
+    public OpenAICompletionUsage? Usage { get; init; }
 }
 
 public sealed record OpenAIModelList
@@ -7646,6 +9851,12 @@ public sealed record ModelFit
     public bool? TokPerSecMeasured { get; init; }
 
     /// <summary>
+    /// How many people with similar hardware shared the speed `est_tok_per_sec` is the median of; left out when it is from elsewhere (contract 1.200, #964).
+    /// </summary>
+    [JsonPropertyName("tok_per_sec_people")]
+    public long? TokPerSecPeople { get; init; }
+
+    /// <summary>
     /// `runtime_memory_low_bytes` and RuntimeMemoryHighBytes are a conservative range for weights, KV cache, and runtime buffers. They are not the file size alone.
     /// </summary>
     [JsonPropertyName("runtime_memory_low_bytes")]
@@ -7734,6 +9945,18 @@ public sealed record CategoryWinner
     /// </summary>
     [JsonPropertyName("community_chosen")]
     public bool? CommunityChosen { get; init; }
+}
+
+public sealed record SetAccessRecordRequest
+{
+    [JsonPropertyName("on")]
+    public required bool On { get; init; }
+
+    /// <summary>
+    /// 30 to 3650, or 0 to keep it all
+    /// </summary>
+    [JsonPropertyName("keep_days")]
+    public required long KeepDays { get; init; }
 }
 
 public sealed record CreateAPIKeyRequest
@@ -7838,6 +10061,15 @@ public sealed record SetBackupRequest
     public string? Passphrase { get; init; }
 }
 
+public sealed record ShareBenchmarkRequest
+{
+    /// <summary>
+    /// Empty for every model whose speeds can be compared.
+    /// </summary>
+    [JsonPropertyName("model_ids")]
+    public List<string>? ModelIds { get; init; }
+}
+
 public sealed record ChatRequest
 {
     [JsonPropertyName("conversation_id")]
@@ -7899,6 +10131,12 @@ public sealed record ChatRequest
 
     [JsonPropertyName("min_p")]
     public double? MinP { get; init; }
+
+    [JsonPropertyName("frequency_penalty")]
+    public double? FrequencyPenalty { get; init; }
+
+    [JsonPropertyName("presence_penalty")]
+    public double? PresencePenalty { get; init; }
 
     /// <summary>
     /// off asks a reasoning model to answer without thinking first, as reasoning_effort none does on /v1/chat/completions; on asks a model that answers first by default, such as Qwen 3.5, to think (#593); empty leaves it as the model does (#840, contract 1.61) Known values: `on`, `off`; others may be added.
@@ -7982,6 +10220,18 @@ public sealed record ChatRequest
     public bool? MakeRoom { get; init; }
 
     /// <summary>
+    /// Keep the turn to model_id (contract 1.180). When it can't answer now, such as while other answers hold the graphics card, the turn waits, up to an hour, and tries it again instead of answering with another model; chat.waiting_for_model events say so. In a saved chat it goes on when the connection closes, until POST /api/v1/chat/stop. Ignored with auto.
+    /// </summary>
+    [JsonPropertyName("wait_for_model")]
+    public bool? WaitForModel { get; init; }
+
+    /// <summary>
+    /// The app shows the private items an answer names in meta.private, read from /api/v1/private/items (contract 1.202, #453). Without it, an answer to a phone, car, watch or TV says they're in Toskar on the computer.
+    /// </summary>
+    [JsonPropertyName("private_cards")]
+    public bool? PrivateCards { get; init; }
+
+    /// <summary>
     /// The app's own functions, offered to the model as app.&lt;name&gt; for this turn only (contract 1.147, #1593). Needs stream. When the model calls one, the stream sends a tool_call event and the turn waits, up to 5 minutes, for POST /api/v1/chat/tool-results.
     /// </summary>
     [JsonPropertyName("client_tools")]
@@ -8019,12 +10269,39 @@ public sealed record SaveComfyWorkflowRequest
 
     [JsonPropertyName("inputs")]
     public ComfyWorkflowInputs? Inputs { get; init; }
+
+    /// <summary>
+    /// Left out or empty Known values: ``, `pictures`, `clips`; others may be added.
+    /// </summary>
+    [JsonPropertyName("use_for")]
+    public string? UseFor { get; init; }
 }
 
 public sealed record DetectComfyWorkflowRequest
 {
     [JsonPropertyName("graph")]
     public required JsonObject Graph { get; init; }
+}
+
+public sealed record UseComfyWorkflowRequest
+{
+    /// <summary>
+    /// Known values: ``, `pictures`, `clips`; others may be added.
+    /// </summary>
+    [JsonPropertyName("use_for")]
+    public required string UseFor { get; init; }
+}
+
+public sealed record AddReolinkCameraRequest
+{
+    [JsonPropertyName("values")]
+    public Dictionary<string, string>? Values { get; init; }
+}
+
+public sealed record UpdateReolinkCameraRequest
+{
+    [JsonPropertyName("values")]
+    public Dictionary<string, string>? Values { get; init; }
 }
 
 public sealed record ConnectServiceRequest
@@ -8085,6 +10362,42 @@ public sealed record UpdateConversationRequest
     /// </summary>
     [JsonPropertyName("project_id")]
     public string? ProjectId { get; init; }
+}
+
+public sealed record HandBackChatBrowserRequest
+{
+    /// <summary>
+    /// False when the person didn't do what Toskar asked
+    /// </summary>
+    [JsonPropertyName("done")]
+    public bool? Done { get; init; }
+}
+
+public sealed record CallPageToolRequest
+{
+    /// <summary>
+    /// The tool's name at its source.
+    /// </summary>
+    [JsonPropertyName("name")]
+    public required string Name { get; init; }
+
+    [JsonPropertyName("arguments")]
+    public JsonObject? Arguments { get; init; }
+}
+
+public sealed record ReadPageResourceRequest
+{
+    [JsonPropertyName("uri")]
+    public required string Uri { get; init; }
+}
+
+public sealed record ShareChatRequest
+{
+    /// <summary>
+    /// How many days from now the link lasts, also one the chat already has; 0 is until it's switched off (contract 1.221). Without it, a new link has no end and an existing one keeps its own.
+    /// </summary>
+    [JsonPropertyName("days")]
+    public long? Days { get; init; }
 }
 
 public sealed record EditConversationSummaryRequest
@@ -8264,10 +10577,64 @@ public sealed record PutLicenseRequest
     public string? Store { get; init; }
 }
 
+public sealed record CreateSharedListRequest
+{
+    /// <summary>
+    /// Up to 60 characters. Packing and Packing list are the same name.
+    /// </summary>
+    [JsonPropertyName("name")]
+    public required string Name { get; init; }
+}
+
+public sealed record AddSharedListItemRequest
+{
+    /// <summary>
+    /// Up to 200 characters.
+    /// </summary>
+    [JsonPropertyName("text")]
+    public required string Text { get; init; }
+}
+
+public sealed record UpdateSharedListItemRequest
+{
+    /// <summary>
+    /// Up to 200 characters.
+    /// </summary>
+    [JsonPropertyName("text")]
+    public string? Text { get; init; }
+
+    /// <summary>
+    /// True checks it off.
+    /// </summary>
+    [JsonPropertyName("done")]
+    public bool? Done { get; init; }
+}
+
+public sealed record ReadListedPluginRequest
+{
+    /// <summary>
+    /// Its name in the registry, such as io.github.ana/weather
+    /// </summary>
+    [JsonPropertyName("name")]
+    public required string Name { get; init; }
+}
+
 public sealed record ParseMCPRequest
 {
     [JsonPropertyName("text")]
     public string? Text { get; init; }
+}
+
+public sealed record SetPluginRulesRequest
+{
+    /// <summary>
+    /// Known values: `any`, `listed`, `off`; others may be added.
+    /// </summary>
+    [JsonPropertyName("mode")]
+    public required string Mode { get; init; }
+
+    [JsonPropertyName("allowed")]
+    public List<string>? Allowed { get; init; }
 }
 
 public sealed record AddMCPServerRequest
@@ -8280,6 +10647,24 @@ public sealed record AddMCPServerRequest
 
     [JsonPropertyName("import")]
     public AddMCPServerRequestImport? Import { get; init; }
+
+    /// <summary>
+    /// The id POST /api/v1/mcp/bundles gave a file (contract 1.210)
+    /// </summary>
+    [JsonPropertyName("bundle")]
+    public string? Bundle { get; init; }
+
+    /// <summary>
+    /// Lets the bundle replace the version of it that is installed, keeping its settings, policies, and data. The old version stays when the new one can't start (contract 1.213)
+    /// </summary>
+    [JsonPropertyName("update")]
+    public bool? Update { get; init; }
+
+    /// <summary>
+    /// For a bundle in a sandbox that doesn't say what it needs to reach, what it may: hosts, * for any site on the internet, or none (contract 1.211)
+    /// </summary>
+    [JsonPropertyName("network")]
+    public List<string>? Network { get; init; }
 
     [JsonPropertyName("values")]
     public Dictionary<string, string>? Values { get; init; }
@@ -8307,6 +10692,12 @@ public sealed record SignInMCPServerRequest
 {
     [JsonPropertyName("redirect_base")]
     public string? RedirectBase { get; init; }
+}
+
+public sealed record FinishMCPSignInRequest
+{
+    [JsonPropertyName("address")]
+    public required string Address { get; init; }
 }
 
 public sealed record AddCompanionDeviceRequest
@@ -8385,6 +10776,12 @@ public sealed record AddMemoryRequest
 
     [JsonPropertyName("category")]
     public string? Category { get; init; }
+
+    /// <summary>
+    /// Save it for everyone; Admins only (contract 1.173,
+    /// </summary>
+    [JsonPropertyName("everyone")]
+    public bool? Everyone { get; init; }
 }
 
 public sealed record SetMemoryLearningRequest
@@ -8418,12 +10815,18 @@ public sealed record UpdateMemoryRequest
     /// </summary>
     [JsonPropertyName("project_id")]
     public string? ProjectId { get; init; }
+
+    /// <summary>
+    /// True shares the memory with everyone, and false makes it the Admin's own (contract 1.173, #1364). One already there is kept instead, and that one is returned. Admins only, as is any change to a memory for everyone.
+    /// </summary>
+    [JsonPropertyName("everyone")]
+    public bool? Everyone { get; init; }
 }
 
 public sealed record ImportModelRequest
 {
     /// <summary>
-    /// An absolute path to a .gguf file on this computer
+    /// An absolute path to a .gguf file on this computer, or to an MLX model's folder, which is always used in place (#72)
     /// </summary>
     [JsonPropertyName("path")]
     public required string Path { get; init; }
@@ -8594,6 +10997,12 @@ public sealed record ClaimPairingRequest
     public required string Code { get; init; }
 }
 
+public sealed record UpdateNodeRequest
+{
+    [JsonPropertyName("wake_when_needed")]
+    public bool? WakeWhenNeeded { get; init; }
+}
+
 public sealed record ApprovePairingRequest
 {
     [JsonPropertyName("code")]
@@ -8705,6 +11114,33 @@ public sealed record SetRunRetentionRequest
     public long? RetentionDays { get; init; }
 }
 
+public sealed record SetNothingLeavesRequest
+{
+    [JsonPropertyName("on")]
+    public required bool On { get; init; }
+
+    [JsonPropertyName("allowed")]
+    public List<string>? Allowed { get; init; }
+}
+
+public sealed record DeletePrivateItemsRequest
+{
+    [JsonPropertyName("ids")]
+    public required List<string> Ids { get; init; }
+}
+
+public sealed record SetPrivatePassphraseRequest
+{
+    [JsonPropertyName("passphrase")]
+    public required string Passphrase { get; init; }
+}
+
+public sealed record UnlockPrivateRequest
+{
+    [JsonPropertyName("passphrase")]
+    public required string Passphrase { get; init; }
+}
+
 public sealed record SetRoleProfilesRequest
 {
     [JsonPropertyName("profiles")]
@@ -8739,6 +11175,12 @@ public sealed record AddProjectFileRequest
     /// </summary>
     [JsonPropertyName("content_base64")]
     public string? ContentBase64 { get; init; }
+}
+
+public sealed record ShareProjectRequest
+{
+    [JsonPropertyName("members")]
+    public required List<ShareProjectRequestMembers> Members { get; init; }
 }
 
 public sealed record SignInRequest
@@ -8873,7 +11315,7 @@ public sealed record DecideToolRequest
     public bool? Allow { get; init; }
 
     /// <summary>
-    /// Allow for the rest of the session
+    /// Allow for the rest of the chat; a click or typing in Toskar's browser, for its site alone (#1370)
     /// </summary>
     [JsonPropertyName("allow_session")]
     public bool? AllowSession { get; init; }
@@ -9143,6 +11585,18 @@ public sealed record OpenaiChatCompletionsRequest
     public double? MinP { get; init; }
 
     /// <summary>
+    /// Makes a word less likely each time the answer has used it; 0 or left out, the model's own (#454, contract 1.205)
+    /// </summary>
+    [JsonPropertyName("frequency_penalty")]
+    public double? FrequencyPenalty { get; init; }
+
+    /// <summary>
+    /// Makes a word less likely once the answer has used it; 0 or left out, the model's own (#454, contract 1.205)
+    /// </summary>
+    [JsonPropertyName("presence_penalty")]
+    public double? PresencePenalty { get; init; }
+
+    /// <summary>
     /// The most tokens each answer-writing call may use. Left out, the model's default.
     /// </summary>
     [JsonPropertyName("max_tokens")]
@@ -9180,6 +11634,45 @@ public sealed record OpenaiChatCompletionsRequest
 
     [JsonPropertyName("yggdrasil")]
     public AssistantOptions? Yggdrasil { get; init; }
+}
+
+public sealed record OpenaiCompletionsRequest
+{
+    /// <summary>
+    /// raw:&lt;model id&gt;
+    /// </summary>
+    [JsonPropertyName("model")]
+    public required string Model { get; init; }
+
+    /// <summary>
+    /// The text to go on from; a list may hold only one.
+    /// </summary>
+    [JsonPropertyName("prompt")]
+    public JsonNode? Prompt { get; init; }
+
+    /// <summary>
+    /// The text after the gap
+    /// </summary>
+    [JsonPropertyName("suffix")]
+    public string? Suffix { get; init; }
+
+    [JsonPropertyName("max_tokens")]
+    public long? MaxTokens { get; init; }
+
+    [JsonPropertyName("temperature")]
+    public double? Temperature { get; init; }
+
+    [JsonPropertyName("top_p")]
+    public double? TopP { get; init; }
+
+    [JsonPropertyName("stop")]
+    public JsonNode? Stop { get; init; }
+
+    [JsonPropertyName("stream")]
+    public bool? Stream { get; init; }
+
+    [JsonPropertyName("stream_options")]
+    public OpenaiCompletionsRequestStreamOptions? StreamOptions { get; init; }
 }
 
 public sealed record OpenaiEmbeddingsRequest
@@ -9426,6 +11919,84 @@ public sealed record VoiceSettingsNeeds
 
     [JsonPropertyName("size_bytes")]
     public long? SizeBytes { get; init; }
+}
+
+/// <summary>
+/// The last move to this computer since Toskar started
+/// </summary>
+public sealed record MoveStatusHere
+{
+    [JsonPropertyName("from")]
+    public required MoveComputer From { get; init; }
+
+    /// <summary>
+    /// Known values: `asking`, `models`, `data`, `restarting`, `refused`, `stopped`, `failed`; others may be added.
+    /// </summary>
+    [JsonPropertyName("status")]
+    public required string Status { get; init; }
+
+    [JsonPropertyName("error")]
+    public string? Error { get; init; }
+
+    /// <summary>
+    /// Of the models
+    /// </summary>
+    [JsonPropertyName("bytes_done")]
+    public required long BytesDone { get; init; }
+
+    [JsonPropertyName("bytes_total")]
+    public required long BytesTotal { get; init; }
+
+    /// <summary>
+    /// The file being copied
+    /// </summary>
+    [JsonPropertyName("current")]
+    public string? Current { get; init; }
+}
+
+/// <summary>
+/// A paired computer that asked for what this one has
+/// </summary>
+public sealed record MoveStatusAway
+{
+    [JsonPropertyName("to")]
+    public required MoveComputer To { get; init; }
+
+    [JsonPropertyName("asked_at")]
+    public required DateTimeOffset AskedAt { get; init; }
+
+    [JsonPropertyName("allowed")]
+    public required bool Allowed { get; init; }
+
+    /// <summary>
+    /// It is copying the chats, settings and the rest now, so nothing here can change (contract 1.176)
+    /// </summary>
+    [JsonPropertyName("handing")]
+    public bool? Handing { get; init; }
+}
+
+/// <summary>
+/// Where this computer's Toskar went, after it moved
+/// </summary>
+public sealed record MoveStatusMoved
+{
+    [JsonPropertyName("to")]
+    public required string To { get; init; }
+
+    [JsonPropertyName("at")]
+    public required DateTimeOffset At { get; init; }
+
+    /// <summary>
+    /// Where its data is kept on this computer
+    /// </summary>
+    [JsonPropertyName("folder")]
+    public required string Folder { get; init; }
+
+    /// <summary>
+    /// The size of the models it copied that are still here and not in use (contract 1.176)
+    /// </summary>
+    [JsonPropertyName("models_bytes")]
+    public long? ModelsBytes { get; init; }
 }
 
 public sealed record BackupStatusBackups
@@ -9698,6 +12269,138 @@ public sealed record ModelLanguages
     public required List<string> Sources { get; init; }
 }
 
+/// <summary>
+/// Also measure each model answering several requests at once (contract 1.167). With a sweep, no workload_ids means none, not all.
+/// </summary>
+public sealed record BenchmarkRequestSweep
+{
+    /// <summary>
+    /// Requests at once: 1, 2, 4, and 8 when empty.
+    /// </summary>
+    [JsonPropertyName("concurrency")]
+    public List<long>? Concurrency { get; init; }
+
+    /// <summary>
+    /// About how long each prompt is: 512, 4096, and 16384 when empty.
+    /// </summary>
+    [JsonPropertyName("prompt_tokens")]
+    public List<long>? PromptTokens { get; init; }
+}
+
+/// <summary>
+/// Also measure each model through one long chat (contract 1.180). As with a sweep, no workload_ids means none.
+/// </summary>
+public sealed record BenchmarkRequestSession
+{
+    /// <summary>
+    /// Messages the person sends; 24 when left out
+    /// </summary>
+    [JsonPropertyName("turns")]
+    public long? Turns { get; init; }
+}
+
+/// <summary>
+/// Which model a rating is about. Ratings of different formats, quantizations, runtimes, or backends are never combined.
+/// </summary>
+public sealed record BenchmarkSendsModel
+{
+    /// <summary>
+    /// The base model as a lower-case slug, the same whoever converted it
+    /// </summary>
+    [JsonPropertyName("id")]
+    public required string Id { get; init; }
+
+    [JsonPropertyName("format")]
+    public required string Format { get; init; }
+
+    [JsonPropertyName("quantization")]
+    public required string Quantization { get; init; }
+
+    [JsonPropertyName("runtime")]
+    public required string Runtime { get; init; }
+
+    [JsonPropertyName("backend")]
+    public required string Backend { get; init; }
+}
+
+/// <summary>
+/// A computer's class: never a name, serial, or address.
+/// </summary>
+public sealed record BenchmarkSendsHardware
+{
+    [JsonPropertyName("platform")]
+    public required string Platform { get; init; }
+
+    [JsonPropertyName("architecture")]
+    public required string Architecture { get; init; }
+
+    [JsonPropertyName("vendor")]
+    public required string Vendor { get; init; }
+
+    [JsonPropertyName("family")]
+    public required string Family { get; init; }
+
+    [JsonPropertyName("memory_type")]
+    public required string MemoryType { get; init; }
+
+    [JsonPropertyName("memory_bucket_gb")]
+    public required string MemoryBucketGb { get; init; }
+}
+
+/// <summary>
+/// The speed at one kind of question.
+/// </summary>
+public sealed record BenchmarkSendsResults
+{
+    /// <summary>
+    /// coding, writing, chat, reasoning, summarization, quick, long_prompt, or long_chat
+    /// </summary>
+    [JsonPropertyName("workload")]
+    public required string Workload { get; init; }
+
+    /// <summary>
+    /// How much the model read: 0-8k, 8-32k, 32-128k, or 128k+
+    /// </summary>
+    [JsonPropertyName("prompt_band")]
+    public required string PromptBand { get; init; }
+
+    [JsonPropertyName("window_band")]
+    public string? WindowBand { get; init; }
+
+    /// <summary>
+    /// How it guessed ahead: none, draft, mtp, or chat
+    /// </summary>
+    [JsonPropertyName("speculation")]
+    public required string Speculation { get; init; }
+
+    /// <summary>
+    /// How much of it was on the graphics card: all, some, or none
+    /// </summary>
+    [JsonPropertyName("offload")]
+    public required string Offload { get; init; }
+
+    [JsonPropertyName("tokens_per_second")]
+    public required double TokensPerSecond { get; init; }
+
+    [JsonPropertyName("prompt_tokens_per_second")]
+    public double? PromptTokensPerSecond { get; init; }
+
+    [JsonPropertyName("ttft_ms")]
+    public long? TtftMs { get; init; }
+
+    /// <summary>
+    /// The most memory the model took, in MiB (contract 1.197)
+    /// </summary>
+    [JsonPropertyName("memory_mb")]
+    public long? MemoryMb { get; init; }
+
+    [JsonPropertyName("runs")]
+    public required long Runs { get; init; }
+
+    [JsonPropertyName("failures")]
+    public long? Failures { get; init; }
+}
+
 public sealed record FolderListFolders
 {
     [JsonPropertyName("name")]
@@ -9810,6 +12513,18 @@ public sealed record ImageSetupJob
 
     [JsonPropertyName("error")]
     public string? Error { get; init; }
+}
+
+public sealed record LearnedServiceWords
+{
+    [JsonPropertyName("word")]
+    public required string Word { get; init; }
+
+    /// <summary>
+    /// It has gone with the service often enough that a message with it is offered the service's tools
+    /// </summary>
+    [JsonPropertyName("in_use")]
+    public required bool InUse { get; init; }
 }
 
 /// <summary>
@@ -9938,13 +12653,13 @@ public sealed record AutomationInputTrigger
     public string? When { get; init; }
 
     /// <summary>
-    /// For device, the connected service whose device it watches (#586) Known values: `homeassistant`; others may be added.
+    /// For device, the connected service whose device it watches (#586) Known values: `homeassistant`, `reolink`, `frigate`, `sonarr`, `radarr`, `lidarr`, `jellyfin`, `plex`, `seerr`, `plugin`; others may be added.
     /// </summary>
     [JsonPropertyName("connector")]
     public string? Connector { get; init; }
 
     /// <summary>
-    /// For device, the device as that service names it, such as binary_sensor.front_door_visitor
+    /// For device, the device as that service names it, such as binary_sensor.front_door_visitor, or Frigate's driveway/person (#1309, contract 1.186), or Sonarr's sonarr/ready, with downloading, failed, and problem, and Radarr's the same (#1309, contract 1.206), or Jellyfin's jellyfin/playing, which is on, paused, or off, and the same with an app's ID, such as jellyfin/playing/3f2a, or Seerr's seerr/request (#1309, contract 1.207), or Plex's plex/playing, as Jellyfin's (#1309, contract 1.208), or Lidarr's lidarr/ready and the rest, as Sonarr's (#1309, contract 1.209), or for plugin a tool source's ID and its event's name, such as weather-station/rain.started (#587, contract 1.212)
     /// </summary>
     [JsonPropertyName("device")]
     public string? Device { get; init; }
@@ -9960,6 +12675,12 @@ public sealed record AutomationInputTrigger
     /// </summary>
     [JsonPropertyName("cooldown_seconds")]
     public long? CooldownSeconds { get; init; }
+
+    /// <summary>
+    /// What a tool source's event asks for, by its input_schema in GET /devices; 4 KB at most (#587, contract 1.212)
+    /// </summary>
+    [JsonPropertyName("arguments")]
+    public JsonObject? Arguments { get; init; }
 }
 
 /// <summary>
@@ -9968,16 +12689,22 @@ public sealed record AutomationInputTrigger
 public sealed record AutomationInputCameras
 {
     /// <summary>
-    /// Known values: `homeassistant`, `reolink`; others may be added.
+    /// Known values: `homeassistant`, `reolink`, `frigate`; others may be added.
     /// </summary>
     [JsonPropertyName("connector")]
     public required string Connector { get; init; }
 
     /// <summary>
-    /// The camera as that service names it, such as Home Assistant's camera.driveway, or Reolink's camera, and camera@4 for the one on its hub's channel 4 (#1333)
+    /// The camera as that service names it, such as Home Assistant's camera.driveway, or Reolink's camera, and camera@4 for the one on its hub's channel 4 (#1333), or Frigate's driveway (#1309, contract 1.186)
     /// </summary>
     [JsonPropertyName("device")]
     public required string Device { get; init; }
+
+    /// <summary>
+    /// The position saved in a Reolink camera that turns, where it points before its picture is taken (#1476, contract 1.166)
+    /// </summary>
+    [JsonPropertyName("position")]
+    public long? Position { get; init; }
 }
 
 /// <summary>
@@ -10023,6 +12750,15 @@ public sealed record AutomationInputSay
     /// </summary>
     [JsonPropertyName("no_thinking_sound")]
     public bool? NoThinkingSound { get; init; }
+}
+
+/// <summary>
+/// Tells about animals its one camera sees (#1508, contract 1.165). Needs a device trigger, the camera's motion: each change starts a look by a model on this computer, and only an animal in animals starts a run, with its picture. animals are bear, moose, mountain_lion, wolf, boar, deer, coyote, fox, raccoon, dog and cat, or any alone; an empty list is bear, moose and deer. Only an Admin or the Owner sets it.
+/// </summary>
+public sealed record AutomationInputAlert
+{
+    [JsonPropertyName("animals")]
+    public required List<string> Animals { get; init; }
 }
 
 public sealed record AutomationInputActions
@@ -10076,13 +12812,13 @@ public sealed record AutomationTrigger
     public string? When { get; init; }
 
     /// <summary>
-    /// For device, the connected service whose device it watches (#586) Known values: `homeassistant`; others may be added.
+    /// For device, the connected service whose device it watches (#586) Known values: `homeassistant`, `reolink`, `frigate`, `sonarr`, `radarr`, `lidarr`, `jellyfin`, `plex`, `seerr`, `plugin`; others may be added.
     /// </summary>
     [JsonPropertyName("connector")]
     public string? Connector { get; init; }
 
     /// <summary>
-    /// For device, the device as that service names it, such as binary_sensor.front_door_visitor
+    /// For device, the device as that service names it, such as binary_sensor.front_door_visitor, or Frigate's driveway/person (#1309, contract 1.186), or Sonarr's sonarr/ready, with downloading, failed, and problem, and Radarr's the same (#1309, contract 1.206), or Jellyfin's jellyfin/playing, which is on, paused, or off, and the same with an app's ID, such as jellyfin/playing/3f2a, or Seerr's seerr/request (#1309, contract 1.207), or Plex's plex/playing, as Jellyfin's (#1309, contract 1.208), or Lidarr's lidarr/ready and the rest, as Sonarr's (#1309, contract 1.209), or for plugin a tool source's ID and its event's name, such as weather-station/rain.started (#587, contract 1.212)
     /// </summary>
     [JsonPropertyName("device")]
     public string? Device { get; init; }
@@ -10098,6 +12834,12 @@ public sealed record AutomationTrigger
     /// </summary>
     [JsonPropertyName("cooldown_seconds")]
     public long? CooldownSeconds { get; init; }
+
+    /// <summary>
+    /// What a tool source's event asks for, by its input_schema in GET /devices; 4 KB at most (#587, contract 1.212)
+    /// </summary>
+    [JsonPropertyName("arguments")]
+    public JsonObject? Arguments { get; init; }
 }
 
 /// <summary>
@@ -10110,6 +12852,12 @@ public sealed record AutomationCameras
 
     [JsonPropertyName("device")]
     public required string Device { get; init; }
+
+    /// <summary>
+    /// The position saved in a Reolink camera that turns, where it points before its picture is taken (#1476, contract 1.166)
+    /// </summary>
+    [JsonPropertyName("position")]
+    public long? Position { get; init; }
 }
 
 /// <summary>
@@ -10155,6 +12903,15 @@ public sealed record AutomationSay
     /// </summary>
     [JsonPropertyName("no_thinking_sound")]
     public bool? NoThinkingSound { get; init; }
+}
+
+/// <summary>
+/// Tells about animals its one camera sees (#1508, contract 1.165). Needs a device trigger, the camera's motion: each change starts a look by a model on this computer, and only an animal in animals starts a run, with its picture. animals are bear, moose, mountain_lion, wolf, boar, deer, coyote, fox, raccoon, dog and cat, or any alone; an empty list is bear, moose and deer. Only an Admin or the Owner sets it.
+/// </summary>
+public sealed record AutomationAlert
+{
+    [JsonPropertyName("animals")]
+    public required List<string> Animals { get; init; }
 }
 
 public sealed record AutomationActions
@@ -10553,6 +13310,42 @@ public sealed record MessageMetaReasoning
     public string? Text { get; init; }
 }
 
+public sealed record MessageMetaPages
+{
+    [JsonPropertyName("id")]
+    public required string Id { get; init; }
+
+    /// <summary>
+    /// The tool's name, for people.
+    /// </summary>
+    [JsonPropertyName("title")]
+    public required string Title { get; init; }
+
+    /// <summary>
+    /// Who the page is from.
+    /// </summary>
+    [JsonPropertyName("source")]
+    public required string Source { get; init; }
+}
+
+/// <summary>
+/// Marks a question and answer about the person's private notes (#453, contract 1.188). A chat keeps which they were, never what they say; the question's words aren't kept either.
+/// </summary>
+public sealed record MessageMetaPrivate
+{
+    /// <summary>
+    /// The items to show, read from `/api/v1/private/items` while they're unlocked. A question has none.
+    /// </summary>
+    [JsonPropertyName("ids")]
+    public List<string>? Ids { get; init; }
+
+    /// <summary>
+    /// A request to delete them, which the person confirms.
+    /// </summary>
+    [JsonPropertyName("delete")]
+    public bool? Delete { get; init; }
+}
+
 /// <summary>
 /// Assignment within a profile.
 /// </summary>
@@ -10572,6 +13365,15 @@ public sealed record RecommendationRoles
 }
 
 public sealed record QualityResultScoresValue
+{
+    [JsonPropertyName("passed")]
+    public required long Passed { get; init; }
+
+    [JsonPropertyName("of")]
+    public required long Of { get; init; }
+}
+
+public sealed record QualityResultAreasValue
 {
     [JsonPropertyName("passed")]
     public required long Passed { get; init; }
@@ -10776,6 +13578,9 @@ public sealed record AutomationDetailTrigger
 
     [JsonPropertyName("cooldown_seconds")]
     public long? CooldownSeconds { get; init; }
+
+    [JsonPropertyName("arguments")]
+    public JsonObject? Arguments { get; init; }
 }
 
 /// <summary>
@@ -10788,6 +13593,12 @@ public sealed record AutomationDetailCameras
 
     [JsonPropertyName("device")]
     public required string Device { get; init; }
+
+    /// <summary>
+    /// The position saved in a Reolink camera that turns, where it points before its picture is taken (#1476, contract 1.166)
+    /// </summary>
+    [JsonPropertyName("position")]
+    public long? Position { get; init; }
 }
 
 /// <summary>
@@ -10833,6 +13644,15 @@ public sealed record AutomationDetailSay
     /// </summary>
     [JsonPropertyName("no_thinking_sound")]
     public bool? NoThinkingSound { get; init; }
+}
+
+/// <summary>
+/// Tells about animals its one camera sees (#1508, contract 1.165). Needs a device trigger, the camera's motion: each change starts a look by a model on this computer, and only an animal in animals starts a run, with its picture. animals are bear, moose, mountain_lion, wolf, boar, deer, coyote, fox, raccoon, dog and cat, or any alone; an empty list is bear, moose and deer. Only an Admin or the Owner sets it.
+/// </summary>
+public sealed record AutomationDetailAlert
+{
+    [JsonPropertyName("animals")]
+    public required List<string> Animals { get; init; }
 }
 
 public sealed record AutomationDetailActions
@@ -10884,6 +13704,9 @@ public sealed record AutomationRequestTrigger
 
     [JsonPropertyName("cooldown_seconds")]
     public long? CooldownSeconds { get; init; }
+
+    [JsonPropertyName("arguments")]
+    public JsonObject? Arguments { get; init; }
 }
 
 public sealed record AutomationRequestCameras
@@ -10893,6 +13716,12 @@ public sealed record AutomationRequestCameras
 
     [JsonPropertyName("device")]
     public required string Device { get; init; }
+
+    /// <summary>
+    /// The position saved in a Reolink camera that turns, where it points before its picture is taken (#1476, contract 1.166)
+    /// </summary>
+    [JsonPropertyName("position")]
+    public long? Position { get; init; }
 }
 
 /// <summary>
@@ -10926,6 +13755,15 @@ public sealed record AutomationRequestSay
     /// </summary>
     [JsonPropertyName("no_thinking_sound")]
     public bool? NoThinkingSound { get; init; }
+}
+
+/// <summary>
+/// Animals to tell about, for a request about what a camera sees (#1508, contract 1.165)
+/// </summary>
+public sealed record AutomationRequestAlert
+{
+    [JsonPropertyName("animals")]
+    public required List<string> Animals { get; init; }
 }
 
 /// <summary>
@@ -11048,7 +13886,7 @@ public sealed record ConnectorStatusHelper
     public string? Path { get; init; }
 
     /// <summary>
-    /// Running, stopped (Toskar starts it when a visit needs it), or remote (another computer's, left to whoever runs it).
+    /// Running, stopped (Toskar starts it when a visit needs it), remote (another computer's, left to whoever runs it), or unreachable (another computer's, and nothing answers there).
     /// </summary>
     [JsonPropertyName("gateway")]
     public string? Gateway { get; init; }
@@ -11067,6 +13905,36 @@ public sealed record ConnectorStatusHelper
 
     [JsonPropertyName("license")]
     public required string License { get; init; }
+}
+
+/// <summary>
+/// A camera beside the connection's own, as the app shows it: never its password.
+/// </summary>
+public sealed record ConnectorStatusCameras
+{
+    /// <summary>
+    /// What its devices have after the @, such as c1 in camera@c1.
+    /// </summary>
+    [JsonPropertyName("id")]
+    public required string Id { get; init; }
+
+    [JsonPropertyName("account")]
+    public required string Account { get; init; }
+
+    [JsonPropertyName("error")]
+    public string? Error { get; init; }
+
+    [JsonPropertyName("values")]
+    public required Dictionary<string, string> Values { get; init; }
+}
+
+public sealed record CameraMotionPositions
+{
+    [JsonPropertyName("id")]
+    public required long Id { get; init; }
+
+    [JsonPropertyName("name")]
+    public required string Name { get; init; }
 }
 
 /// <summary>
@@ -11111,6 +13979,114 @@ public sealed record JoinResultNode
     public string? Fingerprint { get; init; }
 }
 
+public sealed record MCPBundleFields
+{
+    [JsonPropertyName("key")]
+    public required string Key { get; init; }
+
+    [JsonPropertyName("label")]
+    public required string Label { get; init; }
+
+    [JsonPropertyName("help")]
+    public string? Help { get; init; }
+
+    [JsonPropertyName("secret")]
+    public bool? Secret { get; init; }
+
+    [JsonPropertyName("optional")]
+    public bool? Optional { get; init; }
+
+    [JsonPropertyName("placeholder")]
+    public string? Placeholder { get; init; }
+
+    [JsonPropertyName("default")]
+    public string? Default { get; init; }
+
+    /// <summary>
+    /// text, folder, file, folders (one per line), number, or switch ("true" when on).
+    /// </summary>
+    [JsonPropertyName("kind")]
+    public string? Kind { get; init; }
+
+    /// <summary>
+    /// A secret the installed version has. Left blank it stays (contract 1.213).
+    /// </summary>
+    [JsonPropertyName("kept")]
+    public bool? Kept { get; init; }
+}
+
+public sealed record MCPBundleTools
+{
+    [JsonPropertyName("name")]
+    public required string Name { get; init; }
+
+    [JsonPropertyName("description")]
+    public string? Description { get; init; }
+}
+
+public sealed record MCPBundleFolders
+{
+    [JsonPropertyName("label")]
+    public required string Label { get; init; }
+
+    [JsonPropertyName("write")]
+    public required bool Write { get; init; }
+
+    /// <summary>
+    /// One the installed version didn't use, or only read (contract 1.213).
+    /// </summary>
+    [JsonPropertyName("new")]
+    public bool? New { get; init; }
+}
+
+/// <summary>
+/// Set for a source installed from an MCP bundle (contract 1.210).
+/// </summary>
+public sealed record MCPServerPlugin
+{
+    [JsonPropertyName("version")]
+    public required string Version { get; init; }
+
+    [JsonPropertyName("author")]
+    public string? Author { get; init; }
+
+    /// <summary>
+    /// Who signed it, when an authority this computer trusts vouches for the name (contract 1.214).
+    /// </summary>
+    [JsonPropertyName("publisher")]
+    public string? Publisher { get; init; }
+
+    /// <summary>
+    /// The rules here don't let it run: listed is one that isn't on the list (contract 1.215). Known values: `off`, `listed`; others may be added.
+    /// </summary>
+    [JsonPropertyName("blocked")]
+    public string? Blocked { get; init; }
+
+    /// <summary>
+    /// It runs in a sandbox (contract 1.211).
+    /// </summary>
+    [JsonPropertyName("sandboxed")]
+    public required bool Sandboxed { get; init; }
+
+    /// <summary>
+    /// All it may reach in the sandbox (contract 1.211).
+    /// </summary>
+    [JsonPropertyName("network")]
+    public required List<string> Network { get; init; }
+
+    /// <summary>
+    /// Its name in the directory, when it's there (contract 1.218).
+    /// </summary>
+    [JsonPropertyName("listed")]
+    public string? Listed { get; init; }
+
+    /// <summary>
+    /// The version the directory has, when it's later than this one. Download it with POST /api/v1/mcp/directory/bundle (contract 1.218).
+    /// </summary>
+    [JsonPropertyName("newer")]
+    public string? Newer { get; init; }
+}
+
 /// <summary>
 /// An environment variable or header; secret values show only their last four characters.
 /// </summary>
@@ -11139,6 +14115,15 @@ public sealed record MCPServerHeaders
 
     [JsonPropertyName("secret")]
     public required bool Secret { get; init; }
+}
+
+public sealed record MCPServerEvents
+{
+    [JsonPropertyName("name")]
+    public required string Name { get; init; }
+
+    [JsonPropertyName("description")]
+    public string? Description { get; init; }
 }
 
 /// <summary>
@@ -11172,6 +14157,12 @@ public sealed record MCPServerTools
 
     [JsonPropertyName("enabled")]
     public required bool Enabled { get; init; }
+
+    /// <summary>
+    /// A tool only the source's own page uses, and never the model (#587, contract 1.216).
+    /// </summary>
+    [JsonPropertyName("page_only")]
+    public bool? PageOnly { get; init; }
 }
 
 /// <summary>
@@ -11244,6 +14235,12 @@ public sealed record NewsItems
     /// </summary>
     [JsonPropertyName("model_id")]
     public string? ModelId { get; init; }
+
+    /// <summary>
+    /// Set when title and summary are this computer's translation (contract 1.196).
+    /// </summary>
+    [JsonPropertyName("translated")]
+    public bool? Translated { get; init; }
 }
 
 /// <summary>
@@ -12029,6 +15026,33 @@ public sealed record NodeToolProvidersProviders
     public bool? AutoDetect { get; init; }
 }
 
+public sealed record OpenAICompletionChoices
+{
+    [JsonPropertyName("text")]
+    public required string Text { get; init; }
+
+    [JsonPropertyName("index")]
+    public required long Index { get; init; }
+
+    /// <summary>
+    /// stop, or length at max_tokens
+    /// </summary>
+    [JsonPropertyName("finish_reason")]
+    public string? FinishReason { get; init; }
+}
+
+public sealed record OpenAICompletionUsage
+{
+    [JsonPropertyName("prompt_tokens")]
+    public long? PromptTokens { get; init; }
+
+    [JsonPropertyName("completion_tokens")]
+    public long? CompletionTokens { get; init; }
+
+    [JsonPropertyName("total_tokens")]
+    public long? TotalTokens { get; init; }
+}
+
 public sealed record OpenAIChatCompletionChoices
 {
     [JsonPropertyName("index")]
@@ -12206,6 +15230,18 @@ public sealed record AddMCPServerRequestImport
     public string? Name { get; init; }
 }
 
+public sealed record ShareProjectRequestMembers
+{
+    [JsonPropertyName("person_id")]
+    public required string PersonId { get; init; }
+
+    /// <summary>
+    /// Known values: `view`, `chat`; others may be added.
+    /// </summary>
+    [JsonPropertyName("access")]
+    public required string Access { get; init; }
+}
+
 public sealed record UpdateAIRequestAdvanced
 {
     /// <summary>
@@ -12288,6 +15324,12 @@ public sealed record OpenaiChatCompletionsRequestResponseFormat
 /// include_usage ends a stream with a chunk of no choices and the usage (contract 1.58)
 /// </summary>
 public sealed record OpenaiChatCompletionsRequestStreamOptions
+{
+    [JsonPropertyName("include_usage")]
+    public bool? IncludeUsage { get; init; }
+}
+
+public sealed record OpenaiCompletionsRequestStreamOptions
 {
     [JsonPropertyName("include_usage")]
     public bool? IncludeUsage { get; init; }

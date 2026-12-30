@@ -1352,6 +1352,70 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/benchmarks/shared": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * The benchmarks shared with the community from this computer
+         * @description Newest first, each with exactly what was sent (contract 1.194, #964). Admins only.
+         */
+        get: operations["listSharedBenchmarks"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/benchmarks/shared/{model}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post?: never;
+        /**
+         * Take back every shared benchmark of a model
+         * @description The ratings service deletes them (contract 1.194). Admins only.
+         */
+        delete: operations["withdrawSharedBenchmarks"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/benchmarks/{id}/share": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * What sharing a finished benchmark would send, model by model
+         * @description Sends nothing (contract 1.194, #964). Admins only.
+         */
+        get: operations["previewBenchmarkShare"];
+        put?: never;
+        /**
+         * Share a finished benchmark's speeds with the community
+         * @description Sends exactly what the preview says and a random rating ID to the ratings service, and answers as the preview does. Sharing the same model and setup again replaces what was shared. The share_benchmarks setting does this for every benchmark that finishes. Admins only (contract 1.194, #964).
+         */
+        post: operations["shareBenchmark"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/benchmarks/{id}/cancel": {
         parameters: {
             query?: never;
@@ -1619,6 +1683,104 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/connectors/reolink/cameras": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Connect a Reolink camera with an address of its own beside the connection's (#1476)
+         * @description Takes the same values as the connection. Its devices have its ID after the @, such as person@c1, or person@c1.4 for channel 4 when it's a hub. Admins only (contract 1.166).
+         */
+        post: operations["addReolinkCamera"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/connectors/reolink/cameras/{camera}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        /** Change a camera beside the connection's; a blank password keeps the stored one (#1476) */
+        put: operations["updateReolinkCamera"];
+        post?: never;
+        /** Remove a camera beside the connection's (#1476) */
+        delete: operations["removeReolinkCamera"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/cameras/motion": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * The connected cameras that turn, and how (#1476)
+         * @description Admins only (contract 1.166). A camera that doesn't answer is left out.
+         */
+        get: operations["listCameraMotions"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/cameras/picture": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * What a Reolink camera sees now (#1476)
+         * @description Admins only (contract 1.166). The picture isn't kept.
+         */
+        get: operations["getCameraPicture"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/cameras/move": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Turn a camera a step or to a saved position, save or remove a position, or have it follow what it sees (#1476)
+         * @description Admins only (contract 1.166). A step turns the camera for half a second, and always stops it.
+         */
+        post: operations["moveCamera"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/devices": {
         parameters: {
             query?: never;
@@ -1629,6 +1791,50 @@ export interface paths {
         /** The connected services' devices, by kind (#586) */
         get: operations["listDevices"];
         put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/dashboard": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * What Toskar did over a range of days (#344)
+         * @description Counts and speeds from the daily counts, never what was asked: requests by where they came from, how many stayed on the person's own computers, and the models, apps and automations behind them. Admins only (contract 1.187).
+         */
+        get: operations["getDashboard"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/animal-alerts": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * The cameras that can tell about animals, and each one's alert (#1508)
+         * @description The connected cameras that say when they notice motion. An alert is an automation with an alert; model is the one that looks at the pictures. Admins only (contract 1.165).
+         */
+        get: operations["listAnimalAlerts"];
+        /**
+         * Turn a camera's animal alert on or off, and set its animals (#1508)
+         * @description Turning one on also starts downloading a model that can see pictures when none is installed and one fits. Turning it off keeps the automation, paused. Admins only (contract 1.165).
+         */
+        put: operations["setAnimalAlert"];
         post?: never;
         delete?: never;
         options?: never;
@@ -1648,7 +1854,7 @@ export interface paths {
         put?: never;
         /**
          * Check a tool source connects and list its tools, then store it and add the tools
-         * @description Send a gallery entry ({"preset", "values"}), a spec ({"spec", "values"}), or a server from another app ({"import": {"app", "name"}}). redirect_base is the address the browser uses, for a sign-in. When the service needs a sign-in, the source is stored and sign_in_url is returned.
+         * @description Send a gallery entry ({"preset", "values"}), a spec ({"spec", "values"}), or a server from another app ({"import": {"app", "name"}}), or a bundle file's id ({"bundle", "values"}, contract 1.210). redirect_base is the address the browser uses, for a sign-in. When the service needs a sign-in, the source is stored and sign_in_url is returned.
          */
         post: operations["addMCPServer"];
         delete?: never;
@@ -1705,6 +1911,23 @@ export interface paths {
         put?: never;
         /** Start signing in to the tool source's service; returns the address to open */
         post: operations["signInMCPServer"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/mcp/sign-in/finish": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Finish a sign-in with the address the browser ended on, from a browser on another computer (contract 1.168) */
+        post: operations["finishMCPSignIn"];
         delete?: never;
         options?: never;
         head?: never;
@@ -1841,6 +2064,87 @@ export interface paths {
         put?: never;
         /** Read pasted settings, a web address, or a command line into server specs and what each still needs */
         post: operations["parseMCP"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/mcp/bundles": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Read an MCP bundle (.mcpb), without running it
+         * @description The body is the file, up to 512 MB. The answer says what it is, the settings to ask for, and the id to add it with, POST /api/v1/mcp/servers. It is kept for an hour. Admin (#587, contract 1.210).
+         */
+        post: operations["readMCPBundle"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/mcp/directory": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Search the plugins of the Official MCP Registry (#587, contract 1.217)
+         * @description From the list toskar.ai makes of the registry once a day, read when this is asked and the copy kept here is over 12 hours old. Only plugins with a file for this kind of computer, 30 at a time, reviewed and most downloaded first. Admin.
+         */
+        get: operations["searchPluginDirectory"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/mcp/directory/bundle": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Download a plugin of the directory and read it, without running it
+         * @description The file comes from its maker's GitHub release, and is kept only with the SHA-256 the registry lists. The answer is what POST /api/v1/mcp/bundles gives for a file, and it is added the same way. Admin (#587, contract 1.217).
+         */
+        post: operations["readListedPlugin"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/mcp/plugin-rules": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Which plugins may run on this computer (#587, contract 1.215) */
+        get: operations["getPluginRules"];
+        /**
+         * Turn plugins off, or allow only listed ones (#587, contract 1.215)
+         * @description Installed plugins the rules don't allow stop at once and stay installed. Admin.
+         */
+        put: operations["setPluginRules"];
+        post?: never;
         delete?: never;
         options?: never;
         head?: never;
@@ -2176,6 +2480,47 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/privacy/nothing-leaves": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        /**
+         * Turn "Nothing leaves this computer" on or off, and set the addresses still allowed (#232, contract 1.189)
+         * @description While it's on, Toskar connects to no other computer but the allowed ones: names, IP addresses, and ranges such as 192.168.1.0/24. What was refused fails with NOTHING_LEAVES. GET /api/v1/privacy returns it as nothing_leaves, and GET /api/v1/settings whether it's on.
+         */
+        put: operations["setNothingLeaves"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/access-record": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Who signed in, opened, changed, or deleted what, newest first (#232, contract 1.190)
+         * @description For Admins. on and keep_days are the record's settings, entries is a page of it, and next is the before that lists the entries after these. An entry has names and IDs, never what a chat or file says. Reading the record is an entry too.
+         */
+        get: operations["getAccessRecord"];
+        /** Turn the access record on or off, and set how long it's kept (contract 1.190) */
+        put: operations["setAccessRecord"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/privacy/delete-runs": {
         parameters: {
             query?: never;
@@ -2280,10 +2625,34 @@ export interface paths {
         put?: never;
         /**
          * Send a problem report to Toskar (#588)
-         * @description Body {product (core, the default, or apps), app, where, code, error, note, email, details}. Core scrubs the error and note as it scrubs its own report, adds that report when details is true, and sends it to Toskar's report service (https://toskar.ai/api/report, or TOSKAR_REPORT_URL), which files it as an issue in a private repository, grouped with others for the same error and version. A reply address goes to the Toskar team by email, never into the issue. Answers {status: created or added, number}. Each one is listed in What left this computer as problem_report. Members and paired devices may send. 400 REPORT_INVALID; 403 REPORTS_OFF while problem_reports is off (the default); 429 REPORT_RATE_LIMITED; 502 REPORTS_UNAVAILABLE when the service can't be reached or isn't set up, for the client to send by email instead (contract 1.40).
+         * @description Body {product (core, the default, or apps), app, where, code, error, note, email, details, last_stop}. Core scrubs the error and note as it scrubs its own report, adds that report when details is true, and sends it to Toskar's report service (https://toskar.ai/api/report, or TOSKAR_REPORT_URL), which files it as an issue in a private repository, grouped with others for the same error and version. A reply address goes to the Toskar team by email, never into the issue. Answers {status: created or added, number}. Each one is listed in What left this computer as problem_report. Members and paired devices may send. 400 REPORT_INVALID; 403 REPORTS_OFF while problem_reports is off (the default); 429 REPORT_RATE_LIMITED; 502 REPORTS_UNAVAILABLE when the service can't be reached or isn't set up, for the client to send by email instead (contract 1.40).
          */
         post: operations["sendReport"];
         delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/diagnostics/last-stop": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Whether Toskar stopped unexpectedly before this start (#1661)
+         * @description stop has what the log said last, scrubbed as a report is: after a crash with its trace, or after something else ended Toskar, such as the system running out of memory. It's left out after a stop that was asked for, and when the computer itself restarted. On Windows only a crash is noticed. It stays until it's dismissed. Admins only (contract 1.171).
+         */
+        get: operations["getLastStop"];
+        put?: never;
+        post?: never;
+        /**
+         * Dismiss the last unexpected stop
+         * @description Forgets it, once it was reported or put away. Admins only (contract 1.171).
+         */
+        delete: operations["dismissLastStop"];
         options?: never;
         head?: never;
         patch?: never;
@@ -2500,7 +2869,7 @@ export interface paths {
         put?: never;
         /**
          * Ollama model management
-         * @description Ollama's API, for apps that offer only Ollama (#1356, contract 1.120). Keys and permissions are as on /v1/chat/completions, and errors are Ollama's {"error": message}. pull, push, create, copy, and delete answer 403: Toskar manages its models on its Models page.
+         * @description Ollama's API, for apps that offer only Ollama (#1356, contract 1.120). Keys and permissions are as on /v1/chat/completions, and errors are Ollama's {"error": message}. Downloads nothing: a name /api/tags lists answers status success, and any other answers 404, with the names to pick from in its error (#1463).
          */
         post: operations["ollamaPull"];
         delete?: never;
@@ -2723,6 +3092,26 @@ export interface paths {
          * @description Reads input (at most 4096 characters) aloud in the voice live voice speaks with (#1357, contract 1.125), a sentence at a time, whatever model the request names. voice is a Kokoro, Piper, or Kitten voice; OpenAI's names, such as alloy, mean the language's own voice. response_format pcm answers raw 24 kHz 16-bit little-endian PCM; every other format, mp3 included, answers WAV, with Content-Type audio/wav.
          */
         post: operations["openaiSpeech"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/completions": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * OpenAI-compatible text completions, for editors' autocomplete
+         * @description Goes on from the prompt with a model on this computer, with no chat template (#1119, contract 1.172). With a suffix, the model writes what belongs between prompt and suffix, when its entry in /v1/models has fill_in_the_middle. Always raw: model is raw:<model id>, and the key needs raw access, as on /v1/chat/completions. OpenAI's other sampling fields apply too.
+         */
+        post: operations["openaiCompletions"];
         delete?: never;
         options?: never;
         head?: never;
@@ -2954,7 +3343,7 @@ export interface paths {
         };
         /**
          * Models other local AI apps keep on this computer
-         * @description GGUF models LM Studio, Ollama (through its manifests), llama.cpp, and GPT4All already downloaded, to add with POST /api/v1/models/import without downloading them again. Only headers and Ollama's manifests are read; incomplete files and vision projectors are left out (#467). GGUF files put in Toskar's own models folder by hand that aren't models yet come first, as app toskar; one is always added in place (#763).
+         * @description GGUF models LM Studio, Ollama (through its manifests), llama.cpp, and GPT4All already downloaded, to add with POST /api/v1/models/import without downloading them again. Only headers and Ollama's manifests are read; incomplete files and vision projectors are left out (#467). GGUF files put in Toskar's own models folder by hand that aren't models yet come first, as app toskar; one is always added in place (#763). Models in Apple's MLX format are listed too, from the same folders and Hugging Face's cache, with why one can't run here as unsupported (#72, contract 1.169).
          */
         get: operations["findModelsInOtherApps"];
         put?: never;
@@ -3014,7 +3403,7 @@ export interface paths {
         };
         get?: never;
         put?: never;
-        /** Download a GGUF from a URL */
+        /** Download a GGUF from a URL, or an MLX model from its Hugging Face repository */
         post: operations["installModelFromURL"];
         delete?: never;
         options?: never;
@@ -3097,6 +3486,88 @@ export interface paths {
         post: operations["restoreBackup"];
         /** Cancel the backup waiting to be restored (Admin) */
         delete: operations["cancelRestore"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/move": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** This computer's part in moving Toskar to a new computer (Admin) */
+        get: operations["getMove"];
+        put?: never;
+        /**
+         * Move a paired computer's Toskar here (Admin)
+         * @description Asks the paired computer, where an Admin has to allow it. This one then copies its models and data, and starts again as that computer's Toskar. What was here goes to a pre-restore folder. The other one sets its data aside and starts fresh. GET /move shows how far it is. While its data is handed over, the other one refuses every change with 503 MOVING (contract 1.176,
+         */
+        post: operations["startMove"];
+        /** Stop a move to this computer, or take back the permission for one from it (Admin) */
+        delete: operations["stopMove"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/move/answer": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Allow or refuse the paired computer that asked to take over (Admin)
+         * @description Allowing gives that computer everything here, including every person's chats and the saved keys.
+         */
+        post: operations["answerMove"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/move/models": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post?: never;
+        /**
+         * Delete the models left on the computer Toskar moved from (Admin)
+         * @description Deletes the model files the new computer copied, when they are still here as they were and no model installed here now uses them. Nothing else in the models folder is touched (contract 1.176,
+         */
+        delete: operations["deleteMovedModels"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/move/take-back": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Use this computer again after its Toskar moved (Admin)
+         * @description Puts the data that was set aside back and starts again with it. The computer it moved to keeps its copy.
+         */
+        post: operations["takeBackMove"];
+        delete?: never;
         options?: never;
         head?: never;
         patch?: never;
@@ -3198,7 +3669,11 @@ export interface paths {
         delete: operations["deleteComfyWorkflow"];
         options?: never;
         head?: never;
-        patch?: never;
+        /**
+         * Use a ComfyUI workflow for new pictures or clips (Admin)
+         * @description The workflow then makes image.generate's pictures or video.generate's clips in place of the built-in engine, unless a profile chooses otherwise. Another workflow with that use loses it. Empty runs it only by name. The workflow must take a prompt.
+         */
+        patch: operations["useComfyWorkflow"];
         trace?: never;
     };
     "/api/v1/external-server": {
@@ -3798,6 +4273,23 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/shared": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** The caller's chats that are shared now, newest first (#1824, contract 1.221) */
+        get: operations["listSharedChats"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/shared/{token}": {
         parameters: {
             query?: never;
@@ -3846,6 +4338,187 @@ export interface paths {
         get: operations["getChatTurn"];
         put?: never;
         post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/conversations/{id}/automation-drafts/{draft_id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Create the automation an answer drafted, as it was drafted
+         * @description For the card under an answer with meta.automation (contract 1.185). The request can't change the draft, so a phone's key may make it. Creating it again returns the automation it already made.
+         */
+        post: operations["createDraftedAutomation"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/conversations/{id}/pages/{page}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * A page a tool answered with, to show in a frame
+         * @description One of a message's meta.pages (#587, contract 1.216). It holds the page's address and what its tool was asked and answered, which the page is told over MCP Apps (2026-01-26). The page is read from its source each time, so a source that's gone or can't start has none.
+         */
+        get: operations["getToolPage"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/conversations/{id}/pages/{page}/call": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Run a tool for a page
+         * @description Only a tool of the page's own source, which the source lets its pages use (#587, contract 1.216). It has the permission it has in the chat, so this may wait for tool.requested to be answered; its events carry page, page_source and tool_name. Answers as the source did, an MCP tool result.
+         */
+        post: operations["callPageTool"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/conversations/{id}/pages/{page}/resource": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Read a resource of a page's source for it */
+        post: operations["readPageResource"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/page-frames/{token}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * What a page's frame loads
+         * @description The address in a ToolPage's frame, good for ten minutes (#587, contract 1.216). Needs no key, since a frame can't send one: the address is the proof. The page is its source's code. Its Content-Security-Policy gives it an origin of its own and lets it reach only the websites its source names, never Toskar.
+         */
+        get: operations["getPageFrame"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/conversations/{id}/browser": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * What the chat's browser shows, live
+         * @description For watching Toskar in its browser (contract 1.177, #1370). With after, the version last seen, it waits up to 20 seconds for something newer, so ask again and again to follow it. A picture comes only when it's newer than after.
+         */
+        get: operations["getChatBrowser"];
+        put?: never;
+        post?: never;
+        /**
+         * Stop the turn and close the chat's browser
+         * @description Forgets the page and its sign-ins (contract 1.177).
+         */
+        delete: operations["closeChatBrowser"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/conversations/{id}/browser/take-over": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Take over the page
+         * @description Toskar finishes the step it is on, then waits until the page is handed back (contract 1.177).
+         */
+        post: operations["takeOverChatBrowser"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/conversations/{id}/browser/hand-back": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Hand the page back to Toskar
+         * @description Toskar reads the page again and goes on. It also answers browser.handover, the tool Toskar asks for help with (contract 1.177).
+         */
+        post: operations["handBackChatBrowser"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/conversations/{id}/browser/input": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Click and type on a page taken over
+         * @description In order, on the page itself. What is typed is neither kept nor logged (contract 1.177).
+         */
+        post: operations["sendChatBrowserInput"];
         delete?: never;
         options?: never;
         head?: never;
@@ -3963,7 +4636,7 @@ export interface paths {
         };
         /**
          * Live voice mode, over a WebSocket (#795)
-         * @description Upgrades to a WebSocket that speaks a subset of OpenAI's Realtime protocol, one JSON event per text message (docs/voice.md; subprotocol realtime). Audio is pcm16, mono, 24 kHz, base64 in input_audio_buffer.append and response.audio.delta. The server finds the end of each turn (server_vad), transcribes it with Whisper, answers it in a chat of the caller's, and speaks the answer with Piper a sentence at a time; talking over an answer stops it. response.done's metadata.toskar_latency has stt_ms, llm_first_token_ms, first_audio_ms, and end_to_end_ms. Visitors and paired devices may use it, with the voice capability (contract 1.100). 426 WEBSOCKET_REQUIRED without an upgrade; 503 SPEECH_UNAVAILABLE when speech isn't set up.
+         * @description Upgrades to a WebSocket that speaks a subset of OpenAI's Realtime protocol, one JSON event per text message (docs/voice.md; subprotocol realtime). Audio is pcm16, mono, 24 kHz, base64 in input_audio_buffer.append and response.audio.delta. The server finds the end of each turn (server_vad), transcribes it with Whisper, answers it in a chat of the caller's, and speaks the answer with Piper a sentence at a time; talking over an answer stops it. response.done's metadata.toskar_latency has stt_ms, llm_first_token_ms, first_audio_ms, and end_to_end_ms. With mouth_shapes=1 in the query, or mouth_shapes true in session.update, each response.audio.delta has mouth, the shapes a voice avatar's mouth takes through its audio (contract 1.198). Visitors and paired devices may use it, with the voice capability (contract 1.100). 426 WEBSOCKET_REQUIRED without an upgrade; 503 SPEECH_UNAVAILABLE when speech isn't set up.
          */
         get: operations["voiceRealtime"];
         put?: never;
@@ -4488,6 +5161,229 @@ export interface paths {
         patch: operations["updateWebAPI"];
         trace?: never;
     };
+    "/api/v1/private": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Whether your private items are locked (#453)
+         * @description Private items are encrypted, and only their own person reads them, whatever anyone's role. Members and up, from a browser or a phone; a key made in API Access is refused with KEY_NOT_PRIVATE (contract 1.188).
+         */
+        get: operations["getPrivateStatus"];
+        put?: never;
+        post?: never;
+        /** Delete all your private items and their key, for a lost passphrase (#453) */
+        delete: operations["startPrivateOver"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/private/passphrase": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        /** Lock your private items with a passphrase, or change it (#453) */
+        put: operations["setPrivatePassphrase"];
+        post?: never;
+        /** Keep your private items without a passphrase (#453) */
+        delete: operations["removePrivatePassphrase"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/private/unlock": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Unlock your private items with the passphrase or the recovery code (#453) */
+        post: operations["unlockPrivate"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/private/lock": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Lock your private items now, on every device (#453) */
+        post: operations["lockPrivate"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/private/items": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Your private items, pinned first, then what changed last (#453) */
+        get: operations["listPrivateItems"];
+        put?: never;
+        /** Keep a private note, checklist, or table (#453) */
+        post: operations["createPrivateItem"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/private/items/delete": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Delete several private items (#453) */
+        post: operations["deletePrivateItems"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/private/items/{id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** One private item (#453) */
+        get: operations["getPrivateItem"];
+        /** Replace a private item's contents (#453) */
+        put: operations["updatePrivateItem"];
+        post?: never;
+        /** Delete a private item (#453) */
+        delete: operations["deletePrivateItem"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/lists": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * The shared lists
+         * @description Every list with its items, the shopping list first. Every Member and up reads and changes all of them (contract 1.175,
+         */
+        get: operations["listSharedLists"];
+        put?: never;
+        /** Make a shared list */
+        post: operations["createSharedList"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/lists/{id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post?: never;
+        /**
+         * Delete a shared list and what is on it
+         * @description For the person who made it, and Admins.
+         */
+        delete: operations["deleteSharedList"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/lists/{id}/items": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Add to a shared list
+         * @description What is already on the list is returned instead, and what was checked off is put back.
+         */
+        post: operations["addSharedListItem"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/lists/{id}/items/{item}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post?: never;
+        /** Remove an item for good */
+        delete: operations["removeSharedListItem"];
+        options?: never;
+        head?: never;
+        /** Reword an item, check it off, or put it back */
+        patch: operations["updateSharedListItem"];
+        trace?: never;
+    };
+    "/api/v1/lists/{id}/done": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post?: never;
+        /** Remove every checked-off item for good */
+        delete: operations["removeDoneSharedListItems"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/memory": {
         parameters: {
             query?: never;
@@ -4519,6 +5415,41 @@ export interface paths {
         put: operations["setMemoryLearning"];
         post?: never;
         delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/memory/services": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Which connected services the person uses for what, by their own words (#192, contract 1.195) */
+        get: operations["listLearnedServices"];
+        put?: never;
+        post?: never;
+        /** Forget what was learned about every service */
+        delete: operations["forgetLearnedServices"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/memory/services/{service}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post?: never;
+        /** Forget what was learned about one service */
+        delete: operations["forgetLearnedService"];
         options?: never;
         head?: never;
         patch?: never;
@@ -4673,6 +5604,90 @@ export interface paths {
          * @description The file joins the project's knowledge, which its chats search. A file with the same name is replaced. One that can't be read is refused.
          */
         post: operations["addProjectFile"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/projects/{id}/members": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Who a project can be shared with
+         * @description Every Member, Admin, and the Owner but the caller, with the access each has now, empty for none. For the person who made the project (contract 1.174,
+         */
+        get: operations["listProjectMembers"];
+        /**
+         * Share a project
+         * @description Replaces who the project is shared with, for `view` or `chat`. Everyone in it reads all its chats. The chats of someone left out move out of it and stay theirs.
+         */
+        put: operations["shareProject"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/projects/{id}/members/me": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post?: never;
+        /**
+         * Leave a project shared with the caller
+         * @description The caller's chats move out of it and stay theirs.
+         */
+        delete: operations["leaveProject"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/projects/{id}/chats": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Every person's chats in a project
+         * @description Newest first, for anyone in the project (contract 1.174,
+         */
+        get: operations["listProjectChats"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/projects/{id}/chats/{chat}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Read a chat in a project
+         * @description Its title and what was said, without files or steps. Only its own person can go on with it.
+         */
+        get: operations["getProjectChat"];
+        put?: never;
+        post?: never;
         delete?: never;
         options?: never;
         head?: never;
@@ -4964,7 +5979,7 @@ export interface paths {
         };
         /**
          * Who gets each connected source's tools (Admin)
-         * @description A source not listed is everyone's. Sources are webapi:<id> and mcp:<id>.
+         * @description A source not listed is everyone's. Sources are webapi:<id>, mcp:<id> and, for a knowledge source, knowledge:<id>.
          */
         get: operations["getToolAccess"];
         /**
@@ -5767,6 +6782,46 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/nodes/{id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        /**
+         * Change how a paired computer is used
+         * @description Sets whether Toskar wakes the computer over the network when it sleeps and only it has the model a chat needs (#1362, contract 1.164).
+         */
+        patch: operations["updateNode"];
+        trace?: never;
+    };
+    "/api/v1/nodes/{id}/wake": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Wake a sleeping paired computer
+         * @description Sends a Wake-on-LAN packet for up to 90 seconds, until the computer answers; listNodes says when it's online. Admins may wake any computer, others one with wake_when_needed (#1362, contract 1.164).
+         */
+        post: operations["wakeNode"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/nodes/{id}/revoke": {
         parameters: {
             query?: never;
@@ -6187,7 +7242,7 @@ export interface components {
         PersonalStyle: {
             /** @description Known values: `brief`, `balanced`, `detailed`; others may be added. */
             length?: string;
-            /** @description Known values: `friendly`, `neutral`, `direct`; others may be added. */
+            /** @description unhinged is crude, for an adult's own chats. It needs the crude_tone capability, and an API key or paired device can't turn it on (403 CAPABILITY_OFF, 400 TONE_BROWSER_ONLY; contract 1.178, Known values: `friendly`, `neutral`, `direct`, `unhinged`; others may be added. */
             tone?: string;
             /** @description Known values: `prose`, `lists`; others may be added. */
             format?: string;
@@ -6201,6 +7256,57 @@ export interface components {
         /** @description Where an uploaded backup was kept, for POST /backup/restore. */
         UploadedBackup: {
             path: string;
+        };
+        MoveInput: {
+            /** @description The paired computer's node ID */
+            from: string;
+            /** @description Leave the models to be downloaded again */
+            skip_models?: boolean;
+        };
+        MoveAnswer: {
+            node_id: string;
+            allow: boolean;
+        };
+        MoveComputer: {
+            node_id: string;
+            name: string;
+        };
+        MoveStatus: {
+            /** @description The paired computers a move could come from */
+            computers: components["schemas"]["MoveComputer"][];
+            /** @description The last move to this computer since Toskar started */
+            here?: {
+                from: components["schemas"]["MoveComputer"];
+                /** @description Known values: `asking`, `models`, `data`, `restarting`, `refused`, `stopped`, `failed`; others may be added. */
+                status: string;
+                error?: string;
+                /** @description Of the models */
+                bytes_done: number;
+                bytes_total: number;
+                /** @description The file being copied */
+                current?: string;
+            };
+            /** @description A paired computer that asked for what this one has */
+            away?: {
+                to: components["schemas"]["MoveComputer"];
+                /** Format: date-time */
+                asked_at: string;
+                allowed: boolean;
+                /** @description It is copying the chats, settings and the rest now, so nothing here can change (contract 1.176) */
+                handing?: boolean;
+            };
+            /** @description Where this computer's Toskar went, after it moved */
+            moved?: {
+                to: string;
+                /** Format: date-time */
+                at: string;
+                /** @description Where its data is kept on this computer */
+                folder: string;
+                /** @description The size of the models it copied that are still here and not in use (contract 1.176) */
+                models_bytes?: number;
+            };
+            /** @description Toskar is about to start again */
+            restarting?: boolean;
         };
         RestoreInput: {
             /** @description A backup file on this computer */
@@ -6288,6 +7394,8 @@ export interface components {
             description?: string;
             inputs: components["schemas"]["ComfyWorkflowInputs"];
             nodes: number;
+            /** @description What new ones are made with it; absent when it runs only by name Known values: `pictures`, `clips`; others may be added. */
+            use_for?: string;
         };
         ExternalServer: {
             base_url?: string;
@@ -6662,9 +7770,317 @@ export interface components {
             [key: string]: unknown;
         };
         BenchmarkRequest: {
+            /** @description Also measure each model answering several requests at once (contract 1.167). With a sweep, no workload_ids means none, not all. */
+            sweep?: components["schemas"]["BenchmarkSweep"];
+            /** @description Also measure each model through one long chat (contract 1.180). As with a sweep, no workload_ids means none. */
+            session?: components["schemas"]["BenchmarkSession"];
+            /** @description Also measure each model with guessing ahead (speculative decoding) on and off (contract 1.181). As with a sweep, no workload_ids means none. */
+            guessing?: boolean;
+            /** @description Also measure each model with less and less of it on the graphics card (contract 1.182). As with a sweep, no workload_ids means none. */
+            offload?: boolean;
+            /** @description Also measure what Toskar's tools, and a picture, add to a question (contract 1.183). As with a sweep, no workload_ids means none. */
+            extras?: boolean;
+            /** @description Also count how many questions with one right answer each model gets right (contract 1.219). As with a sweep, no workload_ids means none. */
+            answers?: boolean;
+            /** @description Also measure this computer and the paired ones that have the model, each alone and all together (contract 1.185). As with a sweep, no workload_ids means none. */
+            together?: boolean;
+        } & {
             [key: string]: unknown;
         };
+        /** @description One computer of a BenchmarkTogether (contract 1.185). */
+        BenchmarkComputer: {
+            node_id: string;
+            node_name: string;
+            /** @description How many of the questions it answered */
+            answers: number;
+        };
+        /** @description How fast computers with the same model answer a pile of questions, each computer one at a time (contract 1.185). The questions are shared out; the model isn't split. */
+        BenchmarkTogether: {
+            model_id: string;
+            /** @description This computer's setup, in the job's fingerprints. The paired ones ran the model with their own settings. */
+            fingerprint?: string;
+            /** @description One computer on its own, or all that answered together; empty when the model wasn't measured */
+            computers?: components["schemas"]["BenchmarkComputer"][];
+            answers: number;
+            /** @description How long all the answers took, reading the questions included */
+            seconds: number;
+            /** @description All the answers' tokens over that time */
+            tok_per_sec: number;
+            /** @description Why there are no speeds: `no_others` (no paired computer that is on has the model), `load`, or `failed` */
+            reason?: string;
+            error?: string;
+        };
+        /** @description How a model answers a question on its own, with tools, or with a picture (contract 1.183). */
+        BenchmarkExtra: {
+            model_id: string;
+            /** @description The setup it was measured with, in the job's fingerprints */
+            fingerprint?: string;
+            /** @description `plain`, `tools` (what a chat tells the model about Toskar's tools), or `picture`; empty when the model wasn't measured */
+            with?: string;
+            /** @description What the model read before its first answer */
+            prompt_tokens?: number;
+            /** @description The wait for the first answer's first word, with nothing of it read before */
+            wait_ms: number;
+            /** @description The wait after the chat's next message */
+            next_wait_ms: number;
+            /** @description What the answers were written at */
+            tok_per_sec: number;
+            /** @description Why there are no speeds: `no_tools` (the model can't call tools), `no_pictures` (it can't see pictures), `window`, `load`, `failed`, or `short` */
+            reason?: string;
+            error?: string;
+        };
+        /** @description How many questions with one right answer a model got right, without tools (contract 1.219). */
+        BenchmarkAnswers: {
+            model_id: string;
+            /** @description The setup it was measured with, in the job's fingerprints */
+            fingerprint?: string;
+            right: number;
+            /** @description How many it was asked; 0 when it wasn't measured */
+            of: number;
+            kinds?: components["schemas"]["BenchmarkAnswerKind"][];
+            wrong?: components["schemas"]["BenchmarkWrongAnswer"][];
+            /** @description How long all the answers took */
+            seconds: number;
+            /** @description Why there is no count: `load` or `failed` */
+            reason?: string;
+            error?: string;
+        };
+        /** @description The count for one kind of question (contract 1.219). */
+        BenchmarkAnswerKind: {
+            /** @description `math`, `logic`, `multihop` (putting facts together), or `trick` */
+            kind: string;
+            right: number;
+            of: number;
+        };
+        /** @description A question a model got wrong (contract 1.219). */
+        BenchmarkWrongAnswer: {
+            question: string;
+            /** @description Its final answer; empty when it never got to one */
+            answer: string;
+            /** @description The right answer */
+            solution: string;
+        };
+        /** @description A model's speed with part of it on the graphics card and the rest on the processor (contract 1.182). */
+        BenchmarkOffload: {
+            model_id: string;
+            /** @description The setup it was measured with, in the job's fingerprints */
+            fingerprint?: string;
+            /** @description Layers on the card: as many as fit in the first result, none in the last */
+            layers: number;
+            /** @description Layers the model has */
+            layers_total?: number;
+            /**
+             * Format: int64
+             * @description What it takes on the card, when the runtime says
+             */
+            gpu_memory_bytes?: number;
+            /** @description What answers were written at */
+            tok_per_sec: number;
+            /** @description What prompts were read at */
+            prompt_tok_per_sec: number;
+            /** @description The wait for the first word */
+            wait_ms: number;
+            /** @description Why there are no speeds: `no_card` (the model doesn't run on a graphics card here, or can't be split), `window`, `load`, `failed`, or `short` */
+            reason?: string;
+            error?: string;
+        };
+        /** @description A model's speed at one kind of writing, with guessing ahead on or off (contract 1.181). */
+        BenchmarkGuess: {
+            model_id: string;
+            /** @description The setup it was measured with, in the job's fingerprints */
+            fingerprint?: string;
+            /** @description `new_text`, `edit_text` (a pasted letter, corrected), or `edit_code` (pasted code, changed); empty when the model wasn't measured */
+            task?: string;
+            /** @description Whether it guessed ahead */
+            guessing: boolean;
+            /** @description What it guessed with: `draft` (a small second model), `mtp` (the model's own prediction head), or `chat` (text already in the chat) */
+            with?: string;
+            /** @description What the answers were written at */
+            tok_per_sec: number;
+            /** @description Tokens it guessed */
+            draft_tokens?: number;
+            /** @description Guessed tokens it kept */
+            draft_accepted?: number;
+            /** @description Why there is no speed: `no_guessing` (the model doesn't guess ahead here), `window`, `load`, `failed`, or `short` */
+            reason?: string;
+            error?: string;
+        };
+        /** @description One conversation that grows message by message (contract 1.180). */
+        BenchmarkSession: {
+            /** @description Messages the person sends; 24 when left out */
+            turns?: number;
+        };
+        /** @description Exactly what sharing one model's benchmark sends, besides a random rating ID: numbers and fixed words, never what was asked or answered (contract 1.194, #964). */
+        BenchmarkSends: {
+            destination: string;
+            /** @description Which model a rating is about. Ratings of different formats, quantizations, runtimes, or backends are never combined. */
+            model: {
+                /** @description The base model as a lower-case slug, the same whoever converted it */
+                id: string;
+                format: string;
+                quantization: string;
+                runtime: string;
+                backend: string;
+            };
+            runtime_version?: string;
+            /** @description A computer's class: never a name, serial, or address. */
+            hardware: {
+                platform: string;
+                architecture: string;
+                vendor: string;
+                family: string;
+                memory_type: string;
+                memory_bucket_gb: string;
+            };
+            /** @description The model file's public checksum */
+            file_sha256?: string;
+            app_version?: string;
+            results: {
+                /** @description coding, writing, chat, reasoning, summarization, quick, long_prompt, or long_chat */
+                workload: string;
+                /** @description How much the model read: 0-8k, 8-32k, 32-128k, or 128k+ */
+                prompt_band: string;
+                window_band?: string;
+                /** @description How it guessed ahead: none, draft, mtp, or chat */
+                speculation: string;
+                /** @description How much of it was on the graphics card: all, some, or none */
+                offload: string;
+                tokens_per_second: number;
+                prompt_tokens_per_second?: number;
+                ttft_ms?: number;
+                /** @description The most memory the model took, in MiB (contract 1.197) */
+                memory_mb?: number;
+                runs: number;
+                failures?: number;
+            }[];
+        };
+        /** @description What sharing a benchmark would send for one of its models, and whether that was done (contract 1.194). */
+        BenchmarkShare: {
+            model_id: string;
+            model_name: string;
+            /** @description False when its speeds can't be compared with others'; reason says why */
+            shareable: boolean;
+            reason?: string;
+            sends?: components["schemas"]["BenchmarkSends"];
+            /**
+             * Format: date-time
+             * @description When exactly these results were shared
+             */
+            shared_at?: string;
+        };
+        /** @description A benchmark the community has from this computer (contract 1.194). */
+        SharedBenchmark: {
+            model_id: string;
+            model_name: string;
+            sent: components["schemas"]["BenchmarkSends"];
+            /** Format: date-time */
+            shared_at: string;
+        };
+        /** @description One message of a long chat (contract 1.180). */
+        BenchmarkTurn: {
+            model_id: string;
+            /** @description The setup it was measured with, in the job's fingerprints */
+            fingerprint?: string;
+            /** @description The message's place in the chat, from 1 */
+            turn: number;
+            /** @description The whole chat so far */
+            prompt_tokens: number;
+            /** @description How many of them the model remembered instead of reading again, when the runtime says */
+            cached_tokens?: number;
+            /** @description What the answer was written at */
+            tok_per_sec: number;
+            /** @description The wait for its first word */
+            wait_ms: number;
+            /** @description Why there are no speeds: `window`, `load`, `failed`, or `short` */
+            reason?: string;
+            error?: string;
+        };
+        /** @description Measures every number of requests at once with every prompt length (contract 1.167). */
+        BenchmarkSweep: {
+            /** @description Requests at once: 1, 2, 4, and 8 when empty. */
+            concurrency?: number[];
+            /** @description About how long each prompt is: 512, 4096, and 16384 when empty. */
+            prompt_tokens?: number[];
+        };
+        /** @description A model's speed with a number of requests at once and a prompt length (contract 1.167). Only the time when as many requests as the model takes at once are being written counts. */
+        BenchmarkPoint: {
+            model_id: string;
+            /** @description The setup it was measured with, in the job's fingerprints. Points with different ones aren't comparable. */
+            fingerprint?: string;
+            /** @description The length asked for */
+            prompt_tokens: number;
+            /** @description The length the model counted */
+            measured_prompt_tokens?: number;
+            concurrency: number;
+            /** @description Requests the model took at once; more wait their turn */
+            slots?: number;
+            requests?: number;
+            /** @description What all requests together were written at */
+            tok_per_sec: number;
+            /** @description What each request was written at */
+            user_tok_per_sec: number;
+            /** @description What all prompts together were read at */
+            prompt_tok_per_sec: number;
+            /** @description The usual wait for the first word */
+            wait_ms: number;
+            /** @description What the graphics cards drew on average, idle draw included (contract 1.184); left out when none says */
+            card_watts?: number;
+            /** @description The energy the graphics cards took for each token written, reading the prompts included (contract 1.184) */
+            card_joules_per_token?: number;
+            /**
+             * Format: int64
+             * @description All the memory the model took, on the graphics card and beside it, when its runtime says (contract 1.197)
+             */
+            memory_bytes?: number;
+            /** @description Why there are no speeds: `window` (longer than the model's window), `load` (it didn't start with room for this), `failed` (a request failed), or `short` (the answers didn't overlap). */
+            reason?: string;
+            error?: string;
+        };
+        /** @description The setup a speed was measured with (contract 1.167). Two results compare only when their ids are the same. */
+        BenchmarkFingerprint: {
+            id: string;
+            model_id: string;
+            model_sha256?: string;
+            model_bytes?: number;
+            quantization?: string;
+            toskar_version?: string;
+            runtime?: string;
+            runtime_version?: string;
+            backend?: string;
+            devices?: string[];
+            layers_offloaded?: number;
+            layers_total?: number;
+            /** @description The chat window of each slot */
+            window?: number;
+            slots?: number;
+            /** @description `off` when the model doesn't guess ahead, `draft` or `mtp` when a second model or its own prediction head guesses, or empty when it guesses from the chat alone */
+            speculation?: string;
+            adapters?: string[];
+            os?: string;
+            arch?: string;
+            processor?: string;
+            memory_bytes?: number;
+        };
         BenchmarkJob: {
+            /** @description The sweep's results (contract 1.167) */
+            points?: components["schemas"]["BenchmarkPoint"][];
+            /** @description The long chat's results, in order (contract 1.180). A chat that would pass the model's window has fewer than asked for. */
+            turns?: components["schemas"]["BenchmarkTurn"][];
+            /** @description The speeds with guessing ahead on and off (contract 1.181) */
+            guesses?: components["schemas"]["BenchmarkGuess"][];
+            /** @description The speeds with less and less of a model on the graphics card, most first (contract 1.182) */
+            offloads?: components["schemas"]["BenchmarkOffload"][];
+            /** @description The speeds with tools and pictures (contract 1.183) */
+            extras?: components["schemas"]["BenchmarkExtra"][];
+            /** @description How many questions each model got right (contract 1.219) */
+            answers?: components["schemas"]["BenchmarkAnswers"][];
+            /** @description The speeds of each computer alone, and of all together (contract 1.185) */
+            together?: components["schemas"]["BenchmarkTogether"][];
+            /** @description The setups its points and samples were measured with, by id (contract 1.167) */
+            fingerprints?: {
+                [key: string]: components["schemas"]["BenchmarkFingerprint"];
+            };
+        } & {
             [key: string]: unknown;
         };
         /** @description The folders in a folder on this computer (#1581). */
@@ -6687,10 +8103,20 @@ export interface components {
             path?: string;
             /** Format: date-time */
             created_at?: string;
+            /**
+             * Format: date-time
+             * @description When the link stops by itself (contract 1.221); missing on one that lasts until it's switched off
+             */
+            expires_at?: string;
             /** @description The link others on the network open, such as http://192.168.1.20:7331/s/<token> */
             url?: string;
             /** @description False while this computer answers only itself, so the link opens nowhere else yet */
             reachable?: boolean;
+        };
+        /** @description A chat that is shared now (#1824, contract 1.221). */
+        SharedChatLink: components["schemas"]["ChatShare"] & {
+            conversation_id: string;
+            title: string;
         };
         /** @description What a share link shows. */
         SharedChat: {
@@ -6743,6 +8169,60 @@ export interface components {
             variant?: string;
             tags?: string[];
             node_id?: string;
+        };
+        /** @description What a chat's browser shows (contract 1.177, */
+        BrowserView: {
+            open: boolean;
+            /**
+             * Format: int64
+             * @description Grows with each change
+             */
+            version: number;
+            url?: string;
+            title?: string;
+            /** @description What Toskar is doing there; left out between steps Known values: `opening`, `clicking`, `typing`, `reading`; others may be added. */
+            doing?: string;
+            /** @description What it does it to: a site, or a button's text */
+            target?: string;
+            /** @description What Toskar asks the person to take over for */
+            asked?: string;
+            /** @description The person has the page and Toskar waits */
+            taken_over: boolean;
+            /**
+             * Format: byte
+             * @description A JPEG picture of the page, when it's newer than after
+             */
+            frame?: string;
+            /** @description The page's width, which clicks are measured in */
+            width?: number;
+            height?: number;
+        };
+        /** @description One thing a person did on a page they took over (contract 1.177). */
+        BrowserInput: {
+            /** @description Known values: `move`, `down`, `up`, `wheel`, `keydown`, `keyup`, `text`, `back`, `reload`; others may be added. */
+            type: string;
+            x?: number;
+            y?: number;
+            /** @description Known values: `left`, `middle`, `right`; others may be added. */
+            button?: string;
+            /** Format: int64 */
+            clicks?: number;
+            dx?: number;
+            dy?: number;
+            key?: string;
+            code?: string;
+            /** Format: int64 */
+            key_code?: number;
+            /** @description What a key types */
+            text?: string;
+            /**
+             * Format: int64
+             * @description Alt 1, Ctrl 2, Meta 4, and Shift 8, added up
+             */
+            modifiers?: number;
+        };
+        BrowserInputRequest: {
+            events: components["schemas"]["BrowserInput"][];
         };
         ChatTurn: {
             running: boolean;
@@ -6862,7 +8342,7 @@ export interface components {
                 [key: string]: unknown;
             };
         };
-        /** @description Related chats kept together with what they share: instructions, files, a folder on the Toskar computer, a default profile and model, and a memory of their own (contract 1.87, #1136). It belongs to the person who made it. */
+        /** @description Related chats kept together with what they share: instructions, files, a folder on the Toskar computer, a default profile and model, and a memory of their own (contract 1.87, #1136). It belongs to the person who made it, who may share it (#1364). */
         Project: {
             id: string;
             name: string;
@@ -6887,6 +8367,63 @@ export interface components {
              * @description The project's last activity: a change to it, or to one of its chats.
              */
             updated_at: string;
+            /** @description What someone else's project is shared with the caller for; left out for their own (contract 1.174, #1364). Known values: `view`, `chat`; others may be added. */
+            access?: string;
+            /** @description Who made a project shared with the caller. */
+            owner_name?: string;
+            /** @description Who the project is shared with. Everyone in a shared project reads all its chats. */
+            members?: components["schemas"]["ProjectMember"][];
+        };
+        /** @description A list every Member can read and change (contract 1.175, #1364). */
+        SharedList: {
+            id: string;
+            name: string;
+            /** @description The built-in shopping list, which clients name in the App language and which can't be deleted. */
+            shopping: boolean;
+            /** @description True for the person who made it, and for an Admin. */
+            can_delete: boolean;
+            /** @description Items still to do first, then what was checked off. */
+            items: components["schemas"]["SharedListItem"][];
+            /** Format: date-time */
+            created_at: string;
+        };
+        /** @description One thing on a shared list. */
+        SharedListItem: {
+            id: string;
+            text: string;
+            done: boolean;
+            /** @description The person's name, empty for someone who is no longer on this Toskar. */
+            added_by: string;
+            /** @description Who checked it off. */
+            done_by: string;
+            /** Format: date-time */
+            created_at: string;
+            /** Format: date-time */
+            updated_at: string;
+        };
+        /** @description One person a project is shared with (contract 1.174, */
+        ProjectMember: {
+            person_id: string;
+            name: string;
+            /** @description `view`, or `chat` for viewing and chatting; empty for someone it could be shared with and isn't. */
+            access: string;
+        };
+        /** @description One chat in a project, whoever's it is (contract 1.174). */
+        ProjectChat: {
+            id: string;
+            title: string;
+            person_name: string;
+            /** @description The caller's own chat */
+            mine: boolean;
+            /** Format: date-time */
+            updated_at: string;
+        };
+        /** @description A chat in a project, to read (contract 1.174). */
+        ProjectChatView: {
+            title: string;
+            person_name: string;
+            mine: boolean;
+            messages: components["schemas"]["SharedMessage"][];
         };
         /** @description A project's fields; one left out stays as it is. */
         ProjectInput: {
@@ -7012,7 +8549,7 @@ export interface components {
             changed_at?: string;
         };
         ToolAccessInput: {
-            /** @description webapi:<id> or mcp:<id> */
+            /** @description webapi:<id>, mcp:<id> or knowledge:<id> */
             source: string;
             /** @description Known values: `everyone`, `admins`, `chosen`; others may be added. */
             who: string;
@@ -7149,6 +8686,22 @@ export interface components {
             enabled: boolean;
             changes: components["schemas"]["MemoryChange"][];
         };
+        LearnedServices: {
+            services: components["schemas"]["LearnedService"][];
+        };
+        /** @description A connected service and the words in the person's messages that go with it (#192). Their messages aren't kept for this. */
+        LearnedService: {
+            /** @description The service's id, the start of its tools' ids */
+            service: string;
+            name: string;
+            words: {
+                word: string;
+                /** @description It has gone with the service often enough that a message with it is offered the service's tools */
+                in_use: boolean;
+            }[];
+            /** Format: date-time */
+            used_at: string;
+        };
         MemoryRestored: {
             undone: number;
         };
@@ -7184,6 +8737,8 @@ export interface components {
             language?: string;
             /** @description The project the memory belongs to, learned in one of its chats, or "" for the person's own memory (#1136). */
             project_id?: string;
+            /** @description A memory for everyone, which Admins write and every Member's chats use (#1364, contract 1.173). */
+            everyone?: boolean;
             /** Format: date-time */
             created_at: string;
             /** Format: date-time */
@@ -7361,21 +8916,27 @@ export interface components {
                 automation_id?: string;
                 /** @description For after, each time that one succeeds (the default) or only when it notifies Known values: `succeeded`, `notified`; others may be added. */
                 when?: string;
-                /** @description For device, the connected service whose device it watches (#586) Known values: `homeassistant`; others may be added. */
+                /** @description For device, the connected service whose device it watches (#586) Known values: `homeassistant`, `reolink`, `frigate`, `sonarr`, `radarr`, `lidarr`, `jellyfin`, `plex`, `seerr`, `plugin`; others may be added. */
                 connector?: string;
-                /** @description For device, the device as that service names it, such as binary_sensor.front_door_visitor */
+                /** @description For device, the device as that service names it, such as binary_sensor.front_door_visitor, or Frigate's driveway/person (#1309, contract 1.186), or Sonarr's sonarr/ready, with downloading, failed, and problem, and Radarr's the same (#1309, contract 1.206), or Jellyfin's jellyfin/playing, which is on, paused, or off, and the same with an app's ID, such as jellyfin/playing/3f2a, or Seerr's seerr/request (#1309, contract 1.207), or Plex's plex/playing, as Jellyfin's (#1309, contract 1.208), or Lidarr's lidarr/ready and the rest, as Sonarr's (#1309, contract 1.209), or for plugin a tool source's ID and its event's name, such as weather-station/rain.started (#587, contract 1.212) */
                 device?: string;
                 /** @description For device, the state it must change to, such as on; empty runs on any change */
                 to?: string;
                 /** @description For device, the seconds after a run during which changes start no other; 0 is 60 */
                 cooldown_seconds?: number;
+                /** @description What a tool source's event asks for, by its input_schema in GET /devices; 4 KB at most (#587, contract 1.212) */
+                arguments?: {
+                    [key: string]: unknown;
+                };
             };
             /** @description Cameras to look at as each run starts (#667). Their pictures, taken through the connected service, are shown to a model that can see. On update, an empty list stops looking. */
             cameras?: {
-                /** @description Known values: `homeassistant`, `reolink`; others may be added. */
+                /** @description Known values: `homeassistant`, `reolink`, `frigate`; others may be added. */
                 connector: string;
-                /** @description The camera as that service names it, such as Home Assistant's camera.driveway, or Reolink's camera, and camera@4 for the one on its hub's channel 4 (#1333) */
+                /** @description The camera as that service names it, such as Home Assistant's camera.driveway, or Reolink's camera, and camera@4 for the one on its hub's channel 4 (#1333), or Frigate's driveway (#1309, contract 1.186) */
                 device: string;
+                /** @description The position saved in a Reolink camera that turns, where it points before its picture is taken (#1476, contract 1.166) */
+                position?: number;
             }[];
             /** @description Speaks each run's answer through a camera's speaker (#667, contract 1.110), such as a Reolink doorbell's, read by this computer's voice. The run is told its answer is spoken and answers NOTHING when nobody is there, and then nothing is said. Only an Admin or the Owner sets it. On update, one with no connector stops speaking. */
             say?: {
@@ -7392,6 +8953,10 @@ export interface components {
                 listen?: boolean;
                 /** @description Leaves out the soft chime the door plays while a visitor waits more than a moment for an answer (#1334, contract 1.121). Off by default, so the chime plays; quiet hours mute it too. */
                 no_thinking_sound?: boolean;
+            };
+            /** @description Tells about animals its one camera sees (#1508, contract 1.165). Needs a device trigger, the camera's motion: each change starts a look by a model on this computer, and only an animal in animals starts a run, with its picture. animals are bear, moose, mountain_lion, wolf, boar, deer, coyote, fox, raccoon, dog and cat, or any alone; an empty list is bear, moose and deer. Only an Admin or the Owner sets it. */
+            alert?: {
+                animals: string[];
             };
             /** @description Calls the automation may make on its own (#586), such as Home Assistant's light.turn_on on light.porch. A call that matches one runs without asking, even in a run a trigger started; other calls that change things are skipped. Each argument listed must equal the call's, ignoring case; a Home Assistant action names its service and entity_id. At most 20. On update, an empty list removes them. */
             actions?: {
@@ -7435,19 +9000,25 @@ export interface components {
                 automation_id?: string;
                 /** @description For after, each time that one succeeds (the default) or only when it notifies Known values: `succeeded`, `notified`; others may be added. */
                 when?: string;
-                /** @description For device, the connected service whose device it watches (#586) Known values: `homeassistant`; others may be added. */
+                /** @description For device, the connected service whose device it watches (#586) Known values: `homeassistant`, `reolink`, `frigate`, `sonarr`, `radarr`, `lidarr`, `jellyfin`, `plex`, `seerr`, `plugin`; others may be added. */
                 connector?: string;
-                /** @description For device, the device as that service names it, such as binary_sensor.front_door_visitor */
+                /** @description For device, the device as that service names it, such as binary_sensor.front_door_visitor, or Frigate's driveway/person (#1309, contract 1.186), or Sonarr's sonarr/ready, with downloading, failed, and problem, and Radarr's the same (#1309, contract 1.206), or Jellyfin's jellyfin/playing, which is on, paused, or off, and the same with an app's ID, such as jellyfin/playing/3f2a, or Seerr's seerr/request (#1309, contract 1.207), or Plex's plex/playing, as Jellyfin's (#1309, contract 1.208), or Lidarr's lidarr/ready and the rest, as Sonarr's (#1309, contract 1.209), or for plugin a tool source's ID and its event's name, such as weather-station/rain.started (#587, contract 1.212) */
                 device?: string;
                 /** @description For device, the state it must change to, such as on; empty runs on any change */
                 to?: string;
                 /** @description For device, the seconds after a run during which changes start no other; 0 is 60 */
                 cooldown_seconds?: number;
+                /** @description What a tool source's event asks for, by its input_schema in GET /devices; 4 KB at most (#587, contract 1.212) */
+                arguments?: {
+                    [key: string]: unknown;
+                };
             };
             /** @description The cameras looked at as each run starts (#667) */
             cameras?: {
                 connector: string;
                 device: string;
+                /** @description The position saved in a Reolink camera that turns, where it points before its picture is taken (#1476, contract 1.166) */
+                position?: number;
             }[];
             /** @description Speaks each run's answer through a camera's speaker (#667, contract 1.110), such as a Reolink doorbell's, read by this computer's voice. The run is told its answer is spoken and answers NOTHING when nobody is there, and then nothing is said. Only an Admin or the Owner sets it. On update, one with no connector stops speaking. */
             say?: {
@@ -7464,6 +9035,10 @@ export interface components {
                 listen?: boolean;
                 /** @description Leaves out the soft chime the door plays while a visitor waits more than a moment for an answer (#1334, contract 1.121). Off by default, so the chime plays; quiet hours mute it too. */
                 no_thinking_sound?: boolean;
+            };
+            /** @description Tells about animals its one camera sees (#1508, contract 1.165). Needs a device trigger, the camera's motion: each change starts a look by a model on this computer, and only an animal in animals starts a run, with its picture. animals are bear, moose, mountain_lion, wolf, boar, deer, coyote, fox, raccoon, dog and cat, or any alone; an empty list is bear, moose and deer. Only an Admin or the Owner sets it. */
+            alert?: {
+                animals: string[];
             };
             /** @description Calls the automation may make on its own (#586), such as Home Assistant's light.turn_on on light.porch. A call that matches one runs without asking, even in a run a trigger started; other calls that change things are skipped. Each argument listed must equal the call's, ignoring case; a Home Assistant action names its service and entity_id. At most 20. On update, an empty list removes them. */
             actions?: {
@@ -7502,6 +9077,12 @@ export interface components {
             /** @description The last error's stable code (#588, contract 1.36), with its values in last_error_details. */
             last_error_code?: string;
             last_error_details?: {
+                [key: string]: unknown;
+            };
+            /** @description Why nothing can start it now, such as its plugin being turned off (#587, contract 1.212). */
+            trigger_error?: string;
+            trigger_error_code?: string;
+            trigger_error_details?: {
                 [key: string]: unknown;
             };
             /** @description `last_status` and LastResult summarize the newest occurrence. List fills them. */
@@ -7965,6 +9546,8 @@ export interface components {
             timestamp: string;
             task_id?: string;
             node_id?: string;
+            /** @description The HTTP request the event came from: the same as that answer's X-Request-Id header and request_id in daemon.log (contract 1.199) */
+            request_id?: string;
             payload?: {
                 [key: string]: unknown;
             };
@@ -8164,6 +9747,21 @@ export interface components {
                 /** @description What it thought, cut at 20,000 characters; empty when the model didn't say. */
                 text?: string;
             };
+            /** @description What plugins and tool sources show for their tools' answers, to open with GET /api/v1/conversations/{id}/pages/{page} (#587, contract 1.216). */
+            pages?: {
+                id: string;
+                /** @description The tool's name, for people. */
+                title: string;
+                /** @description Who the page is from. */
+                source: string;
+            }[];
+            /** @description Marks a question and answer about the person's private notes (#453, contract 1.188). A chat keeps which they were, never what they say; the question's words aren't kept either. */
+            private?: {
+                /** @description The items to show, read from `/api/v1/private/items` while they're unlocked. A question has none. */
+                ids?: string[];
+                /** @description A request to delete them, which the person confirms. */
+                delete?: boolean;
+            };
         };
         /** @description A source an answer drew on. The product renders citations; the model is not asked to invent citation syntax. */
         Citation: {
@@ -8290,6 +9888,27 @@ export interface components {
         ModelWarmResponse: {
             model_id?: string;
             status: string;
+        };
+        AccessRecordPage: {
+            on: boolean;
+            keep_days: number;
+            by?: string;
+            /** Format: date-time */
+            at?: string;
+            next?: number;
+            entries: components["schemas"]["AccessEntry"][];
+        };
+        AccessEntry: {
+            id: number;
+            /** Format: date-time */
+            at: string;
+            person_id?: string;
+            person?: string;
+            /** @description session, api_key, or this_computer */
+            via?: string;
+            address?: string;
+            action: string;
+            target?: string;
         };
         /** @description One time data left this computer. */
         EgressRecord: {
@@ -8458,6 +10077,13 @@ export interface components {
                     of: number;
                 };
             };
+            /** @description How many cases it passed of each thing the Quality and Reasoning sets ask for: lookup, direct, memory, making, honest, math, logic, multihop, and trick. Rows from before have none (contract 1.220) */
+            areas?: {
+                [key: string]: {
+                    passed: number;
+                    of: number;
+                };
+            };
             seconds_per_question?: number;
             /** @description How the model ran on that computer. A row that says no has no scores (contract 1.82) Known values: `full`, `partial`, `cpu`, `no`; others may be added. */
             runs?: string;
@@ -8556,7 +10182,7 @@ export interface components {
             catalog_id?: string;
             installed?: boolean;
         };
-        /** @description A Hugging Face browse-all hit (GGUF filtered). */
+        /** @description A Hugging Face browse-all hit, a GGUF file or, on a Mac that runs them, a model in Apple's MLX format (#1709). */
         BrowseModel: {
             id: string;
             display_name: string;
@@ -8564,6 +10190,8 @@ export interface components {
             repo_id: string;
             filename: string;
             source_url: string;
+            /** @description Mlx for a model in Apple's MLX format, whose SourceURL is its repository's page (#1709, contract 1.201); empty for a GGUF file. */
+            format?: string;
             /** Format: int64 */
             size_bytes?: number;
             parameters?: string;
@@ -8575,6 +10203,8 @@ export interface components {
         URLPreview: {
             model_id: string;
             filename: string;
+            /** @description Gguf, or mlx for a model in Apple's MLX format, whose Filename is its repository's name (#1709, contract 1.201). */
+            format: string;
             /**
              * Format: int64
              * @description The model file's size, and ProjectorBytes its vision projector's, both from the repository; 0 when it didn't say.
@@ -8593,11 +10223,15 @@ export interface components {
             /** @description Copies of the same file that other apps have. */
             elsewhere?: components["schemas"]["FoundModel"][];
         };
-        /** @description A GGUF model another local AI app already downloaded on this computer, which can be added without downloading it again (#467). */
+        /** @description A model another local AI app already downloaded on this computer, which can be added without downloading it again (#467). */
         FoundModel: {
-            /** @description Lmstudio, ollama, llamacpp, or gpt4all; toskar is a file put in Toskar's own models folder by hand (#763). */
+            /** @description Lmstudio, ollama, llamacpp, gpt4all, or huggingface, whose cache mlx-lm downloads to; toskar is a file put in Toskar's own models folder by hand (#763). */
             app: string;
-            /** @description The file; an Ollama model is its blob, named by digest. */
+            /** @description Gguf, or mlx for a model in Apple's format (#72, contract 1.169). */
+            format: string;
+            /** @description Why the model can't run on this computer, as an error code: MLX_NEEDS_MAC, MLX_ARCHITECTURE, or MLX_SANDBOXED (contract 1.169). Missing when it can. */
+            unsupported?: string;
+            /** @description The file, or an MLX model's folder; an Ollama model is its blob, named by digest. */
             path: string;
             /** @description What the app calls it (Ollama's model:tag), or the header's name, or the file's. */
             name: string;
@@ -8775,11 +10409,16 @@ export interface components {
                 device?: string;
                 to?: string;
                 cooldown_seconds?: number;
+                arguments?: {
+                    [key: string]: unknown;
+                };
             };
             /** @description Looked at as each run starts (#667). */
             cameras?: {
                 connector: string;
                 device: string;
+                /** @description The position saved in a Reolink camera that turns, where it points before its picture is taken (#1476, contract 1.166) */
+                position?: number;
             }[];
             /** @description Speaks each run's answer through a camera's speaker (#667, contract 1.110), such as a Reolink doorbell's, read by this computer's voice. The run is told its answer is spoken and answers NOTHING when nobody is there, and then nothing is said. Only an Admin or the Owner sets it. On update, one with no connector stops speaking. */
             say?: {
@@ -8796,6 +10435,10 @@ export interface components {
                 listen?: boolean;
                 /** @description Leaves out the soft chime the door plays while a visitor waits more than a moment for an answer (#1334, contract 1.121). Off by default, so the chime plays; quiet hours mute it too. */
                 no_thinking_sound?: boolean;
+            };
+            /** @description Tells about animals its one camera sees (#1508, contract 1.165). Needs a device trigger, the camera's motion: each change starts a look by a model on this computer, and only an animal in animals starts a run, with its picture. animals are bear, moose, mountain_lion, wolf, boar, deer, coyote, fox, raccoon, dog and cat, or any alone; an empty list is bear, moose and deer. Only an Admin or the Owner sets it. */
+            alert?: {
+                animals: string[];
             };
             /** @description Calls the automation may make on its own (#586), such as Home Assistant's light.turn_on on light.porch. A call that matches one runs without asking, even in a run a trigger started; other calls that change things are skipped. Each argument listed must equal the call's, ignoring case; a Home Assistant action names its service and entity_id. At most 20. On update, an empty list removes them. */
             actions?: {
@@ -8832,12 +10475,174 @@ export interface components {
             last_error_details?: {
                 [key: string]: unknown;
             };
+            /** @description Why nothing can start it now, such as its plugin being turned off (#587, contract 1.212). */
+            trigger_error?: string;
+            trigger_error_code?: string;
+            trigger_error_details?: {
+                [key: string]: unknown;
+            };
             /** @description `last_status` and LastResult summarize the newest occurrence. List fills them. */
             last_status?: string;
             last_result?: string;
             history: components["schemas"]["AutomationRunInfo"][];
             /** @description `history_more` says older runs exist; GET /automations/{id}/runs pages them. */
             history_more: boolean;
+        };
+        /** @description What Toskar did over a range of days (#344, contract 1.187). */
+        Dashboard: {
+            /** @description Known values: `today`, `7d`, `30d`, `90d`; others may be added. */
+            range: string;
+            /** Format: date */
+            from: string;
+            /** Format: date */
+            to: string;
+            totals: components["schemas"]["DashboardTotals"];
+            before?: components["schemas"]["DashboardTotals"];
+            days: components["schemas"]["DashboardDay"][];
+            models: components["schemas"]["DashboardModel"][];
+            apps: components["schemas"]["DashboardApp"][];
+            automations: components["schemas"]["DashboardAutomations"];
+        };
+        /** @description Counts over some days. online are the requests that sent something off the person's own computers, and external those a server outside Toskar answered. The averages are absent when nothing was measured. */
+        DashboardTotals: {
+            requests: number;
+            failed: number;
+            online: number;
+            external: number;
+            completion_tokens: number;
+            tok_per_sec?: number;
+            first_token_ms?: number;
+        };
+        /** @description One day's requests, by where they came from. */
+        DashboardDay: {
+            /** Format: date */
+            day: string;
+            chat: number;
+            automations: number;
+            apps: number;
+            portals: number;
+            completion_tokens: number;
+            tok_per_sec?: number;
+            first_token_ms?: number;
+        };
+        /** @description How much a model was used. */
+        DashboardModel: {
+            id: string;
+            name: string;
+            requests: number;
+            completion_tokens: number;
+            tok_per_sec?: number;
+        };
+        /** @description How much an API key asked. name is absent for a key that is gone. */
+        DashboardApp: {
+            id: string;
+            name?: string;
+            requests: number;
+        };
+        /** @description Everyone's automation runs in the range, and the asking person's own automations that run next or whose last run failed. */
+        DashboardAutomations: {
+            runs: number;
+            failed: number;
+            next: components["schemas"]["DashboardAutomation"][];
+            failing: components["schemas"]["DashboardAutomation"][];
+        };
+        /** @description One automation, with why its last run failed. */
+        DashboardAutomation: {
+            id: string;
+            name: string;
+            /** Format: date-time */
+            next_run_at?: string;
+            /** Format: date-time */
+            last_run_at?: string;
+            error?: string;
+            error_code?: string;
+            error_details?: {
+                [key: string]: unknown;
+            };
+        };
+        /** @description One of a person's own encrypted notes, checklists, or tables (#453, contract 1.188). */
+        PrivateItem: {
+            id: string;
+            /** @description Known values: `note`, `checklist`, `table`; others may be added. */
+            kind: string;
+            title: string;
+            text?: string;
+            entries: components["schemas"]["PrivateEntry"][];
+            pinned: boolean;
+            /** @description The words its person sorts it by (contract 1.203). */
+            tags: string[];
+            /** @description A table's rows, all as long as the first, which names the columns (contract 1.204). */
+            rows?: string[][];
+            /** Format: date-time */
+            created_at: string;
+            /** Format: date-time */
+            updated_at: string;
+        };
+        /** @description One line of a private checklist. */
+        PrivateEntry: {
+            text: string;
+            done: boolean;
+        };
+        /** @description A private item to keep, or what one becomes. */
+        PrivateItemInput: {
+            /** @description Known values: `note`, `checklist`, `table`; others may be added. */
+            kind: string;
+            title?: string;
+            text?: string;
+            entries?: components["schemas"]["PrivateEntry"][];
+            pinned?: boolean;
+            /** @description Up to 10, of up to 40 characters each. Left out, a changed item keeps its own (contract 1.203). */
+            tags?: string[];
+            /** @description A table's rows, the first naming the columns: up to 200, of up to 12 cells of up to 200 characters. Empty rows and columns are dropped. Left out, a changed table keeps its own (contract 1.204). */
+            rows?: string[][];
+        };
+        /** @description Whether a passphrase locks a person's private items, and whether they are locked now. */
+        PrivateStatus: {
+            passphrase: boolean;
+            locked: boolean;
+        };
+        /** @description The code that opens the items when the passphrase is lost. It is shown once. */
+        PrivateRecovery: {
+            recovery_code: string;
+        };
+        /** @description How many private items were deleted. */
+        PrivateDeleted: {
+            deleted: number;
+        };
+        /** @description The cameras that can tell about animals they see (#1508, contract 1.165). */
+        AnimalAlerts: {
+            cameras: components["schemas"]["AnimalCamera"][];
+            /** @description The animals an alert can be for, besides any */
+            animals: string[];
+            /** @description The animals a new alert is for */
+            default: string[];
+            model?: components["schemas"]["AnimalModel"];
+        };
+        /** @description A camera that notices motion, and its alert. */
+        AnimalCamera: {
+            connector: string;
+            device: string;
+            name: string;
+            enabled: boolean;
+            animals: string[];
+            /** @description The alert's automation, once it has been turned on */
+            automation_id?: string;
+        };
+        /** @description The model that looks at the pictures. Absent with no cameras. */
+        AnimalModel: {
+            id?: string;
+            name?: string;
+            /** Format: int64 */
+            size_bytes?: number;
+            /** @description ready, missing (turning an alert on downloads it), downloading, or none, when no model that can see fits this computer Known values: `ready`, `missing`, `downloading`, `none`; others may be added. */
+            state: string;
+        };
+        /** @description Turns a camera's alert on or off. Animals left out stay as they are, or are bear, moose and deer for a new alert. */
+        AnimalAlertSet: {
+            connector: string;
+            device: string;
+            enabled: boolean;
+            animals?: string[];
         };
         /** @description One unsaved run of a draft automation. */
         AutomationPreview: {
@@ -8873,11 +10678,16 @@ export interface components {
                 device?: string;
                 to?: string;
                 cooldown_seconds?: number;
+                arguments?: {
+                    [key: string]: unknown;
+                };
             };
             /** @description The cameras it looks at as each run starts, read from the request (#1341) */
             cameras?: {
                 connector: string;
                 device: string;
+                /** @description The position saved in a Reolink camera that turns, where it points before its picture is taken (#1476, contract 1.166) */
+                position?: number;
             }[];
             /** @description Speaking at the door, for a request to greet or answer the visitor (#1341): connector reolink and device camera, and listen to talk with them */
             say?: {
@@ -8890,6 +10700,10 @@ export interface components {
                 listen?: boolean;
                 /** @description Leaves out the soft chime the door plays while a visitor waits more than a moment for an answer (#1334, contract 1.121). Off by default, so the chime plays; quiet hours mute it too. */
                 no_thinking_sound?: boolean;
+            };
+            /** @description Animals to tell about, for a request about what a camera sees (#1508, contract 1.165) */
+            alert?: {
+                animals: string[];
             };
         };
         /** @description The durable record for one occurrence of an automation. */
@@ -8931,6 +10745,8 @@ export interface components {
             conversation_id?: string;
             /** @description Where its result was saved, for an automation with a save folder (#204). */
             saved_file?: string;
+            /** @description The artifact with the picture its result is about, such as the animal a camera saw (#1508, contract 1.165). */
+            picture_id?: string;
         };
         /** @description One page of an automation's runs, newest first. */
         AutomationRunsPage: {
@@ -9025,7 +10841,7 @@ export interface components {
                 managed: boolean;
                 version?: string;
                 path?: string;
-                /** @description Running, stopped (Toskar starts it when a visit needs it), or remote (another computer's, left to whoever runs it). */
+                /** @description Running, stopped (Toskar starts it when a visit needs it), remote (another computer's, left to whoever runs it), or unreachable (another computer's, and nothing answers there). */
                 gateway?: string;
                 problem?: string;
                 can_install: boolean;
@@ -9033,6 +10849,51 @@ export interface components {
                 latest: string;
                 license: string;
             };
+            /** @description Reolink cameras with an address of their own beside this connection's (#1476). */
+            cameras?: {
+                /** @description What its devices have after the @, such as c1 in camera@c1. */
+                id: string;
+                account: string;
+                error?: string;
+                values: {
+                    [key: string]: string;
+                };
+            }[];
+        };
+        /** @description A camera that turns, and how it can (#1476, contract 1.166). */
+        CameraMotion: {
+            /** @description Such as camera@4 */
+            device: string;
+            name: string;
+            /** @description Turns left and right */
+            pan: boolean;
+            /** @description Turns up and down */
+            tilt: boolean;
+            zoom: boolean;
+            /** @description Those saved in the camera, by Toskar or the Reolink app */
+            positions: {
+                id: number;
+                name: string;
+            }[];
+            can_save: boolean;
+            /** @description Whether it turns by itself after a person, animal or vehicle; missing for a camera that can't. */
+            follows?: boolean;
+        };
+        CameraMotions: {
+            cameras: components["schemas"]["CameraMotion"][];
+        };
+        /** @description One thing for a camera to do: send one of step, position, save, forget and follow (#1476, contract 1.166). */
+        CameraMoveInput: {
+            device: string;
+            /** @description Known values: `left`, `right`, `up`, `down`, `closer`, `wider`; others may be added. */
+            step?: string;
+            /** @description The saved position to turn to */
+            position?: number;
+            /** @description The name to save where it points now as */
+            save?: string;
+            /** @description The saved position to remove */
+            forget?: number;
+            follow?: boolean;
         };
         /** @description What a "Report this" sends with a problem (#588): enough to find it, nothing that says who or where the person is. */
         DiagnosticsReport: {
@@ -9047,6 +10908,28 @@ export interface components {
             gpus?: string[];
             /** @description Core's last warnings and errors, scrubbed, for an Admin. */
             log?: string[];
+        };
+        /** @description Whether Toskar stopped unexpectedly before this start. */
+        LastStop: {
+            stop?: components["schemas"]["UnexpectedStop"];
+        };
+        /** @description One unexpected stop. All its text is scrubbed. */
+        UnexpectedStop: {
+            /**
+             * Format: date-time
+             * @description When it stopped, or the last the log heard of it.
+             */
+            at: string;
+            /** @description crashed is an error in Toskar itself; killed is a stop from outside. Known values: `crashed`, `killed`; others may be added. */
+            kind: string;
+            /** @description The Toskar that stopped. */
+            version?: string;
+            /** @description A crash's first line. */
+            reason?: string;
+            /** @description The last lines before it stopped, at every level. */
+            log?: string[];
+            /** @description Where in Toskar it crashed. */
+            trace?: string[];
         };
         /** @description One test prompt. */
         EvalPrompt: {
@@ -9135,12 +11018,166 @@ export interface components {
             modified_at: string;
             label: string;
         };
+        /** @description One page of a search in the plugin directory (#587, contract 1.217). */
+        PluginDirectory: {
+            plugins: components["schemas"]["DirectoryPlugin"][];
+            /** @description How many match and run on this kind of computer */
+            total: number;
+            /** @description When toskar.ai last wrote the list */
+            updated?: string;
+            /** @description The list couldn't be read just now; this is the kept copy */
+            stale?: boolean;
+        };
+        /** @description A plugin of the Official MCP Registry (#587, contract 1.217). */
+        DirectoryPlugin: {
+            /** @description Its name in the registry, which checked who owns the part before the slash */
+            name: string;
+            title: string;
+            description: string;
+            version: string;
+            /** @description The day this version was listed, such as 2026-12-23 */
+            published?: string;
+            website?: string;
+            repository?: string;
+            /** @description How often its files were downloaded from GitHub, when known */
+            downloads?: number;
+            /** @description Toskar's makers looked at this version */
+            reviewed?: boolean;
+            /** @description This version is installed here */
+            installed?: boolean;
+        };
+        /** @description What an MCP bundle's file says about itself, before anything of it runs (#587, contract 1.210). */
+        MCPBundle: {
+            /** @description The file's SHA-256. Give it as bundle to add the file. */
+            id: string;
+            name: string;
+            version: string;
+            description?: string;
+            author?: string;
+            homepage?: string;
+            /** @description The settings it asks for, in the form's order. */
+            fields: {
+                key: string;
+                label: string;
+                help?: string;
+                secret?: boolean;
+                optional?: boolean;
+                placeholder?: string;
+                default?: string;
+                /** @description text, folder, file, folders (one per line), number, or switch ("true" when on). */
+                kind?: string;
+                /** @description A secret the installed version has. Left blank it stays (contract 1.213). */
+                kept?: boolean;
+            }[];
+            tools: {
+                name: string;
+                description?: string;
+            }[];
+            /** @description The rules here don't let it be added: listed is one that isn't on the list. Its id is the fingerprint to list (contract 1.215). Known values: `off`, `listed`; others may be added. */
+            blocked?: string;
+            /** @description A program it needs that is not installed, such as Node.js. */
+            missing?: string;
+            /** @description The version of it that is already here. Its settings are the fields' defaults (contract 1.213). */
+            installed?: string;
+            /** @description What its signature amounts to: unknown is one nobody this computer trusts vouches for, and expired one whose certificate has ended since (contract 1.214). Known values: `none`, `unknown`, `signed`, `expired`; others may be added. */
+            signature: string;
+            /** @description Who signed it, when signature is signed or expired (contract 1.214). */
+            publisher?: string;
+            /** @description The authority that vouches for publisher (contract 1.214). */
+            issuer?: string;
+            /** @description Who signed the installed version, when this file isn't signed by them (contract 1.214). */
+            installed_publisher?: string;
+            /** @description Who made that one, when it is someone else (contract 1.213). */
+            installed_author?: string;
+            /** @description What of network the installed version didn't ask for (contract 1.213). */
+            new_network?: string[];
+            /** @description What the installed version may reach, when the file doesn't say what it needs (contract 1.213). */
+            reaches?: string[];
+            /** @description Whether it will run in a sandbox: missing is a computer that could and lacks bubblewrap (contract 1.211). Known values: `on`, `missing`, `off`; others may be added. */
+            sandbox: string;
+            /** @description What it asks to reach: hosts, * for any site, or a setting's label in braces. Left out when the file doesn't say (contract 1.211). */
+            network?: string[];
+            /** @description The folder and file settings it may use, by label (contract 1.211). */
+            folders: {
+                label: string;
+                write: boolean;
+                /** @description One the installed version didn't use, or only read (contract 1.213). */
+                new?: boolean;
+            }[];
+        };
+        /** @description What an MCP tool answered, as the Model Context Protocol has it. */
+        MCPToolResult: {
+            content?: {
+                [key: string]: unknown;
+            }[];
+            structuredContent?: {
+                [key: string]: unknown;
+            };
+            isError?: boolean;
+        } & {
+            [key: string]: unknown;
+        };
+        /** @description What an MCP resource holds, as the Model Context Protocol has it. */
+        MCPResourceResult: {
+            contents: {
+                [key: string]: unknown;
+            }[];
+        };
+        /** @description A page a tool answered with, to show in a frame (#587, contract 1.216). */
+        ToolPage: {
+            id: string;
+            source: string;
+            tool: string;
+            title: string;
+            /** @description The tool's arguments. */
+            args: {
+                [key: string]: unknown;
+            };
+            /** @description Its answer, an MCP tool result. */
+            result: {
+                [key: string]: unknown;
+            };
+            /** @description The page's address, good for ten minutes. It holds code from the source, so show it only in a frame with sandbox="allow-scripts allow-forms". */
+            frame: string;
+            /** @description Whether the page asks for a border; left out when it doesn't say. */
+            border?: boolean;
+        };
+        /** @description Which plugins, sources installed from an MCP bundle, may run on this computer. They bind Admins too (contract 1.215). */
+        PluginRules: {
+            /** @description Known values: `any`, `listed`, `off`; others may be added. */
+            mode: string;
+            /** @description What may run while mode is listed: publishers of signed plugins, by name, and files, by their SHA-256. */
+            allowed: string[];
+            /** @description Set where Toskar is deployed, with TOSKAR_PLUGINS, so it can't be changed. */
+            fixed?: boolean;
+            /** @description Who changed it last. */
+            by?: string;
+            /** Format: date-time */
+            at?: string;
+        };
         /** @description What may be shown about a source: never a secret value. */
         MCPServer: {
             id: string;
             name: string;
             description?: string;
             preset?: string;
+            /** @description Set for a source installed from an MCP bundle (contract 1.210). */
+            plugin?: {
+                version: string;
+                author?: string;
+                /** @description Who signed it, when an authority this computer trusts vouches for the name (contract 1.214). */
+                publisher?: string;
+                /** @description The rules here don't let it run: listed is one that isn't on the list (contract 1.215). Known values: `off`, `listed`; others may be added. */
+                blocked?: string;
+                /** @description It runs in a sandbox (contract 1.211). */
+                sandboxed: boolean;
+                /** @description All it may reach in the sandbox (contract 1.211). */
+                network: string[];
+                /** @description Its name in the directory, when it's there (contract 1.218). */
+                listed?: string;
+                /** @description The version the directory has, when it's later than this one. Download it with POST /api/v1/mcp/directory/bundle (contract 1.218). */
+                newer?: string;
+            };
             /** @description "local" for a program on this computer, "remote" for a web address. */
             where: string;
             command?: string;
@@ -9175,6 +11212,11 @@ export interface components {
             instructions?: string;
             has_resources: boolean;
             has_prompts: boolean;
+            /** @description What it can say happened, which an automation can wait for (#587, contract 1.212). */
+            events?: {
+                name: string;
+                description?: string;
+            }[];
             tools: {
                 id: string;
                 name: string;
@@ -9185,6 +11227,8 @@ export interface components {
                 policy: string;
                 changed: boolean;
                 enabled: boolean;
+                /** @description A tool only the source's own page uses, and never the model (#587, contract 1.216). */
+                page_only?: boolean;
             }[];
             /** Format: date-time */
             added_at: string;
@@ -9230,6 +11274,8 @@ export interface components {
                 };
                 /** @description The catalog model it's about, so an Admin can install it. */
                 model_id?: string;
+                /** @description Set when title and summary are this computer's translation (contract 1.196). */
+                translated?: boolean;
             }[];
             /** @description When toskar.ai last wrote the news. */
             updated?: string;
@@ -9240,6 +11286,8 @@ export interface components {
             fetched_at?: string;
             /** @description Set when the news couldn't be read just now and the copy kept from before is shown. */
             stale?: boolean;
+            /** @description How translating into `language` goes: working, ask again for more; failed, the rest stays in English for now; done. Left out for English (contract 1.196). Known values: `working`, `failed`, `done`; others may be added. */
+            translation?: string;
         };
         /** @description An in-flight pairing attempt. */
         PairingSession: {
@@ -9960,6 +12008,8 @@ export interface components {
         /** @description What the assistant remembers, and the categories there are. */
         MemoryList: {
             memories: components["schemas"]["Memory"][];
+            /** @description The memory for everyone, which only Admins change (#1364, contract 1.173). */
+            everyone: components["schemas"]["Memory"][];
             categories: string[];
         };
         /** @description A key just made or rotated, with its secret, shown this once. */
@@ -10109,6 +12159,28 @@ export interface components {
             object: string;
             /** @description yggdrasil, within contract 1.x (#237) */
             owned_by: string;
+            /** @description true for a raw:<model> that takes a suffix on /v1/completions, for an editor's autocomplete (#1119, contract 1.172); left out otherwise */
+            fill_in_the_middle?: boolean;
+        };
+        /** @description An OpenAI text completion. */
+        OpenAICompletion: {
+            id: string;
+            /** @description Known values: `text_completion`; others may be added. */
+            object: string;
+            created: number;
+            /** @description raw:<model id>, as asked */
+            model: string;
+            choices: {
+                text: string;
+                index: number;
+                /** @description stop, or length at max_tokens */
+                finish_reason?: string | null;
+            }[];
+            usage?: {
+                prompt_tokens?: number;
+                completion_tokens?: number;
+                total_tokens?: number;
+            };
         };
         OpenAIModelList: {
             /** @description Known values: `list`; others may be added. */
@@ -10186,6 +12258,8 @@ export interface components {
             reason?: string;
             est_tok_per_sec?: number;
             tok_per_sec_measured?: boolean;
+            /** @description How many people with similar hardware shared the speed `est_tok_per_sec` is the median of; left out when it is from elsewhere (contract 1.200, #964). */
+            tok_per_sec_people?: number;
             /**
              * Format: int64
              * @description `runtime_memory_low_bytes` and RuntimeMemoryHighBytes are a conservative range for weights, KV cache, and runtime buffers. They are not the file size alone.
@@ -12738,6 +14812,151 @@ export interface operations {
             };
         };
     };
+    listSharedBenchmarks: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SharedBenchmark"][];
+                };
+            };
+        };
+    };
+    withdrawSharedBenchmarks: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                model: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Taken back */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description BENCHMARK_NOT_SHARED */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description BENCHMARK_SHARE_UNREACHABLE; what wasn't taken back is still listed */
+            502: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+        };
+    };
+    previewBenchmarkShare: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["BenchmarkShare"][];
+                };
+            };
+            /** @description BENCHMARK_NOT_DONE */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+        };
+    };
+    shareBenchmark: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: {
+            content: {
+                "application/json": {
+                    /** @description Empty for every model whose speeds can be compared. */
+                    model_ids?: string[];
+                };
+            };
+        };
+        responses: {
+            /** @description Shared */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["BenchmarkShare"][];
+                };
+            };
+            /** @description BENCHMARK_NOT_DONE */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description BENCHMARK_NOT_SHAREABLE */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description BENCHMARK_SHARE_UNREACHABLE, or BENCHMARK_SHARE_UNSUPPORTED from a ratings service that doesn't take benchmarks */
+            502: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+        };
+    };
     cancelBenchmark: {
         parameters: {
             query?: never;
@@ -13224,6 +15443,206 @@ export interface operations {
             };
         };
     };
+    addReolinkCamera: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": {
+                    values?: {
+                        [key: string]: string;
+                    };
+                };
+            };
+        };
+        responses: {
+            /** @description The Reolink connection, with its cameras */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ConnectorStatus"];
+                };
+            };
+            /** @description The camera did not accept the values, or is connected already */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    updateReolinkCamera: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                camera: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": {
+                    values?: {
+                        [key: string]: string;
+                    };
+                };
+            };
+        };
+        responses: {
+            /** @description The Reolink connection, with its cameras */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ConnectorStatus"];
+                };
+            };
+            /** @description The camera did not accept the values */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    removeReolinkCamera: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                camera: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The Reolink connection, with its cameras */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ConnectorStatus"];
+                };
+            };
+        };
+    };
+    listCameraMotions: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The cameras */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CameraMotions"];
+                };
+            };
+            /** @description Needs the admin role */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description The service couldn't be read (DEVICES_FAILED) */
+            502: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    getCameraPicture: {
+        parameters: {
+            query: {
+                device: string;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The picture */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "image/jpeg": string;
+                };
+            };
+            /** @description The camera couldn't be read */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Needs the admin role */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    moveCamera: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["CameraMoveInput"];
+            };
+        };
+        responses: {
+            /** @description Done */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description The camera can't do that, or didn't answer */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Needs the admin role */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
     listDevices: {
         parameters: {
             query?: {
@@ -13235,7 +15654,7 @@ export interface operations {
         };
         requestBody?: never;
         responses: {
-            /** @description {devices: [{connector, device, name, kind, state}]} */
+            /** @description {devices: [{connector, device, name, kind, state, description, input_schema}]}. An event of a plugin or other tool source is one too, of the kind event with the connector plugin; input_schema is the JSON Schema of what it asks for (#587, contract 1.212). */
             200: {
                 headers: {
                     [name: string]: unknown;
@@ -13244,6 +15663,94 @@ export interface operations {
             };
             /** @description The service couldn't be read (DEVICES_FAILED) */
             502: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    getDashboard: {
+        parameters: {
+            query?: {
+                /** @description How many days, today included; 30d when absent */
+                range?: string;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The range's counts, and those of as many days before it */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Dashboard"];
+                };
+            };
+            /** @description Another range (INVALID_RANGE) */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    listAnimalAlerts: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The cameras, the animals an alert can be for, and the model */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AnimalAlerts"];
+                };
+            };
+            /** @description The cameras couldn't be read (DEVICES_FAILED) */
+            502: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    setAnimalAlert: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["AnimalAlertSet"];
+            };
+        };
+        responses: {
+            /** @description As the GET answers */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AnimalAlerts"];
+                };
+            };
+            /** @description An animal that isn't known, or a camera that isn't connected or doesn't notice motion (CAMERA_NO_MOTION) */
+            400: {
                 headers: {
                     [name: string]: unknown;
                 };
@@ -13289,6 +15796,12 @@ export interface operations {
                         app?: string;
                         name?: string;
                     };
+                    /** @description The id POST /api/v1/mcp/bundles gave a file (contract 1.210) */
+                    bundle?: string;
+                    /** @description Lets the bundle replace the version of it that is installed, keeping its settings, policies, and data. The old version stays when the new one can't start (contract 1.213) */
+                    update?: boolean;
+                    /** @description For a bundle in a sandbox that doesn't say what it needs to reach, what it may: hosts, * for any site on the internet, or none (contract 1.211) */
+                    network?: string[];
                     values?: {
                         [key: string]: string;
                     };
@@ -13461,8 +15974,39 @@ export interface operations {
             };
         };
         responses: {
-            /** @description {"url": "..."} */
+            /** @description {"url": "..."}, with paste_back true when only a browser on Toskar's own computer can open the page the sign-in ends on (contract 1.168): send that page's address to /api/v1/mcp/sign-in/finish */
             200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    finishMCPSignIn: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: {
+            content: {
+                "application/json": {
+                    address: string;
+                };
+            };
+        };
+        responses: {
+            /** @description {"name": "..."}, the source that is signed in */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description The address isn't the one the sign-in ended on, or the sign-in failed */
+            400: {
                 headers: {
                     [name: string]: unknown;
                 };
@@ -13581,7 +16125,10 @@ export interface operations {
     };
     mcpGallery: {
         parameters: {
-            query?: never;
+            query?: {
+                /** @description The address the browser reaches Toskar at, for the redirect_uri of an entry whose sign-in needs an app of your own (contract 1.168) */
+                redirect_base?: string;
+            };
             header?: never;
             path?: never;
             cookie?: never;
@@ -13638,6 +16185,191 @@ export interface operations {
                 content?: never;
             };
             /** @description Nothing could be read */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    readMCPBundle: {
+        parameters: {
+            query?: {
+                /** @description The language to describe it in, such as pt-BR, when the file has a translation near it (contract 1.222) */
+                lang?: string;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/octet-stream": string;
+            };
+        };
+        responses: {
+            /** @description What the file says about itself */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["MCPBundle"];
+                };
+            };
+            /** @description It isn't a bundle, or can't run here */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description The file is too big */
+            413: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    searchPluginDirectory: {
+        parameters: {
+            query?: {
+                /** @description Words that must all be in its name, title, or description */
+                q?: string;
+                offset?: number;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description One page of what matches */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PluginDirectory"];
+                };
+            };
+            /** @description Plugins can't be added here, or are turned off */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description toskar.ai couldn't be reached and no copy is kept, PLUGIN_LIST_UNAVAILABLE or OFFLINE */
+            502: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    readListedPlugin: {
+        parameters: {
+            query?: {
+                /** @description The language to describe it in, such as pt-BR, when the file has a translation near it (contract 1.222) */
+                lang?: string;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": {
+                    /** @description Its name in the registry, such as io.github.ana/weather */
+                    name: string;
+                };
+            };
+        };
+        responses: {
+            /** @description What the file says about itself */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["MCPBundle"];
+                };
+            };
+            /** @description It isn't a bundle, or can't run here */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description The directory has no such plugin */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description GitHub couldn't be reached, PLUGIN_DOWNLOAD_FAILED or OFFLINE, or the file isn't the one listed, PLUGIN_FILE_CHANGED */
+            502: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    getPluginRules: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The rules now */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PluginRules"];
+                };
+            };
+        };
+    };
+    setPluginRules: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": {
+                    /** @description Known values: `any`, `listed`, `off`; others may be added. */
+                    mode: string;
+                    allowed?: string[];
+                };
+            };
+        };
+        responses: {
+            /** @description The rules now */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PluginRules"];
+                };
+            };
+            /** @description Not a mode, too long a list, or set where Toskar is deployed */
             400: {
                 headers: {
                     [name: string]: unknown;
@@ -14336,7 +17068,10 @@ export interface operations {
     };
     getNews: {
         parameters: {
-            query?: never;
+            query?: {
+                /** @description The App language to show the news in, such as fr (contract 1.196). The main model on this computer translates the newest 30 items in the background; ask again while `translation` is working. A language the app doesn't have is English. */
+                language?: string;
+            };
             header?: never;
             path?: never;
             cookie?: never;
@@ -14402,6 +17137,114 @@ export interface operations {
                 content?: never;
             };
             /** @description Invalid retention */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    setNothingLeaves: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": {
+                    on: boolean;
+                    allowed?: string[];
+                };
+            };
+        };
+        responses: {
+            /** @description How it's set now: on, allowed, who changed it last (by) and when (at), and fixed when the deployment set it */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description An address that isn't one (INVALID_ADDRESS) */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Set where Toskar is deployed (NOTHING_LEAVES_FIXED) */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    getAccessRecord: {
+        parameters: {
+            query?: {
+                action?: string;
+                person_id?: string;
+                before?: number;
+                /** @description Up to 500; 50 when it's left out */
+                limit?: number;
+                /** @description csv answers with the whole record as a file */
+                format?: string;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The record's settings and a page of entries, or a CSV file */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AccessRecordPage"];
+                    "text/csv": string;
+                };
+            };
+            /** @description An action there isn't (BAD_REQUEST) */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    setAccessRecord: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": {
+                    on: boolean;
+                    /** @description 30 to 3650, or 0 to keep it all */
+                    keep_days: number;
+                };
+            };
+        };
+        responses: {
+            /** @description How it's set now, with who changed it (by) and when (at) */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description A keep_days out of range (INVALID_RETENTION) */
             400: {
                 headers: {
                     [name: string]: unknown;
@@ -14564,7 +17407,10 @@ export interface operations {
     };
     getReport: {
         parameters: {
-            query?: never;
+            query?: {
+                /** @description true for the log from before Toskar last stopped unexpectedly, with a crash's trace, in place of the latest warnings and errors (#1661, contract 1.171). Admins only. */
+                last_stop?: boolean;
+            };
             header?: never;
             path?: never;
             cookie?: never;
@@ -14621,6 +17467,44 @@ export interface operations {
             };
             /** @description REPORTS_UNAVAILABLE */
             502: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    getLastStop: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The last unexpected stop, if any */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["LastStop"];
+                };
+            };
+        };
+    };
+    dismissLastStop: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Dismissed */
+            204: {
                 headers: {
                     [name: string]: unknown;
                 };
@@ -15242,6 +18126,71 @@ export interface operations {
             };
         };
     };
+    openaiCompletions: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": {
+                    /**
+                     * @description raw:<model id>
+                     * @example raw:qwen2.5-coder-1.5b-q4
+                     */
+                    model: string;
+                    /** @description The text to go on from; a list may hold only one. */
+                    prompt: string | string[];
+                    /** @description The text after the gap */
+                    suffix?: string;
+                    /** @default 256 */
+                    max_tokens?: number;
+                    temperature?: number;
+                    top_p?: number;
+                    stop?: string | string[];
+                    stream?: boolean;
+                    stream_options?: {
+                        include_usage?: boolean;
+                    };
+                };
+            };
+        };
+        responses: {
+            /** @description The completion, or with stream a stream of them ending with data: [DONE] */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["OpenAICompletion"];
+                    "text/event-stream": unknown;
+                };
+            };
+            /** @description INVALID_REQUEST, CONTEXT_TOO_LONG, or FIM_NOT_SUPPORTED for a suffix with a model that can't fill in the middle */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description RAW_NOT_ALLOWED */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description MODEL_NOT_FOUND */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
     openaiChatCompletions: {
         parameters: {
             query?: never;
@@ -15269,6 +18218,10 @@ export interface operations {
                     top_k?: number;
                     /** @description Drops tokens below this share of the most likely one's chance; 0 or left out, the model's own (#839, contract 1.93) */
                     min_p?: number;
+                    /** @description Makes a word less likely each time the answer has used it; 0 or left out, the model's own (#454, contract 1.205) */
+                    frequency_penalty?: number;
+                    /** @description Makes a word less likely once the answer has used it; 0 or left out, the model's own (#454, contract 1.205) */
+                    presence_penalty?: number;
                     /** @description The most tokens each answer-writing call may use. Left out, the model's default. */
                     max_tokens?: number;
                     /** @description OpenAI's newer name for max_tokens; wins when both are sent. */
@@ -15598,7 +18551,7 @@ export interface operations {
         requestBody: {
             content: {
                 "application/json": {
-                    /** @description An absolute path to a .gguf file on this computer */
+                    /** @description An absolute path to a .gguf file on this computer, or to an MLX model's folder, which is always used in place (#72) */
                     path: string;
                     in_place?: boolean;
                     id?: string;
@@ -15618,7 +18571,7 @@ export interface operations {
                     "application/json": components["schemas"]["ImportedModel"];
                 };
             };
-            /** @description MODEL_FILE_NOT_FOUND, MODEL_FILE_INVALID (not GGUF, incomplete, or damaged), or MODEL_FILE_PROJECTOR */
+            /** @description MODEL_FILE_NOT_FOUND, MODEL_FILE_INVALID (not GGUF, incomplete, or damaged), MODEL_FILE_PROJECTOR, or for an MLX model that can't run here MLX_NEEDS_MAC, MLX_ARCHITECTURE, or MLX_SANDBOXED */
             400: {
                 headers: {
                     [name: string]: unknown;
@@ -15689,7 +18642,7 @@ export interface operations {
                     "application/json": components["schemas"]["URLPreview"];
                 };
             };
-            /** @description Not a GGUF URL */
+            /** @description Not a link to a GGUF file or an MLX model's repository, or a model this computer can't run */
             400: {
                 headers: {
                     [name: string]: unknown;
@@ -15977,6 +18930,212 @@ export interface operations {
             };
         };
     };
+    getMove: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The computers a move could come from, and any move under way */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["MoveStatus"];
+                };
+            };
+            /** @description Needs the admin role */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    startMove: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["MoveInput"];
+            };
+        };
+        responses: {
+            /** @description Asked */
+            202: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["MoveStatus"];
+                };
+            };
+            /** @description Not a paired computer, it can't be reached, or a move is already under way */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Needs the admin role */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    stopMove: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Stopped */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["MoveStatus"];
+                };
+            };
+            /** @description Needs the admin role */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    answerMove: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["MoveAnswer"];
+            };
+        };
+        responses: {
+            /** @description Answered */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["MoveStatus"];
+                };
+            };
+            /** @description That computer isn't asking */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Needs the admin role */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    deleteMovedModels: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description They are gone */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["MoveStatus"];
+                };
+            };
+            /** @description This computer's Toskar didn't move, or a file couldn't be deleted */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Needs the admin role */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    takeBackMove: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Starting again */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["MoveStatus"];
+                };
+            };
+            /** @description This computer's Toskar didn't move */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Needs the admin role */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
     uploadBackup: {
         parameters: {
             query?: never;
@@ -16120,6 +19279,8 @@ export interface operations {
                         [key: string]: unknown;
                     };
                     inputs?: components["schemas"]["ComfyWorkflowInputs"];
+                    /** @description Left out or empty Known values: ``, `pictures`, `clips`; others may be added. */
+                    use_for?: string;
                 };
             };
         };
@@ -16211,6 +19372,56 @@ export interface operations {
             };
             /** @description Needs the admin role */
             403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    useComfyWorkflow: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                name: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": {
+                    /** @description Known values: ``, `pictures`, `clips`; others may be added. */
+                    use_for: string;
+                };
+            };
+        };
+        responses: {
+            /** @description Changed */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ComfyWorkflow"];
+                };
+            };
+            /** @description The workflow takes no prompt, or the use isn't one */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Needs the admin role */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description No workflow has that name */
+            404: {
                 headers: {
                     [name: string]: unknown;
                 };
@@ -17192,6 +20403,8 @@ export interface operations {
                     top_p?: number;
                     top_k?: number;
                     min_p?: number;
+                    frequency_penalty?: number;
+                    presence_penalty?: number;
                     /** @description off asks a reasoning model to answer without thinking first, as reasoning_effort none does on /v1/chat/completions; on asks a model that answers first by default, such as Qwen 3.5, to think (#593); empty leaves it as the model does (#840, contract 1.61) Known values: `on`, `off`; others may be added. */
                     thinking?: string;
                     /** @description The person's IANA time zone, such as America/Juneau, for the date and time the answer uses; this computer's when empty or unknown */
@@ -17224,6 +20437,10 @@ export interface operations {
                     swarm?: string;
                     /** @description Stop the models kept running on this computer when this answer's model doesn't fit beside them (contract 1.98, #966). They load again once that model is unloaded. Needs the admin role. Offered after a model_health failure that names kept_running_model_id. */
                     make_room?: boolean;
+                    /** @description Keep the turn to model_id (contract 1.180). When it can't answer now, such as while other answers hold the graphics card, the turn waits, up to an hour, and tries it again instead of answering with another model; chat.waiting_for_model events say so. In a saved chat it goes on when the connection closes, until POST /api/v1/chat/stop. Ignored with auto. */
+                    wait_for_model?: boolean;
+                    /** @description The app shows the private items an answer names in meta.private, read from /api/v1/private/items (contract 1.202, #453). Without it, an answer to a phone, car, watch or TV says they're in Toskar on the computer. */
+                    private_cards?: boolean;
                     /** @description The app's own functions, offered to the model as app.<name> for this turn only (contract 1.147, #1593). Needs stream. When the model calls one, the stream sends a tool_call event and the turn waits, up to 5 minutes, for POST /api/v1/chat/tool-results. */
                     client_tools?: components["schemas"]["ClientTool"][];
                 };
@@ -17481,7 +20698,14 @@ export interface operations {
             };
             cookie?: never;
         };
-        requestBody?: never;
+        requestBody?: {
+            content: {
+                "application/json": {
+                    /** @description How many days from now the link lasts, also one the chat already has; 0 is until it's switched off (contract 1.221). Without it, a new link has no end and an existing one keeps its own. */
+                    days?: number;
+                };
+            };
+        };
         responses: {
             /** @description The share link */
             200: {
@@ -17573,6 +20797,26 @@ export interface operations {
             };
         };
     };
+    listSharedChats: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The shared chats */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SharedChatLink"][];
+                };
+            };
+        };
+    };
     getSharedChat: {
         parameters: {
             query?: never;
@@ -17593,7 +20837,7 @@ export interface operations {
                     "application/json": components["schemas"]["SharedChat"];
                 };
             };
-            /** @description No such link, or it was switched off */
+            /** @description No such link, it was switched off, or its time is up */
             404: {
                 headers: {
                     [name: string]: unknown;
@@ -17648,6 +20892,399 @@ export interface operations {
             };
             /** @description No such chat for this person */
             404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    createDraftedAutomation: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+                /** @description The draft's id, from the answer's meta.automation */
+                draft_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Created */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Automation"];
+                };
+            };
+            /** @description This person has no such chat, or it has no such draft */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    getToolPage: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+                page: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The page */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ToolPage"];
+                };
+            };
+            /** @description Its source couldn't be reached, or has no such page now */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description This person's chat has no such page */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    callPageTool: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+                page: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": {
+                    /** @description The tool's name at its source. */
+                    name: string;
+                    arguments?: {
+                        [key: string]: unknown;
+                    };
+                };
+            };
+        };
+        responses: {
+            /** @description The tool's answer */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["MCPToolResult"];
+                };
+            };
+            /** @description No such tool for a page, or it failed */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description The tool isn't allowed, or a person said no (TOOL_DENIED) */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description This person's chat has no such page */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    readPageResource: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+                page: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": {
+                    uri: string;
+                };
+            };
+        };
+        responses: {
+            /** @description An MCP resource, as the source has it */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["MCPResourceResult"];
+                };
+            };
+            /** @description The source has no such resource */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description This person's chat has no such page */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    getPageFrame: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                token: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The page */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "text/html": string;
+                };
+            };
+            /** @description No such page, or its time is over */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    getChatBrowser: {
+        parameters: {
+            query?: {
+                after?: number;
+            };
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description What the browser shows */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["BrowserView"];
+                };
+            };
+            /** @description No such chat for this person */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    closeChatBrowser: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Done */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description No such chat for this person */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    takeOverChatBrowser: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description What the browser shows */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["BrowserView"];
+                };
+            };
+            /** @description The web is turned off for this person (CAPABILITY_OFF) */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description No such chat for this person */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description No page is open (BROWSER_NOT_OPEN), or the person doesn't have it (BROWSER_NOT_TAKEN_OVER) */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    handBackChatBrowser: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: {
+            content: {
+                "application/json": {
+                    /**
+                     * @description False when the person didn't do what Toskar asked
+                     * @default true
+                     */
+                    done?: boolean;
+                };
+            };
+        };
+        responses: {
+            /** @description What the browser shows */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["BrowserView"];
+                };
+            };
+            /** @description The web is turned off for this person (CAPABILITY_OFF) */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description No such chat for this person */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description No page is open (BROWSER_NOT_OPEN), or the person doesn't have it (BROWSER_NOT_TAKEN_OVER) */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    sendChatBrowserInput: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: {
+            content: {
+                "application/json": components["schemas"]["BrowserInputRequest"];
+            };
+        };
+        responses: {
+            /** @description Done */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description The web is turned off for this person (CAPABILITY_OFF) */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description No such chat for this person */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description No page is open (BROWSER_NOT_OPEN), or the person doesn't have it (BROWSER_NOT_TAKEN_OVER) */
+            409: {
                 headers: {
                     [name: string]: unknown;
                 };
@@ -17887,7 +21524,10 @@ export interface operations {
     };
     voiceRealtime: {
         parameters: {
-            query?: never;
+            query?: {
+                /** @description 1 adds mouth to each response.audio.delta: [{at_ms, shape}], where shape is closed, open, wide, round or teeth (contract 1.198) */
+                mouth_shapes?: string;
+            };
             header?: never;
             path?: never;
             cookie?: never;
@@ -19097,6 +22737,769 @@ export interface operations {
             };
         };
     };
+    getPrivateStatus: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PrivateStatus"];
+                };
+            };
+        };
+    };
+    startPrivateOver: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PrivateStatus"];
+                };
+            };
+        };
+    };
+    setPrivatePassphrase: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": {
+                    passphrase: string;
+                };
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PrivateRecovery"];
+                };
+            };
+            /** @description PRIVATE_ITEM, PRIVATE_TAGS, or PRIVATE_TABLE */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description PRIVATE_LOCKED until the person unlocks them */
+            423: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+        };
+    };
+    removePrivatePassphrase: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PrivateStatus"];
+                };
+            };
+            /** @description PRIVATE_LOCKED until the person unlocks them */
+            423: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+        };
+    };
+    unlockPrivate: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": {
+                    passphrase: string;
+                };
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PrivateStatus"];
+                };
+            };
+            /** @description PRIVATE_WRONG_PASSPHRASE */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description PRIVATE_TOO_MANY_TRIES after five wrong ones in 15 minutes */
+            429: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+        };
+    };
+    lockPrivate: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PrivateStatus"];
+                };
+            };
+        };
+    };
+    listPrivateItems: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PrivateItem"][];
+                };
+            };
+            /** @description PRIVATE_LOCKED until the person unlocks them */
+            423: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+        };
+    };
+    createPrivateItem: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["PrivateItemInput"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PrivateItem"];
+                };
+            };
+            /** @description PRIVATE_ITEM, PRIVATE_TAGS, or PRIVATE_TABLE */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description PRIVATE_FULL */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description PRIVATE_LOCKED until the person unlocks them */
+            423: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+        };
+    };
+    deletePrivateItems: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": {
+                    ids: string[];
+                };
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PrivateDeleted"];
+                };
+            };
+            /** @description PRIVATE_LOCKED until the person unlocks them */
+            423: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+        };
+    };
+    getPrivateItem: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PrivateItem"];
+                };
+            };
+            /** @description PRIVATE_NOT_FOUND */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description PRIVATE_LOCKED until the person unlocks them */
+            423: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+        };
+    };
+    updatePrivateItem: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["PrivateItemInput"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PrivateItem"];
+                };
+            };
+            /** @description PRIVATE_ITEM, PRIVATE_TAGS, or PRIVATE_TABLE */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description PRIVATE_NOT_FOUND */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description PRIVATE_LOCKED until the person unlocks them */
+            423: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+        };
+    };
+    deletePrivateItem: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Deleted */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description PRIVATE_NOT_FOUND */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description PRIVATE_LOCKED until the person unlocks them */
+            423: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+        };
+    };
+    listSharedLists: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Lists */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SharedList"][];
+                };
+            };
+            /** @description ROLE_REQUIRED for a Visitor */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+        };
+    };
+    createSharedList: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": {
+                    /** @description Up to 60 characters. Packing and Packing list are the same name. */
+                    name: string;
+                };
+            };
+        };
+        responses: {
+            /** @description The list */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SharedList"];
+                };
+            };
+            /** @description LIST_NAME for no name, or one that is too long */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description ROLE_REQUIRED for a Visitor */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description LIST_EXISTS, or LIST_FULL when there are 50 lists */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+        };
+    };
+    deleteSharedList: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Deleted */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description LIST_NOT_YOURS, or ROLE_REQUIRED for a Visitor */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description LIST_NOT_FOUND */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description LIST_BUILTIN for the shopping list */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+        };
+    };
+    addSharedListItem: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": {
+                    /** @description Up to 200 characters. */
+                    text: string;
+                };
+            };
+        };
+        responses: {
+            /** @description Already on the list */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SharedListItem"];
+                };
+            };
+            /** @description Added, or put back */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SharedListItem"];
+                };
+            };
+            /** @description LIST_TEXT for nothing, or too much */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description ROLE_REQUIRED for a Visitor */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description LIST_NOT_FOUND */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description LIST_FULL when it holds 500 items */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+        };
+    };
+    removeSharedListItem: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+                item: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Removed */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description ROLE_REQUIRED for a Visitor */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description LIST_ITEM_NOT_FOUND */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+        };
+    };
+    updateSharedListItem: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+                item: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": {
+                    /** @description Up to 200 characters. */
+                    text?: string;
+                    /** @description True checks it off. */
+                    done?: boolean;
+                };
+            };
+        };
+        responses: {
+            /** @description The item */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SharedListItem"];
+                };
+            };
+            /** @description LIST_TEXT for nothing, or too much */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description ROLE_REQUIRED for a Visitor */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description LIST_NOT_FOUND or LIST_ITEM_NOT_FOUND */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+        };
+    };
+    removeDoneSharedListItems: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Removed */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description ROLE_REQUIRED for a Visitor */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description LIST_NOT_FOUND */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+        };
+    };
     listMemories: {
         parameters: {
             query?: never;
@@ -19129,6 +23532,8 @@ export interface operations {
                 "application/json": {
                     content: string;
                     category?: string;
+                    /** @description Save it for everyone; Admins only (contract 1.173, */
+                    everyone?: boolean;
                 };
             };
         };
@@ -19153,6 +23558,15 @@ export interface operations {
             };
             /** @description Invalid request */
             400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Not an Admin, for a memory for everyone */
+            403: {
                 headers: {
                     [name: string]: unknown;
                 };
@@ -19214,6 +23628,64 @@ export interface operations {
                 content: {
                     "application/json": components["schemas"]["Error"];
                 };
+            };
+        };
+    };
+    listLearnedServices: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Each service with the words learned for it */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["LearnedServices"];
+                };
+            };
+        };
+    };
+    forgetLearnedServices: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Forgotten */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    forgetLearnedService: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                service: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Forgotten */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
             };
         };
     };
@@ -19387,6 +23859,15 @@ export interface operations {
                 };
                 content?: never;
             };
+            /** @description Not an Admin, for a memory for everyone */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
             /** @description Not found */
             404: {
                 headers: {
@@ -19416,6 +23897,8 @@ export interface operations {
                     local_only?: boolean;
                     /** @description Empty moves a project's memory to the person's own (contract 1.87, #1136). One the person already has is kept instead, and that one is returned. A memory can't be moved into a project. */
                     project_id?: string;
+                    /** @description True shares the memory with everyone, and false makes it the Admin's own (contract 1.173, #1364). One already there is kept instead, and that one is returned. Admins only, as is any change to a memory for everyone. */
+                    everyone?: boolean;
                 };
             };
         };
@@ -19431,6 +23914,15 @@ export interface operations {
             };
             /** @description Invalid request */
             400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Not an Admin, for a memory for everyone */
+            403: {
                 headers: {
                     [name: string]: unknown;
                 };
@@ -19665,6 +24157,197 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description PROJECT_NOT_FOUND */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+        };
+    };
+    listProjectMembers: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description People */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ProjectMember"][];
+                };
+            };
+            /** @description PROJECT_OWNER_ONLY for a project shared with the caller, or ROLE_REQUIRED for a Visitor */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description PROJECT_NOT_FOUND */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+        };
+    };
+    shareProject: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": {
+                    members: {
+                        person_id: string;
+                        /** @description Known values: `view`, `chat`; others may be added. */
+                        access: string;
+                    }[];
+                };
+            };
+        };
+        responses: {
+            /** @description The project with its members */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Project"];
+                };
+            };
+            /** @description An unknown access, or a person it can't be shared with */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description PROJECT_OWNER_ONLY for a project shared with the caller, or ROLE_REQUIRED for a Visitor */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description PROJECT_NOT_FOUND */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+        };
+    };
+    leaveProject: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Left */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description PROJECT_NOT_FOUND */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+        };
+    };
+    listProjectChats: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Chats */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ProjectChat"][];
+                };
+            };
+            /** @description PROJECT_NOT_FOUND */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+        };
+    };
+    getProjectChat: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+                chat: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The chat */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ProjectChatView"];
                 };
             };
             /** @description PROJECT_NOT_FOUND */
@@ -20498,7 +25181,7 @@ export interface operations {
                 "application/json": {
                     request_id: string;
                     allow?: boolean;
-                    /** @description Allow for the rest of the session */
+                    /** @description Allow for the rest of the chat; a click or typing in Toskar's browser, for its site alone (#1370) */
                     allow_session?: boolean;
                 };
             };
@@ -22473,6 +27156,90 @@ export interface operations {
             };
             /** @description Invalid request */
             400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+        };
+    };
+    updateNode: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": {
+                    wake_when_needed?: boolean;
+                };
+            };
+        };
+        responses: {
+            /** @description The computer */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Node"];
+                };
+            };
+            /** @description No paired computer has that ID (NODE_NOT_FOUND) */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+        };
+    };
+    wakeNode: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Waking, or online already */
+            202: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Waking this computer needs the admin role (ROLE_REQUIRED) */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description No paired computer has that ID (NODE_NOT_FOUND) */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Toskar doesn't know how to wake it yet (WAKE_UNKNOWN) */
+            409: {
                 headers: {
                     [name: string]: unknown;
                 };

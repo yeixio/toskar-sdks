@@ -30,12 +30,24 @@ except ToskarError as err:
 | `BAD_REQUEST` |  |
 | `BAD_RESPONSE` | The Toskar service sent an answer the app couldn't read (HTTP {{status}}). Try again; if it keeps happening, report it. |
 | `BENCHMARK_LIST_FAILED` | Couldn't list benchmarks. |
+| `BENCHMARK_NOT_DONE` | This benchmark isn’t done yet, so there is nothing to share. |
+| `BENCHMARK_NOT_SHAREABLE` | These speeds can’t be compared with others’, so there is nothing to share. |
+| `BENCHMARK_NOT_SHARED` | No results of this model are shared. |
+| `BENCHMARK_SHARE_FAILED` |  |
+| `BENCHMARK_SHARE_UNREACHABLE` | The ratings service couldn’t be reached. Try again later. |
+| `BENCHMARK_SHARE_UNSUPPORTED` | The ratings service doesn’t take benchmarks yet. Try again after its next update. |
 | `BENCHMARK_START_FAILED` |  |
 | `BENCHMARK_UNSUPPORTED` | Benchmarks aren't available on this computer. |
 | `BILLING_UNAVAILABLE` | Billing couldn't be reached. Try again in a minute. |
+| `BROWSER_INPUT_FAILED` | The page didn't take that. Try again. |
+| `BROWSER_NOT_OPEN` | No page is open in this chat's browser anymore. |
+| `BROWSER_NOT_TAKEN_OVER` | Take over the page before using it. |
+| `BROWSER_UNAVAILABLE` | The browser isn't available here. |
 | `BROWSE_FAILED` |  |
 | `CACHE_NOT_FOUND` | No cache has that name. |
 | `CAMERA_ADDRESS` | Enter the camera's address, such as 192.168.1.50. |
+| `CAMERA_GATEWAY_UNREACHABLE` | Nothing answers at reolink-cli's gateway address, {{address}}. Check “reolink-cli gateway” in the Reolink connection under Settings › Connections, or leave it empty. |
+| `CAMERA_NO_MOTION` | That camera isn't connected, or it doesn't tell Toskar when it notices motion. |
 | `CAMERA_SPEAKER_UNREACHABLE` | Toskar couldn't reach the camera's speaker, so the visitor wasn't answered. Check that the camera is on and on the same network as this computer. |
 | `CAMERA_UNREACHABLE` | Toskar couldn't reach a camera at that address. Check the address, and that the camera's HTTP or HTTPS server is on. |
 | `CAPABILITY_OFF` | This is turned off for your account. Ask {{admin}} or another Admin to turn it on. |
@@ -48,6 +60,7 @@ except ToskarError as err:
 | `COMFYUI_FAILED` |  |
 | `COMPACT_FAILED` | The chat couldn't be compacted: {{detail}} |
 | `COMPANION_LIMIT` | A device connected through another can't connect more. Connect it from the phone. |
+| `COMPUTER_DIDNT_WAKE` | {{computer}} didn't wake up. Turn it on, or choose a model that another computer has. |
 | `COMPUTER_OFFLINE` | The computer running this model is offline. |
 | `CONFIRM_NAME` | To remove {{name}}, type their name to confirm. |
 | `CONFLICT` |  |
@@ -63,6 +76,7 @@ except ToskarError as err:
 | `CONVERSATION_UPDATE_FAILED` |  |
 | `CREATE_FAILED` |  |
 | `CROSS_SITE` | That change didn't come from Toskar's own pages, so it was refused. |
+| `DASHBOARD_FAILED` | The dashboard can't be shown right now. Try again in a moment. |
 | `DECIDE_FAILED` |  |
 | `DELETE_FAILED` |  |
 | `DEPENDENCY_NOT_UPDATABLE` | This program is updated with Toskar, so it can't be updated on its own. |
@@ -79,6 +93,10 @@ except ToskarError as err:
 | `EMAIL_INVALID` | That isn't an email address. |
 | `EMAIL_TAKEN` | Someone else has that email address. |
 | `EMPTY_ANSWER` | The model didn't write an answer. Try again, or choose another model. |
+| `EVENT_GONE` | The plugin or tool source this waits for no longer has the event {{event}}. |
+| `EVENT_SOURCE_GONE` | The plugin or tool source this waits for was removed. |
+| `EVENT_SOURCE_OFF` | The plugin or tool source this waits for is turned off. Turn it on in Settings › Tools. |
+| `EVENT_WAIT_FAILED` | Toskar can't wait for its event now and keeps trying: {{reason}} |
 | `EXAMPLES_FULL` | The profile has 20 example questions. Remove one to add this. |
 | `EXTERNAL_BAD_URL` | The base URL must start with http:// or https://, such as https://api.openai.com/v1. |
 | `EXTERNAL_FAILED` |  |
@@ -88,6 +106,8 @@ except ToskarError as err:
 | `FEATURE_UNKNOWN` | Toskar doesn't know that feature. |
 | `FILE_NOT_FOUND` | That file isn't here anymore. |
 | `FIT_FAILED` |  |
+| `FRIGATE_SIGN_IN` | Frigate didn't accept the sign-in. Check the user name and password. |
+| `FRIGATE_UNREACHABLE` | Toskar couldn't reach Frigate at that address. Check the address, such as 192.168.1.20:8971, and that Frigate is running. |
 | `GPU_SETUP_FAILED` | Couldn't check this computer's GPU setup. |
 | `HARDWARE_DETECT_FAILED` | Toskar couldn't fully detect this computer's hardware. Some details may be missing. |
 | `HARDWARE_UNAVAILABLE` | Hardware detection isn't available. |
@@ -98,6 +118,7 @@ except ToskarError as err:
 | `IMPORT_UNKNOWN_FORMAT` | This isn't a ChatGPT, Claude, or Open WebUI chat export. Choose the .zip ChatGPT or Claude emailed you, or Open WebUI's exported .json. |
 | `INSTALL_FAILED` |  |
 | `INTERNAL_ERROR` |  |
+| `INVALID_ADDRESS` | That isn't an address. Write a name such as nas.local, an IP address, or a range such as 192.168.1.0/24. |
 | `INVALID_AUDIO` | The recording must be a WAV file of 3 seconds to a minute. |
 | `INVALID_AVATAR` |  |
 | `INVALID_BODY` |  |
@@ -107,6 +128,7 @@ except ToskarError as err:
 | `INVALID_JSON` |  |
 | `INVALID_LOCALE` | That isn't a language Toskar recognizes. |
 | `INVALID_PERSONALIZATION` |  |
+| `INVALID_RANGE` | The Dashboard shows today, or 7, 30, or 90 days. |
 | `INVALID_RATING` | A rating is 1 to 5 stars, with reasons from the list. |
 | `INVALID_RETENTION` |  |
 | `INVALID_SETTING` | “{{value}}” isn't a valid value for {{setting}}. |
@@ -130,11 +152,23 @@ except ToskarError as err:
 | `KEYS_FAILED` | Their keys couldn't be read: {{detail}} |
 | `KEY_CHAT_ONLY` | This key is for chat only, so it can't do this. Use another key from Settings › API keys. |
 | `KEY_NOT_FOUND` | They have no key with that id. |
+| `KEY_NOT_PRIVATE` | An API key can't reach private notes. Open them in Toskar. |
 | `KNOWLEDGE_SOURCE_NOT_FOUND` | That knowledge source was removed. |
 | `KNOWLEDGE_SYNC_FAILED` |  |
 | `LAN_ACCESS_FAILED` | Local network access couldn't be turned on. |
 | `LAN_ACCESS_OFF` | Local network access is off on this computer, so it only answers apps on it. |
+| `LIST_BUILTIN` | The shopping list is always there, so it can't be deleted. |
+| `LIST_EXISTS` | There's already a list with that name. |
+| `LIST_FULL` | That's too many. A list holds {{items}} items, and there can be {{lists}} lists. |
+| `LIST_ITEM_NOT_FOUND` | That item isn't on the list any more. |
+| `LIST_NAME` | Give the list a name, up to {{max}} characters. |
+| `LIST_NOT_FOUND` | That list was deleted. |
+| `LIST_NOT_YOURS` | Only the person who made a list, or an Admin, can delete it. |
+| `LIST_TEXT` | Write something, up to {{max}} characters. |
 | `LIVE_FIGURES_FAILED` | Couldn't read this computer's CPU, memory, and GPU figures. |
+| `LOCAL_APP_KEY` | {{service}} didn't accept the API key. Copy it again from its {{where}}. |
+| `LOCAL_APP_OTHER` | That's {{other}}, not {{service}}. Check the address. |
+| `LOCAL_APP_UNREACHABLE` | Toskar couldn't reach {{service}} at that address. Check the address, such as 192.168.1.20:{{port}}, and that {{service}} is running. |
 | `LOGS_LIST_FAILED` | Couldn't list the log files. |
 | `LOG_NOT_FOUND` | That log file couldn't be opened. |
 | `MARK_FAILED` | Couldn't mark that as on topic. |
@@ -145,6 +179,10 @@ except ToskarError as err:
 | `MESSAGES_LIST_FAILED` |  |
 | `MESSAGE_NOT_FOUND` | That message isn't in this chat anymore. Reload the chat and try again. |
 | `METHOD_NOT_ALLOWED` | The Toskar service doesn't take that request ({{route}}). Update the app and the service to the same version. |
+| `MLX_ARCHITECTURE` | Toskar can't run {{architecture}} models in the MLX format yet. Get the same model as a GGUF file instead. |
+| `MLX_NEEDS_MAC` | This model is in Apple's MLX format, which runs only on a Mac with an M1 chip or newer. Get the same model as a GGUF file to run it on this computer. |
+| `MLX_NOT_IN_REPO` | This Hugging Face page has no model in the MLX format. Open its Files tab and use the link to one of its .gguf files instead. |
+| `MLX_SANDBOXED` | This model is in the MLX format, which Toskar from the Mac App Store can't run. Use Toskar from toskar.ai, or get the same model as a GGUF file. |
 | `MODELS_LIST_FAILED` | Couldn't list models. |
 | `MODEL_BUSY` |  |
 | `MODEL_FILE_INVALID` | This isn't a model Toskar can use: {{detail}}. |
@@ -152,10 +190,12 @@ except ToskarError as err:
 | `MODEL_FILE_NOT_PROJECTOR` | This is a model, not a vision projector. |
 | `MODEL_FILE_PROJECTOR` | This is a vision projector, which helps a model see pictures. Add the model it belongs to. |
 | `MODEL_IMPORT_FAILED` |  |
+| `MODEL_LINK_UNSUPPORTED` | This link isn't to a model Toskar can download. Use the link to a .gguf file, or the Hugging Face page of a model in the MLX format. |
 | `MODEL_NAME_INVALID` | Give the model a name of 1 to 120 characters. |
 | `MODEL_NOT_EDITABLE` | Only a model you added can be renamed or tagged. |
 | `MODEL_NOT_FOUND` | No model has that ID. |
 | `MODEL_NOT_INSTALLED` | {{model_id}} isn't installed. |
+| `MODEL_REPO_UNREADABLE` | Toskar couldn't read this page on Hugging Face. Check the link and your internet connection. The model may also be private, or ask you to accept its terms first. |
 | `MODEL_SLOTS_CONTEXT` | With {{slots}} agents at once, each would get {{context_per_slot}} tokens of context, less than the {{needed}} a task needs. Choose a bigger context window or fewer agents. |
 | `MODEL_SLOTS_INVALID` | Choose 1 to {{max}} agents at once. |
 | `MODEL_SLOTS_MEMORY` | This model doesn't fit this computer's memory with {{slots}} agents at once. Choose fewer. |
@@ -164,11 +204,15 @@ except ToskarError as err:
 | `MOVE_FAILED` | Toskar's relay didn't move the subscription ({{relay_code}}). |
 | `MOVE_NEEDS_COMPUTER` | To move it, Toskar's relay needs to hear from the computer it's on now: turn that computer on once, or wait until it has been off for 3 days. |
 | `MOVE_TOO_SOON` | The subscription moved less than a day ago. It can move again tomorrow. |
+| `MOVING` | Toskar is moving to {{name}}, so nothing can change here now. Use it there in a few minutes. |
 | `NAME_INVALID` | A name is 1 to 80 characters. |
 | `NEEDS_APPROVAL` | This needs your approval before the automation can go on. |
 | `NEWS_UNAVAILABLE` | The AI news couldn't be read from toskar.ai. Check the internet connection and try again. |
 | `NODES_LIST_FAILED` | Couldn't list computers. |
 | `NODE_NOT_FOUND` | No paired computer has that ID. |
+| `NODE_UPDATE_FAILED` |  |
+| `NOTHING_LEAVES` | "Nothing leaves this computer" is on, so Toskar can't connect to that. An Admin can change it in Settings › Privacy & security. |
+| `NOTHING_LEAVES_FIXED` | This was set where Toskar is deployed, so it can't be changed in Settings. |
 | `NOTHING_TO_COMPACT` | This chat is too short to compact. |
 | `NOTIFICATIONS_DISABLED` | Notifications are turned off. |
 | `NOTIFICATIONS_FAILED` |  |
@@ -215,6 +259,9 @@ except ToskarError as err:
 | `PERSON_NOT_FOUND` | That person isn't here. |
 | `PINS_FAILED` | Couldn't read which profiles people are pinned to. |
 | `PIN_INVALID` | That pin can't be saved. Only Members and Visitors are pinned, and only to profiles that exist. |
+| `PLUGIN_DOWNLOAD_FAILED` | The plugin's file couldn't be downloaded from GitHub. Try again in a moment. |
+| `PLUGIN_FILE_CHANGED` | The file on GitHub isn't the one the MCP Registry lists, so Toskar didn't keep it. Its maker may have replaced it. Try again tomorrow, or tell them. |
+| `PLUGIN_LIST_UNAVAILABLE` | The plugin directory couldn't be read from toskar.ai. Check the internet connection and try again. |
 | `PORTAL_BUSY` | This chat is busy. Try again in a moment. |
 | `PORTAL_INVALID` | That portal setting can't be used. |
 | `PORTAL_INVITE` | This chat is by invitation. Open the link you were sent, or ask for a new one. |
@@ -228,6 +275,16 @@ except ToskarError as err:
 | `PORTAL_TOO_LONG` | A message here can be {{max}} characters at most. |
 | `PREFERENCE_CANNOT_GRANT_TOOLS` | Preferences and memories can't give permission to use tools. Change what tools may do in Settings → Tool permissions or in a profile. |
 | `PRIVACY_FAILED` |  |
+| `PRIVATE_FULL` | You can keep {{max}} private notes. Delete some first. |
+| `PRIVATE_ITEM` | Write something: a title of up to {{title}} characters, up to {{text}} characters of text, and up to {{entries}} entries of {{entry}} characters. |
+| `PRIVATE_LOCKED` | Your private notes are locked. Unlock them on the Private notes page. |
+| `PRIVATE_NOT_FOUND` | That private note is gone. |
+| `PRIVATE_NO_ONE` | Private notes belong to a person who is signed in as a Member or an Admin. |
+| `PRIVATE_PASSPHRASE_SHORT` | A passphrase needs at least {{min}} characters. |
+| `PRIVATE_TABLE` | A table can have up to {{rows}} rows and {{columns}} columns, with up to {{cell}} characters in each cell. |
+| `PRIVATE_TAGS` | An item can have up to {{tags}} tags of up to {{tag}} characters. |
+| `PRIVATE_TOO_MANY_TRIES` | Too many wrong tries. Wait 15 minutes, then try again. |
+| `PRIVATE_WRONG_PASSPHRASE` | That passphrase or recovery code doesn't open your notes. |
 | `PROFILES_LIST_FAILED` | Couldn't list profiles. |
 | `PROFILE_CREATE_FAILED` |  |
 | `PROFILE_NAME_TAKEN` | A profile is already called {{name}}. Choose another name. |
@@ -237,6 +294,8 @@ except ToskarError as err:
 | `PROJECT_FILE_NOT_FOUND` | That file isn't in the project. |
 | `PROJECT_NAME_REQUIRED` | Name the project. |
 | `PROJECT_NOT_FOUND` | That project was removed. |
+| `PROJECT_OWNER_ONLY` | Only the person who made this project can change it. |
+| `PROJECT_VIEW_ONLY` | This project is shared with you to view, not to chat in. |
 | `PROXY_REFUSED` | Your sign-in doesn't give you a role on this Toskar. Ask its Owner to add you to a group that does. |
 | `PUSH_DEVICE_ONLY` | Only a paired phone or tablet can turn on notifications. |
 | `PUSH_FAILED` |  |
@@ -284,6 +343,8 @@ except ToskarError as err:
 | `RUNS_FAILED` |  |
 | `RUNTIMES_LIST_FAILED` |  |
 | `RUNTIME_ERROR` | The model's engine ran into an error. |
+| `RUNTIME_LIBRARY_MISSING` | llama.cpp can't start, because this computer has no {{library}}. Install it in a terminal with: {{command}}. Then start the model again. |
+| `RUNTIME_LIBRARY_UNKNOWN` | llama.cpp can't start, because this computer has no {{library}}. Install the package that has it, then start the model again. |
 | `RUNTIME_NOT_INSTALLED` | {{runtime}} isn't set up yet. Choose Start on a model in Models, and Toskar sets it up. |
 | `RUNTIME_SETUP_FAILED` | {{runtime}} couldn't be set up, so the model can't start ({{reason}}). Check this computer's internet connection, then choose Start again. |
 | `RUN_NOT_FOUND` | That run isn't recorded, or its record was removed. |
@@ -320,7 +381,9 @@ except ToskarError as err:
 | `TASK_CREATE_FAILED` |  |
 | `TASK_FAILED` |  |
 | `TASK_INTERRUPTED` | Toskar stopped before this finished. |
+| `TONE_BROWSER_ONLY` | Turn this tone on in Settings › Personalization, in a web browser. |
 | `TOOLS_FAILED` |  |
+| `TOOL_DENIED` | This tool isn't allowed. |
 | `TOOL_SOURCE_ENTRY_NOT_FOUND` | That gallery entry or app setting wasn't found. |
 | `TOOL_TEST_FAILED` |  |
 | `TOOL_UPDATE_FAILED` |  |
@@ -336,6 +399,8 @@ except ToskarError as err:
 | `USERNAME_INVALID` | A username is 3 to 32 letters, digits, dots, dashes, or underscores. |
 | `USERNAME_TAKEN` | That username is taken. |
 | `VOICE_UNAVAILABLE` | Live voice isn't available on this computer. |
+| `WAKE_FAILED` |  |
+| `WAKE_UNKNOWN` | Toskar doesn't know how to wake that computer yet. Turn it on once, with an up-to-date Toskar running. |
 | `WARM_FAILED` |  |
 | `WEBSOCKET_REQUIRED` | Live voice needs a WebSocket connection. |
 | `WEB_TOOL_INVALID` | {{reason}} |
