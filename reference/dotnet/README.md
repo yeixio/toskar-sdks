@@ -494,8 +494,8 @@ static class Contract
 
 #### Contract.Version
 
-The contract version, such as 1.162.
+The contract version, such as 1.222.
 
 ```csharp
-const string Version = "1.162"
+const string Version = "1.222"
 ```

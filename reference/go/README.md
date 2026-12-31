@@ -103,18 +103,42 @@ const (
     ErrorCodeBadResponse = "BAD_RESPONSE"
     // ErrorCodeBenchmarkListFailed: Couldn't list benchmarks.
     ErrorCodeBenchmarkListFailed = "BENCHMARK_LIST_FAILED"
+    // ErrorCodeBenchmarkNotDone: This benchmark isn’t done yet, so there is nothing to share.
+    ErrorCodeBenchmarkNotDone = "BENCHMARK_NOT_DONE"
+    // ErrorCodeBenchmarkNotShareable: These speeds can’t be compared with others’, so there is nothing to share.
+    ErrorCodeBenchmarkNotShareable = "BENCHMARK_NOT_SHAREABLE"
+    // ErrorCodeBenchmarkNotShared: No results of this model are shared.
+    ErrorCodeBenchmarkNotShared = "BENCHMARK_NOT_SHARED"
+    // ErrorCodeBenchmarkShareFailed: {{detail}}
+    ErrorCodeBenchmarkShareFailed = "BENCHMARK_SHARE_FAILED"
+    // ErrorCodeBenchmarkShareUnreachable: The ratings service couldn’t be reached. Try again later.
+    ErrorCodeBenchmarkShareUnreachable = "BENCHMARK_SHARE_UNREACHABLE"
+    // ErrorCodeBenchmarkShareUnsupported: The ratings service doesn’t take benchmarks yet. Try again after its next update.
+    ErrorCodeBenchmarkShareUnsupported = "BENCHMARK_SHARE_UNSUPPORTED"
     // ErrorCodeBenchmarkStartFailed: {{detail}}
     ErrorCodeBenchmarkStartFailed = "BENCHMARK_START_FAILED"
     // ErrorCodeBenchmarkUnsupported: Benchmarks aren't available on this computer.
     ErrorCodeBenchmarkUnsupported = "BENCHMARK_UNSUPPORTED"
     // ErrorCodeBillingUnavailable: Billing couldn't be reached. Try again in a minute.
     ErrorCodeBillingUnavailable = "BILLING_UNAVAILABLE"
+    // ErrorCodeBrowserInputFailed: The page didn't take that. Try again.
+    ErrorCodeBrowserInputFailed = "BROWSER_INPUT_FAILED"
+    // ErrorCodeBrowserNotOpen: No page is open in this chat's browser anymore.
+    ErrorCodeBrowserNotOpen = "BROWSER_NOT_OPEN"
+    // ErrorCodeBrowserNotTakenOver: Take over the page before using it.
+    ErrorCodeBrowserNotTakenOver = "BROWSER_NOT_TAKEN_OVER"
+    // ErrorCodeBrowserUnavailable: The browser isn't available here.
+    ErrorCodeBrowserUnavailable = "BROWSER_UNAVAILABLE"
     // ErrorCodeBrowseFailed: {{detail}}
     ErrorCodeBrowseFailed = "BROWSE_FAILED"
     // ErrorCodeCacheNotFound: No cache has that name.
     ErrorCodeCacheNotFound = "CACHE_NOT_FOUND"
     // ErrorCodeCameraAddress: Enter the camera's address, such as 192.168.1.50.
     ErrorCodeCameraAddress = "CAMERA_ADDRESS"
+    // ErrorCodeCameraGatewayUnreachable: Nothing answers at reolink-cli's gateway address, {{address}}. Check “reolink-cli gateway” in the Reolink connection under Settings › Connections, or leave it empty.
+    ErrorCodeCameraGatewayUnreachable = "CAMERA_GATEWAY_UNREACHABLE"
+    // ErrorCodeCameraNoMotion: That camera isn't connected, or it doesn't tell Toskar when it notices motion.
+    ErrorCodeCameraNoMotion = "CAMERA_NO_MOTION"
     // ErrorCodeCameraSpeakerUnreachable: Toskar couldn't reach the camera's speaker, so the visitor wasn't answered. Check that the camera is on and on the same network as this computer.
     ErrorCodeCameraSpeakerUnreachable = "CAMERA_SPEAKER_UNREACHABLE"
     // ErrorCodeCameraUnreachable: Toskar couldn't reach a camera at that address. Check the address, and that the camera's HTTP or HTTPS server is on.
@@ -139,6 +163,8 @@ const (
     ErrorCodeCompactFailed = "COMPACT_FAILED"
     // ErrorCodeCompanionLimit: A device connected through another can't connect more. Connect it from the phone.
     ErrorCodeCompanionLimit = "COMPANION_LIMIT"
+    // ErrorCodeComputerDidntWake: {{computer}} didn't wake up. Turn it on, or choose a model that another computer has.
+    ErrorCodeComputerDidntWake = "COMPUTER_DIDNT_WAKE"
     // ErrorCodeComputerOffline: The computer running this model is offline.
     ErrorCodeComputerOffline = "COMPUTER_OFFLINE"
     // ErrorCodeConfirmName: To remove {{name}}, type their name to confirm.
@@ -169,6 +195,8 @@ const (
     ErrorCodeCreateFailed = "CREATE_FAILED"
     // ErrorCodeCrossSite: That change didn't come from Toskar's own pages, so it was refused.
     ErrorCodeCrossSite = "CROSS_SITE"
+    // ErrorCodeDashboardFailed: The dashboard can't be shown right now. Try again in a moment.
+    ErrorCodeDashboardFailed = "DASHBOARD_FAILED"
     // ErrorCodeDecideFailed: {{detail}}
     ErrorCodeDecideFailed = "DECIDE_FAILED"
     // ErrorCodeDeleteFailed: {{detail}}
@@ -201,6 +229,14 @@ const (
     ErrorCodeEmailTaken = "EMAIL_TAKEN"
     // ErrorCodeEmptyAnswer: The model didn't write an answer. Try again, or choose another model.
     ErrorCodeEmptyAnswer = "EMPTY_ANSWER"
+    // ErrorCodeEventGone: The plugin or tool source this waits for no longer has the event {{event}}.
+    ErrorCodeEventGone = "EVENT_GONE"
+    // ErrorCodeEventSourceGone: The plugin or tool source this waits for was removed.
+    ErrorCodeEventSourceGone = "EVENT_SOURCE_GONE"
+    // ErrorCodeEventSourceOff: The plugin or tool source this waits for is turned off. Turn it on in Settings › Tools.
+    ErrorCodeEventSourceOff = "EVENT_SOURCE_OFF"
+    // ErrorCodeEventWaitFailed: Toskar can't wait for its event now and keeps trying: {{reason}}
+    ErrorCodeEventWaitFailed = "EVENT_WAIT_FAILED"
     // ErrorCodeExamplesFull: The profile has 20 example questions. Remove one to add this.
     ErrorCodeExamplesFull = "EXAMPLES_FULL"
     // ErrorCodeExternalBadUrl: The base URL must start with http:// or https://, such as https://api.openai.com/v1.
@@ -219,6 +255,10 @@ const (
     ErrorCodeFileNotFound = "FILE_NOT_FOUND"
     // ErrorCodeFitFailed: {{detail}}
     ErrorCodeFitFailed = "FIT_FAILED"
+    // ErrorCodeFrigateSignIn: Frigate didn't accept the sign-in. Check the user name and password.
+    ErrorCodeFrigateSignIn = "FRIGATE_SIGN_IN"
+    // ErrorCodeFrigateUnreachable: Toskar couldn't reach Frigate at that address. Check the address, such as 192.168.1.20:8971, and that Frigate is running.
+    ErrorCodeFrigateUnreachable = "FRIGATE_UNREACHABLE"
     // ErrorCodeGpuSetupFailed: Couldn't check this computer's GPU setup.
     ErrorCodeGpuSetupFailed = "GPU_SETUP_FAILED"
     // ErrorCodeHardwareDetectFailed: Toskar couldn't fully detect this computer's hardware. Some details may be missing.
@@ -239,6 +279,8 @@ const (
     ErrorCodeInstallFailed = "INSTALL_FAILED"
     // ErrorCodeInternalError: {{detail}}
     ErrorCodeInternalError = "INTERNAL_ERROR"
+    // ErrorCodeInvalidAddress: That isn't an address. Write a name such as nas.local, an IP address, or a range such as 192.168.1.0/24.
+    ErrorCodeInvalidAddress = "INVALID_ADDRESS"
     // ErrorCodeInvalidAudio: The recording must be a WAV file of 3 seconds to a minute.
     ErrorCodeInvalidAudio = "INVALID_AUDIO"
     // ErrorCodeInvalidAvatar: {{detail}}
@@ -257,6 +299,8 @@ const (
     ErrorCodeInvalidLocale = "INVALID_LOCALE"
     // ErrorCodeInvalidPersonalization: {{detail}}
     ErrorCodeInvalidPersonalization = "INVALID_PERSONALIZATION"
+    // ErrorCodeInvalidRange: The Dashboard shows today, or 7, 30, or 90 days.
+    ErrorCodeInvalidRange = "INVALID_RANGE"
     // ErrorCodeInvalidRating: A rating is 1 to 5 stars, with reasons from the list.
     ErrorCodeInvalidRating = "INVALID_RATING"
     // ErrorCodeInvalidRetention: {{detail}}
@@ -303,6 +347,8 @@ const (
     ErrorCodeKeyChatOnly = "KEY_CHAT_ONLY"
     // ErrorCodeKeyNotFound: They have no key with that id.
     ErrorCodeKeyNotFound = "KEY_NOT_FOUND"
+    // ErrorCodeKeyNotPrivate: An API key can't reach private notes. Open them in Toskar.
+    ErrorCodeKeyNotPrivate = "KEY_NOT_PRIVATE"
     // ErrorCodeKnowledgeSourceNotFound: That knowledge source was removed.
     ErrorCodeKnowledgeSourceNotFound = "KNOWLEDGE_SOURCE_NOT_FOUND"
     // ErrorCodeKnowledgeSyncFailed: {{detail}}
@@ -311,8 +357,30 @@ const (
     ErrorCodeLanAccessFailed = "LAN_ACCESS_FAILED"
     // ErrorCodeLanAccessOff: Local network access is off on this computer, so it only answers apps on it.
     ErrorCodeLanAccessOff = "LAN_ACCESS_OFF"
+    // ErrorCodeListBuiltin: The shopping list is always there, so it can't be deleted.
+    ErrorCodeListBuiltin = "LIST_BUILTIN"
+    // ErrorCodeListExists: There's already a list with that name.
+    ErrorCodeListExists = "LIST_EXISTS"
+    // ErrorCodeListFull: That's too many. A list holds {{items}} items, and there can be {{lists}} lists.
+    ErrorCodeListFull = "LIST_FULL"
+    // ErrorCodeListItemNotFound: That item isn't on the list any more.
+    ErrorCodeListItemNotFound = "LIST_ITEM_NOT_FOUND"
+    // ErrorCodeListName: Give the list a name, up to {{max}} characters.
+    ErrorCodeListName = "LIST_NAME"
+    // ErrorCodeListNotFound: That list was deleted.
+    ErrorCodeListNotFound = "LIST_NOT_FOUND"
+    // ErrorCodeListNotYours: Only the person who made a list, or an Admin, can delete it.
+    ErrorCodeListNotYours = "LIST_NOT_YOURS"
+    // ErrorCodeListText: Write something, up to {{max}} characters.
+    ErrorCodeListText = "LIST_TEXT"
     // ErrorCodeLiveFiguresFailed: Couldn't read this computer's CPU, memory, and GPU figures.
     ErrorCodeLiveFiguresFailed = "LIVE_FIGURES_FAILED"
+    // ErrorCodeLocalAppKey: {{service}} didn't accept the API key. Copy it again from its {{where}}.
+    ErrorCodeLocalAppKey = "LOCAL_APP_KEY"
+    // ErrorCodeLocalAppOther: That's {{other}}, not {{service}}. Check the address.
+    ErrorCodeLocalAppOther = "LOCAL_APP_OTHER"
+    // ErrorCodeLocalAppUnreachable: Toskar couldn't reach {{service}} at that address. Check the address, such as 192.168.1.20:{{port}}, and that {{service}} is running.
+    ErrorCodeLocalAppUnreachable = "LOCAL_APP_UNREACHABLE"
     // ErrorCodeLogsListFailed: Couldn't list the log files.
     ErrorCodeLogsListFailed = "LOGS_LIST_FAILED"
     // ErrorCodeLogNotFound: That log file couldn't be opened.
@@ -333,6 +401,14 @@ const (
     ErrorCodeMessageNotFound = "MESSAGE_NOT_FOUND"
     // ErrorCodeMethodNotAllowed: The Toskar service doesn't take that request ({{route}}). Update the app and the service to the same version.
     ErrorCodeMethodNotAllowed = "METHOD_NOT_ALLOWED"
+    // ErrorCodeMlxArchitecture: Toskar can't run {{architecture}} models in the MLX format yet. Get the same model as a GGUF file instead.
+    ErrorCodeMlxArchitecture = "MLX_ARCHITECTURE"
+    // ErrorCodeMlxNeedsMac: This model is in Apple's MLX format, which runs only on a Mac with an M1 chip or newer. Get the same model as a GGUF file to run it on this computer.
+    ErrorCodeMlxNeedsMac = "MLX_NEEDS_MAC"
+    // ErrorCodeMlxNotInRepo: This Hugging Face page has no model in the MLX format. Open its Files tab and use the link to one of its .gguf files instead.
+    ErrorCodeMlxNotInRepo = "MLX_NOT_IN_REPO"
+    // ErrorCodeMlxSandboxed: This model is in the MLX format, which Toskar from the Mac App Store can't run. Use Toskar from toskar.ai, or get the same model as a GGUF file.
+    ErrorCodeMlxSandboxed = "MLX_SANDBOXED"
     // ErrorCodeModelsListFailed: Couldn't list models.
     ErrorCodeModelsListFailed = "MODELS_LIST_FAILED"
     // ErrorCodeModelBusy: {{detail}}
@@ -347,6 +423,8 @@ const (
     ErrorCodeModelFileProjector = "MODEL_FILE_PROJECTOR"
     // ErrorCodeModelImportFailed: {{detail}}
     ErrorCodeModelImportFailed = "MODEL_IMPORT_FAILED"
+    // ErrorCodeModelLinkUnsupported: This link isn't to a model Toskar can download. Use the link to a .gguf file, or the Hugging Face page of a model in the MLX format.
+    ErrorCodeModelLinkUnsupported = "MODEL_LINK_UNSUPPORTED"
     // ErrorCodeModelNameInvalid: Give the model a name of 1 to 120 characters.
     ErrorCodeModelNameInvalid = "MODEL_NAME_INVALID"
     // ErrorCodeModelNotEditable: Only a model you added can be renamed or tagged.
@@ -355,6 +433,8 @@ const (
     ErrorCodeModelNotFound = "MODEL_NOT_FOUND"
     // ErrorCodeModelNotInstalled: {{model_id}} isn't installed.
     ErrorCodeModelNotInstalled = "MODEL_NOT_INSTALLED"
+    // ErrorCodeModelRepoUnreadable: Toskar couldn't read this page on Hugging Face. Check the link and your internet connection. The model may also be private, or ask you to accept its terms first.
+    ErrorCodeModelRepoUnreadable = "MODEL_REPO_UNREADABLE"
     // ErrorCodeModelSlotsContext: With {{slots}} agents at once, each would get {{context_per_slot}} tokens of context, less than the {{needed}} a task needs. Choose a bigger context window or fewer agents.
     ErrorCodeModelSlotsContext = "MODEL_SLOTS_CONTEXT"
     // ErrorCodeModelSlotsInvalid: Choose 1 to {{max}} agents at once.
@@ -371,6 +451,8 @@ const (
     ErrorCodeMoveNeedsComputer = "MOVE_NEEDS_COMPUTER"
     // ErrorCodeMoveTooSoon: The subscription moved less than a day ago. It can move again tomorrow.
     ErrorCodeMoveTooSoon = "MOVE_TOO_SOON"
+    // ErrorCodeMoving: Toskar is moving to {{name}}, so nothing can change here now. Use it there in a few minutes.
+    ErrorCodeMoving = "MOVING"
     // ErrorCodeNameInvalid: A name is 1 to 80 characters.
     ErrorCodeNameInvalid = "NAME_INVALID"
     // ErrorCodeNeedsApproval: This needs your approval before the automation can go on.
@@ -381,6 +463,12 @@ const (
     ErrorCodeNodesListFailed = "NODES_LIST_FAILED"
     // ErrorCodeNodeNotFound: No paired computer has that ID.
     ErrorCodeNodeNotFound = "NODE_NOT_FOUND"
+    // ErrorCodeNodeUpdateFailed: {{detail}}
+    ErrorCodeNodeUpdateFailed = "NODE_UPDATE_FAILED"
+    // ErrorCodeNothingLeaves: "Nothing leaves this computer" is on, so Toskar can't connect to that. An Admin can change it in Settings › Privacy & security.
+    ErrorCodeNothingLeaves = "NOTHING_LEAVES"
+    // ErrorCodeNothingLeavesFixed: This was set where Toskar is deployed, so it can't be changed in Settings.
+    ErrorCodeNothingLeavesFixed = "NOTHING_LEAVES_FIXED"
     // ErrorCodeNothingToCompact: This chat is too short to compact.
     ErrorCodeNothingToCompact = "NOTHING_TO_COMPACT"
     // ErrorCodeNotificationsDisabled: Notifications are turned off.
@@ -473,6 +561,12 @@ const (
     ErrorCodePinsFailed = "PINS_FAILED"
     // ErrorCodePinInvalid: That pin can't be saved. Only Members and Visitors are pinned, and only to profiles that exist.
     ErrorCodePinInvalid = "PIN_INVALID"
+    // ErrorCodePluginDownloadFailed: The plugin's file couldn't be downloaded from GitHub. Try again in a moment.
+    ErrorCodePluginDownloadFailed = "PLUGIN_DOWNLOAD_FAILED"
+    // ErrorCodePluginFileChanged: The file on GitHub isn't the one the MCP Registry lists, so Toskar didn't keep it. Its maker may have replaced it. Try again tomorrow, or tell them.
+    ErrorCodePluginFileChanged = "PLUGIN_FILE_CHANGED"
+    // ErrorCodePluginListUnavailable: The plugin directory couldn't be read from toskar.ai. Check the internet connection and try again.
+    ErrorCodePluginListUnavailable = "PLUGIN_LIST_UNAVAILABLE"
     // ErrorCodePortalBusy: This chat is busy. Try again in a moment.
     ErrorCodePortalBusy = "PORTAL_BUSY"
     // ErrorCodePortalInvalid: That portal setting can't be used.
@@ -499,6 +593,26 @@ const (
     ErrorCodePreferenceCannotGrantTools = "PREFERENCE_CANNOT_GRANT_TOOLS"
     // ErrorCodePrivacyFailed: {{detail}}
     ErrorCodePrivacyFailed = "PRIVACY_FAILED"
+    // ErrorCodePrivateFull: You can keep {{max}} private notes. Delete some first.
+    ErrorCodePrivateFull = "PRIVATE_FULL"
+    // ErrorCodePrivateItem: Write something: a title of up to {{title}} characters, up to {{text}} characters of text, and up to {{entries}} entries of {{entry}} characters.
+    ErrorCodePrivateItem = "PRIVATE_ITEM"
+    // ErrorCodePrivateLocked: Your private notes are locked. Unlock them on the Private notes page.
+    ErrorCodePrivateLocked = "PRIVATE_LOCKED"
+    // ErrorCodePrivateNotFound: That private note is gone.
+    ErrorCodePrivateNotFound = "PRIVATE_NOT_FOUND"
+    // ErrorCodePrivateNoOne: Private notes belong to a person who is signed in as a Member or an Admin.
+    ErrorCodePrivateNoOne = "PRIVATE_NO_ONE"
+    // ErrorCodePrivatePassphraseShort: A passphrase needs at least {{min}} characters.
+    ErrorCodePrivatePassphraseShort = "PRIVATE_PASSPHRASE_SHORT"
+    // ErrorCodePrivateTable: A table can have up to {{rows}} rows and {{columns}} columns, with up to {{cell}} characters in each cell.
+    ErrorCodePrivateTable = "PRIVATE_TABLE"
+    // ErrorCodePrivateTags: An item can have up to {{tags}} tags of up to {{tag}} characters.
+    ErrorCodePrivateTags = "PRIVATE_TAGS"
+    // ErrorCodePrivateTooManyTries: Too many wrong tries. Wait 15 minutes, then try again.
+    ErrorCodePrivateTooManyTries = "PRIVATE_TOO_MANY_TRIES"
+    // ErrorCodePrivateWrongPassphrase: That passphrase or recovery code doesn't open your notes.
+    ErrorCodePrivateWrongPassphrase = "PRIVATE_WRONG_PASSPHRASE"
     // ErrorCodeProfilesListFailed: Couldn't list profiles.
     ErrorCodeProfilesListFailed = "PROFILES_LIST_FAILED"
     // ErrorCodeProfileCreateFailed: {{detail}}
@@ -517,6 +631,10 @@ const (
     ErrorCodeProjectNameRequired = "PROJECT_NAME_REQUIRED"
     // ErrorCodeProjectNotFound: That project was removed.
     ErrorCodeProjectNotFound = "PROJECT_NOT_FOUND"
+    // ErrorCodeProjectOwnerOnly: Only the person who made this project can change it.
+    ErrorCodeProjectOwnerOnly = "PROJECT_OWNER_ONLY"
+    // ErrorCodeProjectViewOnly: This project is shared with you to view, not to chat in.
+    ErrorCodeProjectViewOnly = "PROJECT_VIEW_ONLY"
     // ErrorCodeProxyRefused: Your sign-in doesn't give you a role on this Toskar. Ask its Owner to add you to a group that does.
     ErrorCodeProxyRefused = "PROXY_REFUSED"
     // ErrorCodePushDeviceOnly: Only a paired phone or tablet can turn on notifications.
@@ -611,6 +729,10 @@ const (
     ErrorCodeRuntimesListFailed = "RUNTIMES_LIST_FAILED"
     // ErrorCodeRuntimeError: The model's engine ran into an error.
     ErrorCodeRuntimeError = "RUNTIME_ERROR"
+    // ErrorCodeRuntimeLibraryMissing: llama.cpp can't start, because this computer has no {{library}}. Install it in a terminal with: {{command}}. Then start the model again.
+    ErrorCodeRuntimeLibraryMissing = "RUNTIME_LIBRARY_MISSING"
+    // ErrorCodeRuntimeLibraryUnknown: llama.cpp can't start, because this computer has no {{library}}. Install the package that has it, then start the model again.
+    ErrorCodeRuntimeLibraryUnknown = "RUNTIME_LIBRARY_UNKNOWN"
     // ErrorCodeRuntimeNotInstalled: {{runtime}} isn't set up yet. Choose Start on a model in Models, and Toskar sets it up.
     ErrorCodeRuntimeNotInstalled = "RUNTIME_NOT_INSTALLED"
     // ErrorCodeRuntimeSetupFailed: {{runtime}} couldn't be set up, so the model can't start ({{reason}}). Check this computer's internet connection, then choose Start again.
@@ -683,8 +805,12 @@ const (
     ErrorCodeTaskFailed = "TASK_FAILED"
     // ErrorCodeTaskInterrupted: Toskar stopped before this finished.
     ErrorCodeTaskInterrupted = "TASK_INTERRUPTED"
+    // ErrorCodeToneBrowserOnly: Turn this tone on in Settings › Personalization, in a web browser.
+    ErrorCodeToneBrowserOnly = "TONE_BROWSER_ONLY"
     // ErrorCodeToolsFailed: {{detail}}
     ErrorCodeToolsFailed = "TOOLS_FAILED"
+    // ErrorCodeToolDenied: This tool isn't allowed.
+    ErrorCodeToolDenied = "TOOL_DENIED"
     // ErrorCodeToolSourceEntryNotFound: That gallery entry or app setting wasn't found.
     ErrorCodeToolSourceEntryNotFound = "TOOL_SOURCE_ENTRY_NOT_FOUND"
     // ErrorCodeToolTestFailed: {{detail}}
@@ -715,6 +841,10 @@ const (
     ErrorCodeUsernameTaken = "USERNAME_TAKEN"
     // ErrorCodeVoiceUnavailable: Live voice isn't available on this computer.
     ErrorCodeVoiceUnavailable = "VOICE_UNAVAILABLE"
+    // ErrorCodeWakeFailed: {{detail}}
+    ErrorCodeWakeFailed = "WAKE_FAILED"
+    // ErrorCodeWakeUnknown: Toskar doesn't know how to wake that computer yet. Turn it on once, with an up-to-date Toskar running.
+    ErrorCodeWakeUnknown = "WAKE_UNKNOWN"
     // ErrorCodeWarmFailed: {{detail}}
     ErrorCodeWarmFailed = "WARM_FAILED"
     // ErrorCodeWebsocketRequired: Live voice needs a WebSocket connection.
@@ -729,7 +859,7 @@ const (
 <a name="ContractVersion"></a>ContractVersion is the client contract this SDK was built for.
 
 ```go
-const ContractVersion = "1.162"
+const ContractVersion = "1.222"
 ```
 
 <a name="DefaultURL"></a>DefaultURL is this computer's Toskar Core, which needs no key.

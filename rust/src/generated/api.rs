@@ -82,7 +82,7 @@ impl Api<'_> {
 
     /// Ollama model management
     ///
-    /// Ollama's API, for apps that offer only Ollama (#1356, contract 1.120). Keys and permissions are as on /v1/chat/completions, and errors are Ollama's {"error": message}. pull, push, create, copy, and delete answer 403: Toskar manages its models on its Models page.
+    /// Ollama's API, for apps that offer only Ollama (#1356, contract 1.120). Keys and permissions are as on /v1/chat/completions, and errors are Ollama's {"error": message}. Downloads nothing: a name /api/tags lists answers status success, and any other answers 404, with the names to pick from in its error (#1463).
     #[allow(clippy::too_many_arguments)]
     pub async fn ollama_pull(&self, ) -> Result<Map<String, Value>> {
         self.client.call("POST", "/api/pull", &[], &[], &[], None).await
@@ -110,6 +110,39 @@ impl Api<'_> {
     #[allow(clippy::too_many_arguments)]
     pub async fn ollama_tags(&self, ) -> Result<Map<String, Value>> {
         self.client.call("GET", "/api/tags", &[], &[], &[], None).await
+    }
+
+    /// Who signed in, opened, changed, or deleted what, newest first (#232, contract 1.190)
+    ///
+    /// For Admins. on and keep_days are the record's settings, entries is a page of it, and next is the before that lists the entries after these. An entry has names and IDs, never what a chat or file says. Reading the record is an entry too.
+    ///
+    /// - `limit`: Up to 500; 50 when it's left out
+    /// - `format`: csv answers with the whole record as a file
+    #[allow(clippy::too_many_arguments)]
+    pub async fn get_access_record(&self, action: Option<&str>, person_id: Option<&str>, before: Option<i64>, limit: Option<i64>, format: Option<&str>) -> Result<models::AccessRecordPage> {
+        self.client.call("GET", "/api/v1/access-record", &[], &[("action", action.map(|v| v.to_string())), ("person_id", person_id.map(|v| v.to_string())), ("before", before.map(|v| v.to_string())), ("limit", limit.map(|v| v.to_string())), ("format", format.map(|v| v.to_string()))], &[], None).await
+    }
+
+    /// Turn the access record on or off, and set how long it's kept (contract 1.190)
+    #[allow(clippy::too_many_arguments)]
+    pub async fn set_access_record(&self, body: &models::SetAccessRecordRequest) -> Result<()> {
+        self.client.send("PUT", "/api/v1/access-record", &[], &[], &[], Some(json(body)?)).await
+    }
+
+    /// The cameras that can tell about animals, and each one's alert (#1508)
+    ///
+    /// The connected cameras that say when they notice motion. An alert is an automation with an alert; model is the one that looks at the pictures. Admins only (contract 1.165).
+    #[allow(clippy::too_many_arguments)]
+    pub async fn list_animal_alerts(&self, ) -> Result<models::AnimalAlerts> {
+        self.client.call("GET", "/api/v1/animal-alerts", &[], &[], &[], None).await
+    }
+
+    /// Turn a camera's animal alert on or off, and set its animals (#1508)
+    ///
+    /// Turning one on also starts downloading a model that can see pictures when none is installed and one fits. Turning it off keeps the automation, paused. Admins only (contract 1.165).
+    #[allow(clippy::too_many_arguments)]
+    pub async fn set_animal_alert(&self, body: &models::AnimalAlertSet) -> Result<models::AnimalAlerts> {
+        self.client.call("PUT", "/api/v1/animal-alerts", &[], &[], &[], Some(json(body)?)).await
     }
 
     /// API keys, without their secrets
@@ -323,14 +356,30 @@ impl Api<'_> {
 
     /// List recent benchmark jobs
     #[allow(clippy::too_many_arguments)]
-    pub async fn list_benchmarks(&self, ) -> Result<Vec<Map<String, Value>>> {
+    pub async fn list_benchmarks(&self, ) -> Result<Vec<models::BenchmarkJob>> {
         self.client.call("GET", "/api/v1/benchmarks", &[], &[], &[], None).await
     }
 
     /// Start a multi-model benchmark
     #[allow(clippy::too_many_arguments)]
-    pub async fn start_benchmark(&self, body: &Map<String, Value>) -> Result<Map<String, Value>> {
+    pub async fn start_benchmark(&self, body: &models::BenchmarkRequest) -> Result<models::BenchmarkJob> {
         self.client.call("POST", "/api/v1/benchmarks", &[], &[], &[], Some(json(body)?)).await
+    }
+
+    /// The benchmarks shared with the community from this computer
+    ///
+    /// Newest first, each with exactly what was sent (contract 1.194, #964). Admins only.
+    #[allow(clippy::too_many_arguments)]
+    pub async fn list_shared_benchmarks(&self, ) -> Result<Vec<models::SharedBenchmark>> {
+        self.client.call("GET", "/api/v1/benchmarks/shared", &[], &[], &[], None).await
+    }
+
+    /// Take back every shared benchmark of a model
+    ///
+    /// The ratings service deletes them (contract 1.194). Admins only.
+    #[allow(clippy::too_many_arguments)]
+    pub async fn withdraw_shared_benchmarks(&self, model: &str) -> Result<()> {
+        self.client.send("DELETE", "/api/v1/benchmarks/shared/{model}", &[model], &[], &[], None).await
     }
 
     /// List benchmark workload categories
@@ -341,7 +390,7 @@ impl Api<'_> {
 
     /// Get benchmark job status and results
     #[allow(clippy::too_many_arguments)]
-    pub async fn get_benchmark(&self, id: &str) -> Result<Map<String, Value>> {
+    pub async fn get_benchmark(&self, id: &str) -> Result<models::BenchmarkJob> {
         self.client.call("GET", "/api/v1/benchmarks/{id}", &[id], &[], &[], None).await
     }
 
@@ -349,6 +398,22 @@ impl Api<'_> {
     #[allow(clippy::too_many_arguments)]
     pub async fn cancel_benchmark(&self, id: &str) -> Result<models::OK> {
         self.client.call("POST", "/api/v1/benchmarks/{id}/cancel", &[id], &[], &[], None).await
+    }
+
+    /// What sharing a finished benchmark would send, model by model
+    ///
+    /// Sends nothing (contract 1.194, #964). Admins only.
+    #[allow(clippy::too_many_arguments)]
+    pub async fn preview_benchmark_share(&self, id: &str) -> Result<Vec<models::BenchmarkShare>> {
+        self.client.call("GET", "/api/v1/benchmarks/{id}/share", &[id], &[], &[], None).await
+    }
+
+    /// Share a finished benchmark's speeds with the community
+    ///
+    /// Sends exactly what the preview says and a random rating ID to the ratings service, and answers as the preview does. Sharing the same model and setup again replaces what was shared. The share_benchmarks setting does this for every benchmark that finishes. Admins only (contract 1.194, #964).
+    #[allow(clippy::too_many_arguments)]
+    pub async fn share_benchmark(&self, id: &str, body: Option<&models::ShareBenchmarkRequest>) -> Result<Vec<models::BenchmarkShare>> {
+        self.client.call("POST", "/api/v1/benchmarks/{id}/share", &[id], &[], &[], body.map(json).transpose()?).await
     }
 
     /// Caches with their declared policies and sizes
@@ -361,6 +426,30 @@ impl Api<'_> {
     #[allow(clippy::too_many_arguments)]
     pub async fn clear_cache(&self, name: &str) -> Result<()> {
         self.client.send("POST", "/api/v1/caches/{name}/clear", &[name], &[], &[], None).await
+    }
+
+    /// The connected cameras that turn, and how (#1476)
+    ///
+    /// Admins only (contract 1.166). A camera that doesn't answer is left out.
+    #[allow(clippy::too_many_arguments)]
+    pub async fn list_camera_motions(&self, ) -> Result<models::CameraMotions> {
+        self.client.call("GET", "/api/v1/cameras/motion", &[], &[], &[], None).await
+    }
+
+    /// Turn a camera a step or to a saved position, save or remove a position, or have it follow what it sees (#1476)
+    ///
+    /// Admins only (contract 1.166). A step turns the camera for half a second, and always stops it.
+    #[allow(clippy::too_many_arguments)]
+    pub async fn move_camera(&self, body: &models::CameraMoveInput) -> Result<()> {
+        self.client.send("POST", "/api/v1/cameras/move", &[], &[], &[], Some(json(body)?)).await
+    }
+
+    /// What a Reolink camera sees now (#1476)
+    ///
+    /// Admins only (contract 1.166). The picture isn't kept.
+    #[allow(clippy::too_many_arguments)]
+    pub async fn get_camera_picture(&self, device: Option<&str>) -> Result<Vec<u8>> {
+        self.client.bytes("GET", "/api/v1/cameras/picture", &[], &[("device", device.map(|v| v.to_string()))], &[], None).await
     }
 
     /// Capability inventory: what Toskar can do right now
@@ -437,6 +526,14 @@ impl Api<'_> {
         self.client.call("POST", "/api/v1/comfyui/workflows/detect", &[], &[], &[], Some(json(body)?)).await
     }
 
+    /// Use a ComfyUI workflow for new pictures or clips (Admin)
+    ///
+    /// The workflow then makes image.generate's pictures or video.generate's clips in place of the built-in engine, unless a profile chooses otherwise. Another workflow with that use loses it. Empty runs it only by name. The workflow must take a prompt.
+    #[allow(clippy::too_many_arguments)]
+    pub async fn use_comfy_workflow(&self, name: &str, body: &models::UseComfyWorkflowRequest) -> Result<models::ComfyWorkflow> {
+        self.client.call("PATCH", "/api/v1/comfyui/workflows/{name}", &[name], &[], &[], Some(json(body)?)).await
+    }
+
     /// Remove a saved ComfyUI workflow (Admin)
     #[allow(clippy::too_many_arguments)]
     pub async fn delete_comfy_workflow(&self, name: &str) -> Result<()> {
@@ -447,6 +544,26 @@ impl Api<'_> {
     #[allow(clippy::too_many_arguments)]
     pub async fn list_connectors(&self, ) -> Result<Vec<models::ConnectorStatus>> {
         self.client.call("GET", "/api/v1/connectors", &[], &[], &[], None).await
+    }
+
+    /// Connect a Reolink camera with an address of its own beside the connection's (#1476)
+    ///
+    /// Takes the same values as the connection. Its devices have its ID after the @, such as person@c1, or person@c1.4 for channel 4 when it's a hub. Admins only (contract 1.166).
+    #[allow(clippy::too_many_arguments)]
+    pub async fn add_reolink_camera(&self, body: &models::AddReolinkCameraRequest) -> Result<models::ConnectorStatus> {
+        self.client.call("POST", "/api/v1/connectors/reolink/cameras", &[], &[], &[], Some(json(body)?)).await
+    }
+
+    /// Change a camera beside the connection's; a blank password keeps the stored one (#1476)
+    #[allow(clippy::too_many_arguments)]
+    pub async fn update_reolink_camera(&self, camera: &str, body: &models::UpdateReolinkCameraRequest) -> Result<models::ConnectorStatus> {
+        self.client.call("PUT", "/api/v1/connectors/reolink/cameras/{camera}", &[camera], &[], &[], Some(json(body)?)).await
+    }
+
+    /// Remove a camera beside the connection's (#1476)
+    #[allow(clippy::too_many_arguments)]
+    pub async fn remove_reolink_camera(&self, camera: &str) -> Result<models::ConnectorStatus> {
+        self.client.call("DELETE", "/api/v1/connectors/reolink/cameras/{camera}", &[camera], &[], &[], None).await
     }
 
     /// Check values with the service, then store them and add its tools
@@ -524,6 +641,56 @@ impl Api<'_> {
         self.client.call("GET", "/api/v1/conversations/{id}/artifacts", &[id], &[], &[], None).await
     }
 
+    /// Create the automation an answer drafted, as it was drafted
+    ///
+    /// For the card under an answer with meta.automation (contract 1.185). The request can't change the draft, so a phone's key may make it. Creating it again returns the automation it already made.
+    ///
+    /// - `draft_id`: The draft's id, from the answer's meta.automation
+    #[allow(clippy::too_many_arguments)]
+    pub async fn create_drafted_automation(&self, id: &str, draft_id: &str) -> Result<models::Automation> {
+        self.client.call("POST", "/api/v1/conversations/{id}/automation-drafts/{draft_id}", &[id, draft_id], &[], &[], None).await
+    }
+
+    /// What the chat's browser shows, live
+    ///
+    /// For watching Toskar in its browser (contract 1.177, #1370). With after, the version last seen, it waits up to 20 seconds for something newer, so ask again and again to follow it. A picture comes only when it's newer than after.
+    #[allow(clippy::too_many_arguments)]
+    pub async fn get_chat_browser(&self, id: &str, after: Option<i64>) -> Result<models::BrowserView> {
+        self.client.call("GET", "/api/v1/conversations/{id}/browser", &[id], &[("after", after.map(|v| v.to_string()))], &[], None).await
+    }
+
+    /// Stop the turn and close the chat's browser
+    ///
+    /// Forgets the page and its sign-ins (contract 1.177).
+    #[allow(clippy::too_many_arguments)]
+    pub async fn close_chat_browser(&self, id: &str) -> Result<()> {
+        self.client.send("DELETE", "/api/v1/conversations/{id}/browser", &[id], &[], &[], None).await
+    }
+
+    /// Hand the page back to Toskar
+    ///
+    /// Toskar reads the page again and goes on. It also answers browser.handover, the tool Toskar asks for help with (contract 1.177).
+    #[allow(clippy::too_many_arguments)]
+    pub async fn hand_back_chat_browser(&self, id: &str, body: Option<&models::HandBackChatBrowserRequest>) -> Result<models::BrowserView> {
+        self.client.call("POST", "/api/v1/conversations/{id}/browser/hand-back", &[id], &[], &[], body.map(json).transpose()?).await
+    }
+
+    /// Click and type on a page taken over
+    ///
+    /// In order, on the page itself. What is typed is neither kept nor logged (contract 1.177).
+    #[allow(clippy::too_many_arguments)]
+    pub async fn send_chat_browser_input(&self, id: &str, body: Option<&models::BrowserInputRequest>) -> Result<()> {
+        self.client.send("POST", "/api/v1/conversations/{id}/browser/input", &[id], &[], &[], body.map(json).transpose()?).await
+    }
+
+    /// Take over the page
+    ///
+    /// Toskar finishes the step it is on, then waits until the page is handed back (contract 1.177).
+    #[allow(clippy::too_many_arguments)]
+    pub async fn take_over_chat_browser(&self, id: &str) -> Result<models::BrowserView> {
+        self.client.call("POST", "/api/v1/conversations/{id}/browser/take-over", &[id], &[], &[], None).await
+    }
+
     /// Compact a chat now (#342)
     ///
     /// Summarizes its older messages whatever its size, keeping the newest verbatim. NOTHING_TO_COMPACT for a chat too short.
@@ -550,6 +717,28 @@ impl Api<'_> {
         self.client.call("PUT", "/api/v1/conversations/{id}/messages/{mid}/shown", &[id, mid], &[], &[], None).await
     }
 
+    /// A page a tool answered with, to show in a frame
+    ///
+    /// One of a message's meta.pages (#587, contract 1.216). It holds the page's address and what its tool was asked and answered, which the page is told over MCP Apps (2026-01-26). The page is read from its source each time, so a source that's gone or can't start has none.
+    #[allow(clippy::too_many_arguments)]
+    pub async fn get_tool_page(&self, id: &str, page: &str) -> Result<models::ToolPage> {
+        self.client.call("GET", "/api/v1/conversations/{id}/pages/{page}", &[id, page], &[], &[], None).await
+    }
+
+    /// Run a tool for a page
+    ///
+    /// Only a tool of the page's own source, which the source lets its pages use (#587, contract 1.216). It has the permission it has in the chat, so this may wait for tool.requested to be answered; its events carry page, page_source and tool_name. Answers as the source did, an MCP tool result.
+    #[allow(clippy::too_many_arguments)]
+    pub async fn call_page_tool(&self, id: &str, page: &str, body: &models::CallPageToolRequest) -> Result<models::MCPToolResult> {
+        self.client.call("POST", "/api/v1/conversations/{id}/pages/{page}/call", &[id, page], &[], &[], Some(json(body)?)).await
+    }
+
+    /// Read a resource of a page's source for it
+    #[allow(clippy::too_many_arguments)]
+    pub async fn read_page_resource(&self, id: &str, page: &str, body: &models::ReadPageResourceRequest) -> Result<models::MCPResourceResult> {
+        self.client.call("POST", "/api/v1/conversations/{id}/pages/{page}/resource", &[id, page], &[], &[], Some(json(body)?)).await
+    }
+
     /// A chat's read-only page on the network, empty when it isn't shared (contract 1.153)
     #[allow(clippy::too_many_arguments)]
     pub async fn get_chat_share(&self, id: &str) -> Result<models::ChatShare> {
@@ -560,8 +749,8 @@ impl Api<'_> {
     ///
     /// Members and Visitors need the share_chats capability, off until an Admin allows it.
     #[allow(clippy::too_many_arguments)]
-    pub async fn share_chat(&self, id: &str) -> Result<models::ChatShare> {
-        self.client.call("POST", "/api/v1/conversations/{id}/share", &[id], &[], &[], None).await
+    pub async fn share_chat(&self, id: &str, body: Option<&models::ShareChatRequest>) -> Result<models::ChatShare> {
+        self.client.call("POST", "/api/v1/conversations/{id}/share", &[id], &[], &[], body.map(json).transpose()?).await
     }
 
     /// Switch a chat's share link off
@@ -590,6 +779,16 @@ impl Api<'_> {
     #[allow(clippy::too_many_arguments)]
     pub async fn get_chat_turn(&self, id: &str) -> Result<models::ChatTurn> {
         self.client.call("GET", "/api/v1/conversations/{id}/turn", &[id], &[], &[], None).await
+    }
+
+    /// What Toskar did over a range of days (#344)
+    ///
+    /// Counts and speeds from the daily counts, never what was asked: requests by where they came from, how many stayed on the person's own computers, and the models, apps and automations behind them. Admins only (contract 1.187).
+    ///
+    /// - `range`: How many days, today included; 30d when absent
+    #[allow(clippy::too_many_arguments)]
+    pub async fn get_dashboard(&self, range: Option<&str>) -> Result<models::Dashboard> {
+        self.client.call("GET", "/api/v1/dashboard", &[], &[("range", range.map(|v| v.to_string()))], &[], None).await
     }
 
     /// The programs Toskar installs for features, and how each is kept up to date (#1564)
@@ -676,6 +875,22 @@ impl Api<'_> {
         self.client.call("GET", "/api/v1/diagnostics/gpu", &[], &[], &[], None).await
     }
 
+    /// Whether Toskar stopped unexpectedly before this start (#1661)
+    ///
+    /// stop has what the log said last, scrubbed as a report is: after a crash with its trace, or after something else ended Toskar, such as the system running out of memory. It's left out after a stop that was asked for, and when the computer itself restarted. On Windows only a crash is noticed. It stays until it's dismissed. Admins only (contract 1.171).
+    #[allow(clippy::too_many_arguments)]
+    pub async fn get_last_stop(&self, ) -> Result<models::LastStop> {
+        self.client.call("GET", "/api/v1/diagnostics/last-stop", &[], &[], &[], None).await
+    }
+
+    /// Dismiss the last unexpected stop
+    ///
+    /// Forgets it, once it was reported or put away. Admins only (contract 1.171).
+    #[allow(clippy::too_many_arguments)]
+    pub async fn dismiss_last_stop(&self, ) -> Result<()> {
+        self.client.send("DELETE", "/api/v1/diagnostics/last-stop", &[], &[], &[], None).await
+    }
+
     /// How much of chats' later turns each model read from its prompt cache
     ///
     /// Per model, the prompt and cached tokens of chat turns after a chat's first, where the model ran on this computer and was already running (#838). Automations are left out.
@@ -689,14 +904,16 @@ impl Api<'_> {
     /// What a problem report sends, scrubbed
     ///
     /// Versions and the kind of computer, and for an Admin Core's last 40 warnings and errors. Email addresses, keys, tokens, home folder names, the computer's name, and internet addresses are taken out first. Members and paired devices may call it.
+    ///
+    /// - `last_stop`: true for the log from before Toskar last stopped unexpectedly, with a crash's trace, in place of the latest warnings and errors (#1661, contract 1.171). Admins only.
     #[allow(clippy::too_many_arguments)]
-    pub async fn get_report(&self, ) -> Result<models::DiagnosticsReport> {
-        self.client.call("GET", "/api/v1/diagnostics/report", &[], &[], &[], None).await
+    pub async fn get_report(&self, last_stop: Option<bool>) -> Result<models::DiagnosticsReport> {
+        self.client.call("GET", "/api/v1/diagnostics/report", &[], &[("last_stop", last_stop.map(|v| v.to_string()))], &[], None).await
     }
 
     /// Send a problem report to Toskar (#588)
     ///
-    /// Body {product (core, the default, or apps), app, where, code, error, note, email, details}. Core scrubs the error and note as it scrubs its own report, adds that report when details is true, and sends it to Toskar's report service (https://toskar.ai/api/report, or TOSKAR_REPORT_URL), which files it as an issue in a private repository, grouped with others for the same error and version. A reply address goes to the Toskar team by email, never into the issue. Answers {status: created or added, number}. Each one is listed in What left this computer as problem_report. Members and paired devices may send. 400 REPORT_INVALID; 403 REPORTS_OFF while problem_reports is off (the default); 429 REPORT_RATE_LIMITED; 502 REPORTS_UNAVAILABLE when the service can't be reached or isn't set up, for the client to send by email instead (contract 1.40).
+    /// Body {product (core, the default, or apps), app, where, code, error, note, email, details, last_stop}. Core scrubs the error and note as it scrubs its own report, adds that report when details is true, and sends it to Toskar's report service (https://toskar.ai/api/report, or TOSKAR_REPORT_URL), which files it as an issue in a private repository, grouped with others for the same error and version. A reply address goes to the Toskar team by email, never into the issue. Answers {status: created or added, number}. Each one is listed in What left this computer as problem_report. Members and paired devices may send. 400 REPORT_INVALID; 403 REPORTS_OFF while problem_reports is off (the default); 429 REPORT_RATE_LIMITED; 502 REPORTS_UNAVAILABLE when the service can't be reached or isn't set up, for the client to send by email instead (contract 1.40).
     #[allow(clippy::too_many_arguments)]
     pub async fn send_report(&self, ) -> Result<()> {
         self.client.send("POST", "/api/v1/diagnostics/report", &[], &[], &[], None).await
@@ -957,6 +1174,54 @@ impl Api<'_> {
         self.client.call("PUT", "/api/v1/license", &[], &[], &[("X-Toskar-Shell", Some(x_toskar_shell.to_string()))], Some(json(body)?)).await
     }
 
+    /// The shared lists
+    ///
+    /// Every list with its items, the shopping list first. Every Member and up reads and changes all of them (contract 1.175,
+    #[allow(clippy::too_many_arguments)]
+    pub async fn list_shared_lists(&self, ) -> Result<Vec<models::SharedList>> {
+        self.client.call("GET", "/api/v1/lists", &[], &[], &[], None).await
+    }
+
+    /// Make a shared list
+    #[allow(clippy::too_many_arguments)]
+    pub async fn create_shared_list(&self, body: &models::CreateSharedListRequest) -> Result<models::SharedList> {
+        self.client.call("POST", "/api/v1/lists", &[], &[], &[], Some(json(body)?)).await
+    }
+
+    /// Delete a shared list and what is on it
+    ///
+    /// For the person who made it, and Admins.
+    #[allow(clippy::too_many_arguments)]
+    pub async fn delete_shared_list(&self, id: &str) -> Result<()> {
+        self.client.send("DELETE", "/api/v1/lists/{id}", &[id], &[], &[], None).await
+    }
+
+    /// Remove every checked-off item for good
+    #[allow(clippy::too_many_arguments)]
+    pub async fn remove_done_shared_list_items(&self, id: &str) -> Result<()> {
+        self.client.send("DELETE", "/api/v1/lists/{id}/done", &[id], &[], &[], None).await
+    }
+
+    /// Add to a shared list
+    ///
+    /// What is already on the list is returned instead, and what was checked off is put back.
+    #[allow(clippy::too_many_arguments)]
+    pub async fn add_shared_list_item(&self, id: &str, body: &models::AddSharedListItemRequest) -> Result<models::SharedListItem> {
+        self.client.call("POST", "/api/v1/lists/{id}/items", &[id], &[], &[], Some(json(body)?)).await
+    }
+
+    /// Reword an item, check it off, or put it back
+    #[allow(clippy::too_many_arguments)]
+    pub async fn update_shared_list_item(&self, id: &str, item: &str, body: &models::UpdateSharedListItemRequest) -> Result<models::SharedListItem> {
+        self.client.call("PATCH", "/api/v1/lists/{id}/items/{item}", &[id, item], &[], &[], Some(json(body)?)).await
+    }
+
+    /// Remove an item for good
+    #[allow(clippy::too_many_arguments)]
+    pub async fn remove_shared_list_item(&self, id: &str, item: &str) -> Result<()> {
+        self.client.send("DELETE", "/api/v1/lists/{id}/items/{item}", &[id, item], &[], &[], None).await
+    }
+
     /// List diagnostic log files
     #[allow(clippy::too_many_arguments)]
     pub async fn list_logs(&self, ) -> Result<Vec<models::LogFile>> {
@@ -969,10 +1234,42 @@ impl Api<'_> {
         self.client.call("GET", "/api/v1/logs/{name}", &[name], &[("tail_bytes", tail_bytes.map(|v| v.to_string()))], &[], None).await
     }
 
-    /// Gallery entries, with programs that are missing and sources already added
+    /// Read an MCP bundle (.mcpb), without running it
+    ///
+    /// The body is the file, up to 512 MB. The answer says what it is, the settings to ask for, and the id to add it with, POST /api/v1/mcp/servers. It is kept for an hour. Admin (#587, contract 1.210).
+    ///
+    /// - `lang`: The language to describe it in, such as pt-BR, when the file has a translation near it (contract 1.222)
     #[allow(clippy::too_many_arguments)]
-    pub async fn mcp_gallery(&self, ) -> Result<()> {
-        self.client.send("GET", "/api/v1/mcp/gallery", &[], &[], &[], None).await
+    pub async fn read_mcp_bundle(&self, body: Vec<u8>, lang: Option<&str>) -> Result<models::MCPBundle> {
+        self.client.call("POST", "/api/v1/mcp/bundles", &[], &[("lang", lang.map(|v| v.to_string()))], &[], Some(raw(body, "application/octet-stream"))).await
+    }
+
+    /// Search the plugins of the Official MCP Registry (#587, contract 1.217)
+    ///
+    /// From the list toskar.ai makes of the registry once a day, read when this is asked and the copy kept here is over 12 hours old. Only plugins with a file for this kind of computer, 30 at a time, reviewed and most downloaded first. Admin.
+    ///
+    /// - `q`: Words that must all be in its name, title, or description
+    #[allow(clippy::too_many_arguments)]
+    pub async fn search_plugin_directory(&self, q: Option<&str>, offset: Option<i64>) -> Result<models::PluginDirectory> {
+        self.client.call("GET", "/api/v1/mcp/directory", &[], &[("q", q.map(|v| v.to_string())), ("offset", offset.map(|v| v.to_string()))], &[], None).await
+    }
+
+    /// Download a plugin of the directory and read it, without running it
+    ///
+    /// The file comes from its maker's GitHub release, and is kept only with the SHA-256 the registry lists. The answer is what POST /api/v1/mcp/bundles gives for a file, and it is added the same way. Admin (#587, contract 1.217).
+    ///
+    /// - `lang`: The language to describe it in, such as pt-BR, when the file has a translation near it (contract 1.222)
+    #[allow(clippy::too_many_arguments)]
+    pub async fn read_listed_plugin(&self, body: &models::ReadListedPluginRequest, lang: Option<&str>) -> Result<models::MCPBundle> {
+        self.client.call("POST", "/api/v1/mcp/directory/bundle", &[], &[("lang", lang.map(|v| v.to_string()))], &[], Some(json(body)?)).await
+    }
+
+    /// Gallery entries, with programs that are missing and sources already added
+    ///
+    /// - `redirect_base`: The address the browser reaches Toskar at, for the redirect_uri of an entry whose sign-in needs an app of your own (contract 1.168)
+    #[allow(clippy::too_many_arguments)]
+    pub async fn mcp_gallery(&self, redirect_base: Option<&str>) -> Result<()> {
+        self.client.send("GET", "/api/v1/mcp/gallery", &[], &[("redirect_base", redirect_base.map(|v| v.to_string()))], &[], None).await
     }
 
     /// MCP servers set up in other apps on this computer, with secret values hidden
@@ -987,6 +1284,20 @@ impl Api<'_> {
         self.client.send("POST", "/api/v1/mcp/parse", &[], &[], &[], body.map(json).transpose()?).await
     }
 
+    /// Which plugins may run on this computer (#587, contract 1.215)
+    #[allow(clippy::too_many_arguments)]
+    pub async fn get_plugin_rules(&self, ) -> Result<models::PluginRules> {
+        self.client.call("GET", "/api/v1/mcp/plugin-rules", &[], &[], &[], None).await
+    }
+
+    /// Turn plugins off, or allow only listed ones (#587, contract 1.215)
+    ///
+    /// Installed plugins the rules don't allow stop at once and stay installed. Admin.
+    #[allow(clippy::too_many_arguments)]
+    pub async fn set_plugin_rules(&self, body: &models::SetPluginRulesRequest) -> Result<models::PluginRules> {
+        self.client.call("PUT", "/api/v1/mcp/plugin-rules", &[], &[], &[], Some(json(body)?)).await
+    }
+
     /// List MCP tool sources with status, tools, and masked values. Secret values are never returned.
     #[allow(clippy::too_many_arguments)]
     pub async fn list_mcp_servers(&self, ) -> Result<Vec<models::MCPServer>> {
@@ -995,7 +1306,7 @@ impl Api<'_> {
 
     /// Check a tool source connects and list its tools, then store it and add the tools
     ///
-    /// Send a gallery entry ({"preset", "values"}), a spec ({"spec", "values"}), or a server from another app ({"import": {"app", "name"}}). redirect_base is the address the browser uses, for a sign-in. When the service needs a sign-in, the source is stored and sign_in_url is returned.
+    /// Send a gallery entry ({"preset", "values"}), a spec ({"spec", "values"}), or a server from another app ({"import": {"app", "name"}}), or a bundle file's id ({"bundle", "values"}, contract 1.210). redirect_base is the address the browser uses, for a sign-in. When the service needs a sign-in, the source is stored and sign_in_url is returned.
     #[allow(clippy::too_many_arguments)]
     pub async fn add_mcp_server(&self, body: Option<&models::AddMCPServerRequest>) -> Result<()> {
         self.client.send("POST", "/api/v1/mcp/servers", &[], &[], &[], body.map(json).transpose()?).await
@@ -1071,6 +1382,12 @@ impl Api<'_> {
     #[allow(clippy::too_many_arguments)]
     pub async fn mcp_share(&self, ) -> Result<()> {
         self.client.send("GET", "/api/v1/mcp/share", &[], &[], &[], None).await
+    }
+
+    /// Finish a sign-in with the address the browser ended on, from a browser on another computer (contract 1.168)
+    #[allow(clippy::too_many_arguments)]
+    pub async fn finish_mcp_sign_in(&self, body: Option<&models::FinishMCPSignInRequest>) -> Result<()> {
+        self.client.send("POST", "/api/v1/mcp/sign-in/finish", &[], &[], &[], body.map(json).transpose()?).await
     }
 
     /// Who the request is from (#206)
@@ -1251,6 +1568,24 @@ impl Api<'_> {
         self.client.call("POST", "/api/v1/memory/restore", &[], &[], &[], Some(json(body)?)).await
     }
 
+    /// Which connected services the person uses for what, by their own words (#192, contract 1.195)
+    #[allow(clippy::too_many_arguments)]
+    pub async fn list_learned_services(&self, ) -> Result<models::LearnedServices> {
+        self.client.call("GET", "/api/v1/memory/services", &[], &[], &[], None).await
+    }
+
+    /// Forget what was learned about every service
+    #[allow(clippy::too_many_arguments)]
+    pub async fn forget_learned_services(&self, ) -> Result<()> {
+        self.client.send("DELETE", "/api/v1/memory/services", &[], &[], &[], None).await
+    }
+
+    /// Forget what was learned about one service
+    #[allow(clippy::too_many_arguments)]
+    pub async fn forget_learned_service(&self, service: &str) -> Result<()> {
+        self.client.send("DELETE", "/api/v1/memory/services/{service}", &[service], &[], &[], None).await
+    }
+
     /// Edit, turn off, or keep a memory on this computer only
     #[allow(clippy::too_many_arguments)]
     pub async fn update_memory(&self, id: &str, body: &models::UpdateMemoryRequest) -> Result<models::Memory> {
@@ -1293,13 +1628,13 @@ impl Api<'_> {
 
     /// Models other local AI apps keep on this computer
     ///
-    /// GGUF models LM Studio, Ollama (through its manifests), llama.cpp, and GPT4All already downloaded, to add with POST /api/v1/models/import without downloading them again. Only headers and Ollama's manifests are read; incomplete files and vision projectors are left out (#467). GGUF files put in Toskar's own models folder by hand that aren't models yet come first, as app toskar; one is always added in place (#763).
+    /// GGUF models LM Studio, Ollama (through its manifests), llama.cpp, and GPT4All already downloaded, to add with POST /api/v1/models/import without downloading them again. Only headers and Ollama's manifests are read; incomplete files and vision projectors are left out (#467). GGUF files put in Toskar's own models folder by hand that aren't models yet come first, as app toskar; one is always added in place (#763). Models in Apple's MLX format are listed too, from the same folders and Hugging Face's cache, with why one can't run here as unsupported (#72, contract 1.169).
     #[allow(clippy::too_many_arguments)]
     pub async fn find_models_in_other_apps(&self, ) -> Result<models::FoundModels> {
         self.client.call("GET", "/api/v1/models/import/found", &[], &[], &[], None).await
     }
 
-    /// Download a GGUF from a URL
+    /// Download a GGUF from a URL, or an MLX model from its Hugging Face repository
     ///
     /// - `wait`: true waits for the download to finish
     #[allow(clippy::too_many_arguments)]
@@ -1459,6 +1794,50 @@ impl Api<'_> {
         self.client.call("POST", "/api/v1/models/{id}/stop", &[id], &[], &[], body.map(json).transpose()?).await
     }
 
+    /// This computer's part in moving Toskar to a new computer (Admin)
+    #[allow(clippy::too_many_arguments)]
+    pub async fn get_move(&self, ) -> Result<models::MoveStatus> {
+        self.client.call("GET", "/api/v1/move", &[], &[], &[], None).await
+    }
+
+    /// Move a paired computer's Toskar here (Admin)
+    ///
+    /// Asks the paired computer, where an Admin has to allow it. This one then copies its models and data, and starts again as that computer's Toskar. What was here goes to a pre-restore folder. The other one sets its data aside and starts fresh. GET /move shows how far it is. While its data is handed over, the other one refuses every change with 503 MOVING (contract 1.176,
+    #[allow(clippy::too_many_arguments)]
+    pub async fn start_move(&self, body: &models::MoveInput) -> Result<models::MoveStatus> {
+        self.client.call("POST", "/api/v1/move", &[], &[], &[], Some(json(body)?)).await
+    }
+
+    /// Stop a move to this computer, or take back the permission for one from it (Admin)
+    #[allow(clippy::too_many_arguments)]
+    pub async fn stop_move(&self, ) -> Result<models::MoveStatus> {
+        self.client.call("DELETE", "/api/v1/move", &[], &[], &[], None).await
+    }
+
+    /// Allow or refuse the paired computer that asked to take over (Admin)
+    ///
+    /// Allowing gives that computer everything here, including every person's chats and the saved keys.
+    #[allow(clippy::too_many_arguments)]
+    pub async fn answer_move(&self, body: &models::MoveAnswer) -> Result<models::MoveStatus> {
+        self.client.call("POST", "/api/v1/move/answer", &[], &[], &[], Some(json(body)?)).await
+    }
+
+    /// Delete the models left on the computer Toskar moved from (Admin)
+    ///
+    /// Deletes the model files the new computer copied, when they are still here as they were and no model installed here now uses them. Nothing else in the models folder is touched (contract 1.176,
+    #[allow(clippy::too_many_arguments)]
+    pub async fn delete_moved_models(&self, ) -> Result<models::MoveStatus> {
+        self.client.call("DELETE", "/api/v1/move/models", &[], &[], &[], None).await
+    }
+
+    /// Use this computer again after its Toskar moved (Admin)
+    ///
+    /// Puts the data that was set aside back and starts again with it. The computer it moved to keeps its copy.
+    #[allow(clippy::too_many_arguments)]
+    pub async fn take_back_move(&self, ) -> Result<models::MoveStatus> {
+        self.client.call("POST", "/api/v1/move/take-back", &[], &[], &[], None).await
+    }
+
     /// This computer's network, its Bifrost address and fingerprint, and the computers it trusts
     #[allow(clippy::too_many_arguments)]
     pub async fn get_network(&self, ) -> Result<models::NetworkStatus> {
@@ -1484,9 +1863,11 @@ impl Api<'_> {
     /// The AI news from toskar.ai
     ///
     /// New open models, runtime releases, and AI labs' announcements, a few lines each, from https://toskar.ai/news.json (#750). Read when asked, at most every six hours, and kept in the data folder so it shows offline; each read is listed in What left this computer as `news`. With the `ai_news` setting off, nothing is read and `enabled` is false. Members and Admins.
+    ///
+    /// - `language`: The App language to show the news in, such as fr (contract 1.196). The main model on this computer translates the newest 30 items in the background; ask again while `translation` is working. A language the app doesn't have is English.
     #[allow(clippy::too_many_arguments)]
-    pub async fn get_news(&self, ) -> Result<models::News> {
-        self.client.call("GET", "/api/v1/news", &[], &[], &[], None).await
+    pub async fn get_news(&self, language: Option<&str>) -> Result<models::News> {
+        self.client.call("GET", "/api/v1/news", &[], &[("language", language.map(|v| v.to_string()))], &[], None).await
     }
 
     /// List local and discovered computers
@@ -1531,6 +1912,14 @@ impl Api<'_> {
         self.client.call("POST", "/api/v1/nodes/refresh", &[], &[], &[], None).await
     }
 
+    /// Change how a paired computer is used
+    ///
+    /// Sets whether Toskar wakes the computer over the network when it sleeps and only it has the model a chat needs (#1362, contract 1.164).
+    #[allow(clippy::too_many_arguments)]
+    pub async fn update_node(&self, id: &str, body: &models::UpdateNodeRequest) -> Result<Map<String, Value>> {
+        self.client.call("PATCH", "/api/v1/nodes/{id}", &[id], &[], &[], Some(json(body)?)).await
+    }
+
     /// Approve a pairing offer
     #[allow(clippy::too_many_arguments)]
     pub async fn approve_pairing(&self, id: &str, body: Option<&models::ApprovePairingRequest>) -> Result<models::PairingSession> {
@@ -1541,6 +1930,14 @@ impl Api<'_> {
     #[allow(clippy::too_many_arguments)]
     pub async fn revoke_node(&self, id: &str) -> Result<()> {
         self.client.send("POST", "/api/v1/nodes/{id}/revoke", &[id], &[], &[], None).await
+    }
+
+    /// Wake a sleeping paired computer
+    ///
+    /// Sends a Wake-on-LAN packet for up to 90 seconds, until the computer answers; listNodes says when it's online. Admins may wake any computer, others one with wake_when_needed (#1362, contract 1.164).
+    #[allow(clippy::too_many_arguments)]
+    pub async fn wake_node(&self, id: &str) -> Result<()> {
+        self.client.send("POST", "/api/v1/nodes/{id}/wake", &[id], &[], &[], None).await
     }
 
     /// List notifications that were not dismissed, newest first
@@ -1644,6 +2041,14 @@ impl Api<'_> {
     #[allow(clippy::too_many_arguments)]
     pub async fn start_oidc(&self, r#return: Option<&str>) -> Result<()> {
         self.client.send("GET", "/api/v1/oidc/start", &[], &[("return", r#return.map(|v| v.to_string()))], &[], None).await
+    }
+
+    /// What a page's frame loads
+    ///
+    /// The address in a ToolPage's frame, good for ten minutes (#587, contract 1.216). Needs no key, since a frame can't send one: the address is the proof. The page is its source's code. Its Content-Security-Policy gives it an origin of its own and lets it reach only the websites its source names, never Toskar.
+    #[allow(clippy::too_many_arguments)]
+    pub async fn get_page_frame(&self, token: &str) -> Result<Vec<u8>> {
+        self.client.bytes("GET", "/api/v1/page-frames/{token}", &[token], &[], &[], None).await
     }
 
     /// Everyone who uses this Toskar (Admins and the Owner)
@@ -1898,6 +2303,88 @@ impl Api<'_> {
         self.client.send("POST", "/api/v1/privacy/delete-runs", &[], &[], &[], None).await
     }
 
+    /// Turn "Nothing leaves this computer" on or off, and set the addresses still allowed (#232, contract 1.189)
+    ///
+    /// While it's on, Toskar connects to no other computer but the allowed ones: names, IP addresses, and ranges such as 192.168.1.0/24. What was refused fails with NOTHING_LEAVES. GET /api/v1/privacy returns it as nothing_leaves, and GET /api/v1/settings whether it's on.
+    #[allow(clippy::too_many_arguments)]
+    pub async fn set_nothing_leaves(&self, body: &models::SetNothingLeavesRequest) -> Result<()> {
+        self.client.send("PUT", "/api/v1/privacy/nothing-leaves", &[], &[], &[], Some(json(body)?)).await
+    }
+
+    /// Whether your private items are locked (#453)
+    ///
+    /// Private items are encrypted, and only their own person reads them, whatever anyone's role. Members and up, from a browser or a phone; a key made in API Access is refused with KEY_NOT_PRIVATE (contract 1.188).
+    #[allow(clippy::too_many_arguments)]
+    pub async fn get_private_status(&self, ) -> Result<models::PrivateStatus> {
+        self.client.call("GET", "/api/v1/private", &[], &[], &[], None).await
+    }
+
+    /// Delete all your private items and their key, for a lost passphrase (#453)
+    #[allow(clippy::too_many_arguments)]
+    pub async fn start_private_over(&self, ) -> Result<models::PrivateStatus> {
+        self.client.call("DELETE", "/api/v1/private", &[], &[], &[], None).await
+    }
+
+    /// Your private items, pinned first, then what changed last (#453)
+    #[allow(clippy::too_many_arguments)]
+    pub async fn list_private_items(&self, ) -> Result<Vec<models::PrivateItem>> {
+        self.client.call("GET", "/api/v1/private/items", &[], &[], &[], None).await
+    }
+
+    /// Keep a private note, checklist, or table (#453)
+    #[allow(clippy::too_many_arguments)]
+    pub async fn create_private_item(&self, body: &models::PrivateItemInput) -> Result<models::PrivateItem> {
+        self.client.call("POST", "/api/v1/private/items", &[], &[], &[], Some(json(body)?)).await
+    }
+
+    /// Delete several private items (#453)
+    #[allow(clippy::too_many_arguments)]
+    pub async fn delete_private_items(&self, body: &models::DeletePrivateItemsRequest) -> Result<models::PrivateDeleted> {
+        self.client.call("POST", "/api/v1/private/items/delete", &[], &[], &[], Some(json(body)?)).await
+    }
+
+    /// One private item (#453)
+    #[allow(clippy::too_many_arguments)]
+    pub async fn get_private_item(&self, id: &str) -> Result<models::PrivateItem> {
+        self.client.call("GET", "/api/v1/private/items/{id}", &[id], &[], &[], None).await
+    }
+
+    /// Replace a private item's contents (#453)
+    #[allow(clippy::too_many_arguments)]
+    pub async fn update_private_item(&self, id: &str, body: &models::PrivateItemInput) -> Result<models::PrivateItem> {
+        self.client.call("PUT", "/api/v1/private/items/{id}", &[id], &[], &[], Some(json(body)?)).await
+    }
+
+    /// Delete a private item (#453)
+    #[allow(clippy::too_many_arguments)]
+    pub async fn delete_private_item(&self, id: &str) -> Result<()> {
+        self.client.send("DELETE", "/api/v1/private/items/{id}", &[id], &[], &[], None).await
+    }
+
+    /// Lock your private items now, on every device (#453)
+    #[allow(clippy::too_many_arguments)]
+    pub async fn lock_private(&self, ) -> Result<models::PrivateStatus> {
+        self.client.call("POST", "/api/v1/private/lock", &[], &[], &[], None).await
+    }
+
+    /// Lock your private items with a passphrase, or change it (#453)
+    #[allow(clippy::too_many_arguments)]
+    pub async fn set_private_passphrase(&self, body: &models::SetPrivatePassphraseRequest) -> Result<models::PrivateRecovery> {
+        self.client.call("PUT", "/api/v1/private/passphrase", &[], &[], &[], Some(json(body)?)).await
+    }
+
+    /// Keep your private items without a passphrase (#453)
+    #[allow(clippy::too_many_arguments)]
+    pub async fn remove_private_passphrase(&self, ) -> Result<models::PrivateStatus> {
+        self.client.call("DELETE", "/api/v1/private/passphrase", &[], &[], &[], None).await
+    }
+
+    /// Unlock your private items with the passphrase or the recovery code (#453)
+    #[allow(clippy::too_many_arguments)]
+    pub async fn unlock_private(&self, body: &models::UnlockPrivateRequest) -> Result<models::PrivateStatus> {
+        self.client.call("POST", "/api/v1/private/unlock", &[], &[], &[], Some(json(body)?)).await
+    }
+
     /// The profiles each pinnable role is kept to (#345)
     #[allow(clippy::too_many_arguments)]
     pub async fn get_profile_pins(&self, ) -> Result<models::ProfilePins> {
@@ -2008,6 +2495,22 @@ impl Api<'_> {
         self.client.send("DELETE", "/api/v1/projects/{id}", &[id], &[("chats", chats.map(|v| v.to_string()))], &[], None).await
     }
 
+    /// Every person's chats in a project
+    ///
+    /// Newest first, for anyone in the project (contract 1.174,
+    #[allow(clippy::too_many_arguments)]
+    pub async fn list_project_chats(&self, id: &str) -> Result<Vec<models::ProjectChat>> {
+        self.client.call("GET", "/api/v1/projects/{id}/chats", &[id], &[], &[], None).await
+    }
+
+    /// Read a chat in a project
+    ///
+    /// Its title and what was said, without files or steps. Only its own person can go on with it.
+    #[allow(clippy::too_many_arguments)]
+    pub async fn get_project_chat(&self, id: &str, chat: &str) -> Result<models::ProjectChatView> {
+        self.client.call("GET", "/api/v1/projects/{id}/chats/{chat}", &[id, chat], &[], &[], None).await
+    }
+
     /// Add a file to a project
     ///
     /// The file joins the project's knowledge, which its chats search. A file with the same name is replaced. One that can't be read is refused.
@@ -2020,6 +2523,30 @@ impl Api<'_> {
     #[allow(clippy::too_many_arguments)]
     pub async fn remove_project_file(&self, id: &str, name: &str) -> Result<()> {
         self.client.send("DELETE", "/api/v1/projects/{id}/files/{name}", &[id, name], &[], &[], None).await
+    }
+
+    /// Who a project can be shared with
+    ///
+    /// Every Member, Admin, and the Owner but the caller, with the access each has now, empty for none. For the person who made the project (contract 1.174,
+    #[allow(clippy::too_many_arguments)]
+    pub async fn list_project_members(&self, id: &str) -> Result<Vec<models::ProjectMember>> {
+        self.client.call("GET", "/api/v1/projects/{id}/members", &[id], &[], &[], None).await
+    }
+
+    /// Share a project
+    ///
+    /// Replaces who the project is shared with, for `view` or `chat`. Everyone in it reads all its chats. The chats of someone left out move out of it and stay theirs.
+    #[allow(clippy::too_many_arguments)]
+    pub async fn share_project(&self, id: &str, body: &models::ShareProjectRequest) -> Result<models::Project> {
+        self.client.call("PUT", "/api/v1/projects/{id}/members", &[id], &[], &[], Some(json(body)?)).await
+    }
+
+    /// Leave a project shared with the caller
+    ///
+    /// The caller's chats move out of it and stay theirs.
+    #[allow(clippy::too_many_arguments)]
+    pub async fn leave_project(&self, id: &str) -> Result<()> {
+        self.client.send("DELETE", "/api/v1/projects/{id}/members/me", &[id], &[], &[], None).await
     }
 
     /// Everyone's ratings of the models here, from hardware like this computer's and overall
@@ -2180,6 +2707,12 @@ impl Api<'_> {
     #[allow(clippy::too_many_arguments)]
     pub async fn reset_app(&self, body: Option<&models::ResetAppRequest>, delete_models: Option<&str>) -> Result<Map<String, Value>> {
         self.client.call("POST", "/api/v1/settings/reset", &[], &[("delete_models", delete_models.map(|v| v.to_string()))], &[], body.map(json).transpose()?).await
+    }
+
+    /// The caller's chats that are shared now, newest first (#1824, contract 1.221)
+    #[allow(clippy::too_many_arguments)]
+    pub async fn list_shared_chats(&self, ) -> Result<Vec<models::SharedChatLink>> {
+        self.client.call("GET", "/api/v1/shared", &[], &[], &[], None).await
     }
 
     /// A shared chat's page, for anyone on the network with the link (#1585)
@@ -2360,7 +2893,7 @@ impl Api<'_> {
 
     /// Who gets each connected source's tools (Admin)
     ///
-    /// A source not listed is everyone's. Sources are webapi:&lt;id&gt; and mcp:&lt;id&gt;.
+    /// A source not listed is everyone's. Sources are webapi:&lt;id&gt;, mcp:&lt;id&gt; and, for a knowledge source, knowledge:&lt;id&gt;.
     #[allow(clippy::too_many_arguments)]
     pub async fn get_tool_access(&self, ) -> Result<models::ToolAccessList> {
         self.client.call("GET", "/api/v1/tools/access", &[], &[], &[], None).await
@@ -2736,10 +3269,12 @@ impl Api<'_> {
 
     /// Live voice mode, over a WebSocket (#795)
     ///
-    /// Upgrades to a WebSocket that speaks a subset of OpenAI's Realtime protocol, one JSON event per text message (docs/voice.md; subprotocol realtime). Audio is pcm16, mono, 24 kHz, base64 in input_audio_buffer.append and response.audio.delta. The server finds the end of each turn (server_vad), transcribes it with Whisper, answers it in a chat of the caller's, and speaks the answer with Piper a sentence at a time; talking over an answer stops it. response.done's metadata.toskar_latency has stt_ms, llm_first_token_ms, first_audio_ms, and end_to_end_ms. Visitors and paired devices may use it, with the voice capability (contract 1.100). 426 WEBSOCKET_REQUIRED without an upgrade; 503 SPEECH_UNAVAILABLE when speech isn't set up.
+    /// Upgrades to a WebSocket that speaks a subset of OpenAI's Realtime protocol, one JSON event per text message (docs/voice.md; subprotocol realtime). Audio is pcm16, mono, 24 kHz, base64 in input_audio_buffer.append and response.audio.delta. The server finds the end of each turn (server_vad), transcribes it with Whisper, answers it in a chat of the caller's, and speaks the answer with Piper a sentence at a time; talking over an answer stops it. response.done's metadata.toskar_latency has stt_ms, llm_first_token_ms, first_audio_ms, and end_to_end_ms. With mouth_shapes=1 in the query, or mouth_shapes true in session.update, each response.audio.delta has mouth, the shapes a voice avatar's mouth takes through its audio (contract 1.198). Visitors and paired devices may use it, with the voice capability (contract 1.100). 426 WEBSOCKET_REQUIRED without an upgrade; 503 SPEECH_UNAVAILABLE when speech isn't set up.
+    ///
+    /// - `mouth_shapes`: 1 adds mouth to each response.audio.delta: \[{at_ms, shape}\], where shape is closed, open, wide, round or teeth (contract 1.198)
     #[allow(clippy::too_many_arguments)]
-    pub async fn voice_realtime(&self, ) -> Result<()> {
-        self.client.send("GET", "/api/v1/voice/realtime", &[], &[], &[], None).await
+    pub async fn voice_realtime(&self, mouth_shapes: Option<&str>) -> Result<()> {
+        self.client.send("GET", "/api/v1/voice/realtime", &[], &[("mouth_shapes", mouth_shapes.map(|v| v.to_string()))], &[], None).await
     }
 
     /// Web APIs turned into tools, with their operations (#1139); Admin
@@ -2854,6 +3389,14 @@ impl Api<'_> {
     #[allow(clippy::too_many_arguments)]
     pub async fn openai_chat_completions(&self, body: &models::OpenaiChatCompletionsRequest) -> Result<models::OpenAIChatCompletion> {
         self.client.call("POST", "/v1/chat/completions", &[], &[], &[], Some(json(body)?)).await
+    }
+
+    /// OpenAI-compatible text completions, for editors' autocomplete
+    ///
+    /// Goes on from the prompt with a model on this computer, with no chat template (#1119, contract 1.172). With a suffix, the model writes what belongs between prompt and suffix, when its entry in /v1/models has fill_in_the_middle. Always raw: model is raw:&lt;model id&gt;, and the key needs raw access, as on /v1/chat/completions. OpenAI's other sampling fields apply too.
+    #[allow(clippy::too_many_arguments)]
+    pub async fn openai_completions(&self, body: &models::OpenaiCompletionsRequest) -> Result<models::OpenAICompletion> {
+        self.client.call("POST", "/v1/completions", &[], &[], &[], Some(json(body)?)).await
     }
 
     /// OpenAI Embeddings

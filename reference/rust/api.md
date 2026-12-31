@@ -76,7 +76,7 @@ pub async fn add_material(&self, id: &str, body: &models::AddMaterialRequest) ->
 
 Check a tool source connects and list its tools, then store it and add the tools
 
-Send a gallery entry ({"preset", "values"}), a spec ({"spec", "values"}), or a server from another app ({"import": {"app", "name"}}). redirect_base is the address the browser uses, for a sign-in. When the service needs a sign-in, the source is stored and sign_in_url is returned.
+Send a gallery entry ({"preset", "values"}), a spec ({"spec", "values"}), or a server from another app ({"import": {"app", "name"}}), or a bundle file's id ({"bundle", "values"}, contract 1.210). redirect_base is the address the browser uses, for a sign-in. When the service needs a sign-in, the source is stored and sign_in_url is returned.
 
 ```rust
 pub async fn add_mcp_server(&self, body: Option<&models::AddMCPServerRequest>) -> Result<()>
@@ -108,12 +108,42 @@ The file joins the project's knowledge, which its chats search. A file with the 
 pub async fn add_project_file(&self, id: &str, body: &models::AddProjectFileRequest) -> Result<models::Project>
 ```
 
+### add_reolink_camera(body)
+
+Connect a Reolink camera with an address of its own beside the connection's (#1476)
+
+Takes the same values as the connection. Its devices have its ID after the @, such as person@c1, or person@c1.4 for channel 4 when it's a hub. Admins only (contract 1.166).
+
+```rust
+pub async fn add_reolink_camera(&self, body: &models::AddReolinkCameraRequest) -> Result<models::ConnectorStatus>
+```
+
+### add_shared_list_item(id, body)
+
+Add to a shared list
+
+What is already on the list is returned instead, and what was checked off is put back.
+
+```rust
+pub async fn add_shared_list_item(&self, id: &str, body: &models::AddSharedListItemRequest) -> Result<models::SharedListItem>
+```
+
 ### add_web_api(body)
 
 Add a web API as tools: an OpenAPI description, or a single request; Admin
 
 ```rust
 pub async fn add_web_api(&self, body: &models::WebAPIInput) -> Result<models::WebAPI>
+```
+
+### answer_move(body)
+
+Allow or refuse the paired computer that asked to take over (Admin)
+
+Allowing gives that computer everything here, including every person's chats and the saved keys.
+
+```rust
+pub async fn answer_move(&self, body: &models::MoveAnswer) -> Result<models::MoveStatus>
 ```
 
 ### anthropic_count_tokens()
@@ -150,6 +180,16 @@ Search Hugging Face for GGUF models
 
 ```rust
 pub async fn browse_models(&self, q: Option<&str>, limit: Option<i64>) -> Result<Vec<models::BrowseModel>>
+```
+
+### call_page_tool(id, page, body)
+
+Run a tool for a page
+
+Only a tool of the page's own source, which the source lets its pages use (#587, contract 1.216). It has the permission it has in the chat, so this may wait for tool.requested to be answered; its events carry page, page_source and tool_name. Answers as the source did, an MCP tool result.
+
+```rust
+pub async fn call_page_tool(&self, id: &str, page: &str, body: &models::CallPageToolRequest) -> Result<models::MCPToolResult>
 ```
 
 ### cancel_benchmark(id)
@@ -304,6 +344,16 @@ Clear one cache
 pub async fn clear_cache(&self, name: &str) -> Result<()>
 ```
 
+### close_chat_browser(id)
+
+Stop the turn and close the chat's browser
+
+Forgets the page and its sign-ins (contract 1.177).
+
+```rust
+pub async fn close_chat_browser(&self, id: &str) -> Result<()>
+```
+
 ### compact_conversation(id)
 
 Compact a chat now (#342)
@@ -380,6 +430,18 @@ Create a diagnostics bundle
 pub async fn create_diagnostics(&self, body: Option<&models::CreateDiagnosticsRequest>) -> Result<models::DiagnosticsBundle>
 ```
 
+### create_drafted_automation(id, draft_id)
+
+Create the automation an answer drafted, as it was drafted
+
+For the card under an answer with meta.automation (contract 1.185). The request can't change the draft, so a phone's key may make it. Creating it again returns the automation it already made.
+
+- `draft_id`: The draft's id, from the answer's meta.automation
+
+```rust
+pub async fn create_drafted_automation(&self, id: &str, draft_id: &str) -> Result<models::Automation>
+```
+
 ### create_example_ai()
 
 Create the example specialized AI
@@ -424,6 +486,14 @@ slug (2 to 40 lowercase letters, digits, or dashes) and name are required. It st
 pub async fn create_portal(&self, body: &Map<String, Value>) -> Result<models::Portal>
 ```
 
+### create_private_item(body)
+
+Keep a private note, checklist, or table (#453)
+
+```rust
+pub async fn create_private_item(&self, body: &models::PrivateItemInput) -> Result<models::PrivateItem>
+```
+
 ### create_profile(body)
 
 Create a profile
@@ -438,6 +508,14 @@ Make a project
 
 ```rust
 pub async fn create_project(&self, body: &models::ProjectInput) -> Result<models::Project>
+```
+
+### create_shared_list(body)
+
+Make a shared list
+
+```rust
+pub async fn create_shared_list(&self, body: &models::CreateSharedListRequest) -> Result<models::SharedList>
 ```
 
 ### create_task(body)
@@ -607,6 +685,16 @@ Remove this person's rating, withdrawing it first if it was shared
 pub async fn delete_model_rating(&self, id: &str) -> Result<()>
 ```
 
+### delete_moved_models()
+
+Delete the models left on the computer Toskar moved from (Admin)
+
+Deletes the model files the new computer copied, when they are still here as they were and no model installed here now uses them. Nothing else in the models folder is touched (contract 1.176,
+
+```rust
+pub async fn delete_moved_models(&self) -> Result<models::MoveStatus>
+```
+
 ### delete_notification_destination(id)
 
 Remove a destination, its stored secret, and its waiting deliveries
@@ -623,6 +711,22 @@ Its guests can no longer chat.
 
 ```rust
 pub async fn delete_portal(&self, id: &str) -> Result<()>
+```
+
+### delete_private_item(id)
+
+Delete a private item (#453)
+
+```rust
+pub async fn delete_private_item(&self, id: &str) -> Result<()>
+```
+
+### delete_private_items(body)
+
+Delete several private items (#453)
+
+```rust
+pub async fn delete_private_items(&self, body: &models::DeletePrivateItemsRequest) -> Result<models::PrivateDeleted>
 ```
 
 ### delete_profile(id)
@@ -651,6 +755,16 @@ Delete run records now
 
 ```rust
 pub async fn delete_run_records(&self) -> Result<()>
+```
+
+### delete_shared_list(id)
+
+Delete a shared list and what is on it
+
+For the person who made it, and Admins.
+
+```rust
+pub async fn delete_shared_list(&self, id: &str) -> Result<()>
 ```
 
 ### delete_swarm(id)
@@ -740,6 +854,16 @@ A device's own key disconnects it, as the apps do when the person removes this c
 
 ```rust
 pub async fn disconnect_this_device(&self) -> Result<()>
+```
+
+### dismiss_last_stop()
+
+Dismiss the last unexpected stop
+
+Forgets it, once it was reported or put away. Admins only (contract 1.171).
+
+```rust
+pub async fn dismiss_last_stop(&self) -> Result<()>
 ```
 
 ### dismiss_memory_change(id)
@@ -842,10 +966,34 @@ pub async fn export_status(&self, id: &str, rev: &str) -> Result<models::ExportS
 
 Models other local AI apps keep on this computer
 
-GGUF models LM Studio, Ollama (through its manifests), llama.cpp, and GPT4All already downloaded, to add with POST /api/v1/models/import without downloading them again. Only headers and Ollama's manifests are read; incomplete files and vision projectors are left out (#467). GGUF files put in Toskar's own models folder by hand that aren't models yet come first, as app toskar; one is always added in place (#763).
+GGUF models LM Studio, Ollama (through its manifests), llama.cpp, and GPT4All already downloaded, to add with POST /api/v1/models/import without downloading them again. Only headers and Ollama's manifests are read; incomplete files and vision projectors are left out (#467). GGUF files put in Toskar's own models folder by hand that aren't models yet come first, as app toskar; one is always added in place (#763). Models in Apple's MLX format are listed too, from the same folders and Hugging Face's cache, with why one can't run here as unsupported (#72, contract 1.169).
 
 ```rust
 pub async fn find_models_in_other_apps(&self) -> Result<models::FoundModels>
+```
+
+### finish_mcp_sign_in(body)
+
+Finish a sign-in with the address the browser ended on, from a browser on another computer (contract 1.168)
+
+```rust
+pub async fn finish_mcp_sign_in(&self, body: Option<&models::FinishMCPSignInRequest>) -> Result<()>
+```
+
+### forget_learned_service(service)
+
+Forget what was learned about one service
+
+```rust
+pub async fn forget_learned_service(&self, service: &str) -> Result<()>
+```
+
+### forget_learned_services()
+
+Forget what was learned about every service
+
+```rust
+pub async fn forget_learned_services(&self) -> Result<()>
 ```
 
 ### forget_own_avatar()
@@ -870,6 +1018,19 @@ AGPL corresponding-source offer
 
 ```rust
 pub async fn get_about(&self) -> Result<models::SourceOffer>
+```
+
+### get_access_record(action, person_id, before, limit, format)
+
+Who signed in, opened, changed, or deleted what, newest first (#232, contract 1.190)
+
+For Admins. on and keep_days are the record's settings, entries is a page of it, and next is the before that lists the entries after these. An entry has names and IDs, never what a chat or file says. Reading the record is an entry too.
+
+- `limit`: Up to 500; 50 when it's left out
+- `format`: csv answers with the whole record as a file
+
+```rust
+pub async fn get_access_record(&self, action: Option<&str>, person_id: Option<&str>, before: Option<i64>, limit: Option<i64>, format: Option<&str>) -> Result<models::AccessRecordPage>
 ```
 
 ### get_ai(id)
@@ -929,7 +1090,17 @@ pub async fn get_backup(&self) -> Result<models::BackupStatus>
 Get benchmark job status and results
 
 ```rust
-pub async fn get_benchmark(&self, id: &str) -> Result<Map<String, Value>>
+pub async fn get_benchmark(&self, id: &str) -> Result<models::BenchmarkJob>
+```
+
+### get_camera_picture(device)
+
+What a Reolink camera sees now (#1476)
+
+Admins only (contract 1.166). The picture isn't kept.
+
+```rust
+pub async fn get_camera_picture(&self, device: Option<&str>) -> Result<Vec<u8>>
 ```
 
 ### get_capabilities(ask)
@@ -940,6 +1111,16 @@ Capability inventory: what Toskar can do right now
 
 ```rust
 pub async fn get_capabilities(&self, ask: Option<&str>) -> Result<Value>
+```
+
+### get_chat_browser(id, after)
+
+What the chat's browser shows, live
+
+For watching Toskar in its browser (contract 1.177, #1370). With after, the version last seen, it waits up to 20 seconds for something newer, so ask again and again to follow it. A picture comes only when it's newer than after.
+
+```rust
+pub async fn get_chat_browser(&self, id: &str, after: Option<i64>) -> Result<models::BrowserView>
 ```
 
 ### get_chat_imports()
@@ -994,6 +1175,18 @@ What the model sees in place of the chat's older messages, through which message
 
 ```rust
 pub async fn get_conversation_summary(&self, id: &str) -> Result<models::ConversationSummary>
+```
+
+### get_dashboard(range)
+
+What Toskar did over a range of days (#344)
+
+Counts and speeds from the daily counts, never what was asked: requests by where they came from, how many stayed on the person's own computers, and the models, apps and automations behind them. Admins only (contract 1.187).
+
+- `range`: How many days, today included; 30d when absent
+
+```rust
+pub async fn get_dashboard(&self, range: Option<&str>) -> Result<models::Dashboard>
 ```
 
 ### get_dependencies()
@@ -1102,6 +1295,16 @@ One source
 pub async fn get_knowledge_source(&self, id: &str) -> Result<models::KnowledgeSource>
 ```
 
+### get_last_stop()
+
+Whether Toskar stopped unexpectedly before this start (#1661)
+
+stop has what the log said last, scrubbed as a report is: after a crash with its trace, or after something else ended Toskar, such as the system running out of memory. It's left out after a stop that was asked for, and when the computer itself restarted. On Windows only a crash is noticed. It stays until it's dismissed. Admins only (contract 1.171).
+
+```rust
+pub async fn get_last_stop(&self) -> Result<models::LastStop>
+```
+
 ### get_license()
 
 Toskar Pro's trial or Unlock, as its desktop app last said
@@ -1170,6 +1373,14 @@ This person's rating of a model, and exactly what sharing it would send
 pub async fn get_model_rating(&self, id: &str) -> Result<models::ModelRating>
 ```
 
+### get_move()
+
+This computer's part in moving Toskar to a new computer (Admin)
+
+```rust
+pub async fn get_move(&self) -> Result<models::MoveStatus>
+```
+
 ### get_network()
 
 This computer's network, its Bifrost address and fingerprint, and the computers it trusts
@@ -1178,14 +1389,16 @@ This computer's network, its Bifrost address and fingerprint, and the computers 
 pub async fn get_network(&self) -> Result<models::NetworkStatus>
 ```
 
-### get_news()
+### get_news(language)
 
 The AI news from toskar.ai
 
 New open models, runtime releases, and AI labs' announcements, a few lines each, from https://toskar.ai/news.json (#750). Read when asked, at most every six hours, and kept in the data folder so it shows offline; each read is listed in What left this computer as `news`. With the `ai_news` setting off, nothing is read and `enabled` is false. Members and Admins.
 
+- `language`: The App language to show the news in, such as fr (contract 1.196). The main model on this computer translates the newest 30 items in the background; ask again while `translation` is working. A language the app doesn't have is English.
+
 ```rust
-pub async fn get_news(&self) -> Result<models::News>
+pub async fn get_news(&self, language: Option<&str>) -> Result<models::News>
 ```
 
 ### get_next_api_tls()
@@ -1242,6 +1455,16 @@ The sound voice chat, the phone, the car and the door play in place of the bubbl
 pub async fn get_own_thinking_sound(&self) -> Result<Vec<u8>>
 ```
 
+### get_page_frame(token)
+
+What a page's frame loads
+
+The address in a ToolPage's frame, good for ten minutes (#587, contract 1.216). Needs no key, since a frame can't send one: the address is the proof. The page is its source's code. Its Content-Security-Policy gives it an origin of its own and lets it reach only the websites its source names, never Toskar.
+
+```rust
+pub async fn get_page_frame(&self, token: &str) -> Result<Vec<u8>>
+```
+
 ### get_person(id)
 
 One person (#592)
@@ -1256,6 +1479,14 @@ How the person likes answers
 
 ```rust
 pub async fn get_personalization(&self) -> Result<models::PersonalStyle>
+```
+
+### get_plugin_rules()
+
+Which plugins may run on this computer (#587, contract 1.215)
+
+```rust
+pub async fn get_plugin_rules(&self) -> Result<models::PluginRules>
 ```
 
 ### get_portal(id)
@@ -1294,6 +1525,24 @@ Run record retention and a 30-day summary of what left this computer
 pub async fn get_privacy(&self) -> Result<()>
 ```
 
+### get_private_item(id)
+
+One private item (#453)
+
+```rust
+pub async fn get_private_item(&self, id: &str) -> Result<models::PrivateItem>
+```
+
+### get_private_status()
+
+Whether your private items are locked (#453)
+
+Private items are encrypted, and only their own person reads them, whatever anyone's role. Members and up, from a browser or a phone; a key made in API Access is refused with KEY_NOT_PRIVATE (contract 1.188).
+
+```rust
+pub async fn get_private_status(&self) -> Result<models::PrivateStatus>
+```
+
 ### get_profile(id)
 
 One profile
@@ -1316,6 +1565,16 @@ One project
 
 ```rust
 pub async fn get_project(&self, id: &str) -> Result<models::Project>
+```
+
+### get_project_chat(id, chat)
+
+Read a chat in a project
+
+Its title and what was said, without files or steps. Only its own person can go on with it.
+
+```rust
+pub async fn get_project_chat(&self, id: &str, chat: &str) -> Result<models::ProjectChatView>
 ```
 
 ### get_prompt_cache(days)
@@ -1358,14 +1617,16 @@ enabled, port, address (a forwarded address, when set), listening (the address i
 pub async fn get_remote_access(&self) -> Result<()>
 ```
 
-### get_report()
+### get_report(last_stop)
 
 What a problem report sends, scrubbed
 
 Versions and the kind of computer, and for an Admin Core's last 40 warnings and errors. Email addresses, keys, tokens, home folder names, the computer's name, and internet addresses are taken out first. Members and paired devices may call it.
 
+- `last_stop`: true for the log from before Toskar last stopped unexpectedly, with a crash's trace, in place of the latest warnings and errors (#1661, contract 1.171). Admins only.
+
 ```rust
-pub async fn get_report(&self) -> Result<models::DiagnosticsReport>
+pub async fn get_report(&self, last_stop: Option<bool>) -> Result<models::DiagnosticsReport>
 ```
 
 ### get_restore_status()
@@ -1452,10 +1713,20 @@ pub async fn get_task(&self, id: &str) -> Result<models::Task>
 
 Who gets each connected source's tools (Admin)
 
-A source not listed is everyone's. Sources are webapi:&lt;id&gt; and mcp:&lt;id&gt;.
+A source not listed is everyone's. Sources are webapi:&lt;id&gt;, mcp:&lt;id&gt; and, for a knowledge source, knowledge:&lt;id&gt;.
 
 ```rust
 pub async fn get_tool_access(&self) -> Result<models::ToolAccessList>
+```
+
+### get_tool_page(id, page)
+
+A page a tool answered with, to show in a frame
+
+One of a message's meta.pages (#587, contract 1.216). It holds the page's address and what its tool was asked and answered, which the page is told over MCP Apps (2026-01-26). The page is read from its source each time, so a source that's gone or can't start has none.
+
+```rust
+pub async fn get_tool_page(&self, id: &str, page: &str) -> Result<models::ToolPage>
 ```
 
 ### get_topic_attempts(id, days)
@@ -1500,6 +1771,16 @@ What video generation has installed, the models on offer, and any setup in progr
 
 ```rust
 pub async fn get_video_setup(&self) -> Result<models::ImageSetup>
+```
+
+### hand_back_chat_browser(id, body)
+
+Hand the page back to Toskar
+
+Toskar reads the page again and goes on. It also answers browser.handover, the tool Toskar asks for help with (contract 1.177).
+
+```rust
+pub async fn hand_back_chat_browser(&self, id: &str, body: Option<&models::HandBackChatBrowserRequest>) -> Result<models::BrowserView>
 ```
 
 ### import_chats(body, preview, chats, project_id, projects)
@@ -1567,7 +1848,7 @@ pub async fn install_model(&self, id: &str, body: Option<&models::InstallModelRe
 
 ### install_model_from_url(body, wait)
 
-Download a GGUF from a URL
+Download a GGUF from a URL, or an MLX model from its Hugging Face repository
 
 - `wait`: true waits for the download to finish
 
@@ -1613,12 +1894,32 @@ Models, settings, and this computer's identity stay.
 pub async fn leave_network(&self) -> Result<models::LeaveResult>
 ```
 
+### leave_project(id)
+
+Leave a project shared with the caller
+
+The caller's chats move out of it and stay theirs.
+
+```rust
+pub async fn leave_project(&self, id: &str) -> Result<()>
+```
+
 ### list_a_is()
 
 Specialized AIs
 
 ```rust
 pub async fn list_a_is(&self) -> Result<Vec<models::SpecializedAI>>
+```
+
+### list_animal_alerts()
+
+The cameras that can tell about animals, and each one's alert (#1508)
+
+The connected cameras that say when they notice motion. An alert is an automation with an alert; model is the one that looks at the pictures. Admins only (contract 1.165).
+
+```rust
+pub async fn list_animal_alerts(&self) -> Result<models::AnimalAlerts>
 ```
 
 ### list_api_keys()
@@ -1661,7 +1962,7 @@ pub async fn list_benchmark_workloads(&self) -> Result<Vec<Map<String, Value>>>
 List recent benchmark jobs
 
 ```rust
-pub async fn list_benchmarks(&self) -> Result<Vec<Map<String, Value>>>
+pub async fn list_benchmarks(&self) -> Result<Vec<models::BenchmarkJob>>
 ```
 
 ### list_caches()
@@ -1670,6 +1971,16 @@ Caches with their declared policies and sizes
 
 ```rust
 pub async fn list_caches(&self) -> Result<Vec<models::CacheInfo>>
+```
+
+### list_camera_motions()
+
+The connected cameras that turn, and how (#1476)
+
+Admins only (contract 1.166). A camera that doesn't answer is left out.
+
+```rust
+pub async fn list_camera_motions(&self) -> Result<models::CameraMotions>
 ```
 
 ### list_comfy_workflows()
@@ -1793,6 +2104,14 @@ Connected knowledge sources
 
 ```rust
 pub async fn list_knowledge_sources(&self) -> Result<Vec<models::KnowledgeSource>>
+```
+
+### list_learned_services()
+
+Which connected services the person uses for what, by their own words (#192, contract 1.195)
+
+```rust
+pub async fn list_learned_services(&self) -> Result<models::LearnedServices>
 ```
 
 ### list_live_figures()
@@ -1939,12 +2258,40 @@ Every portal, for Admins and the Owner.
 pub async fn list_portals(&self) -> Result<Vec<models::Portal>>
 ```
 
+### list_private_items()
+
+Your private items, pinned first, then what changed last (#453)
+
+```rust
+pub async fn list_private_items(&self) -> Result<Vec<models::PrivateItem>>
+```
+
 ### list_profiles()
 
 List AI profiles
 
 ```rust
 pub async fn list_profiles(&self) -> Result<Vec<Map<String, Value>>>
+```
+
+### list_project_chats(id)
+
+Every person's chats in a project
+
+Newest first, for anyone in the project (contract 1.174,
+
+```rust
+pub async fn list_project_chats(&self, id: &str) -> Result<Vec<models::ProjectChat>>
+```
+
+### list_project_members(id)
+
+Who a project can be shared with
+
+Every Member, Admin, and the Owner but the caller, with the access each has now, empty for none. For the person who made the project (contract 1.174,
+
+```rust
+pub async fn list_project_members(&self, id: &str) -> Result<Vec<models::ProjectMember>>
 ```
 
 ### list_projects()
@@ -1979,6 +2326,34 @@ Runtimes and whether each is installed
 
 ```rust
 pub async fn list_runtimes(&self) -> Result<Vec<models::RuntimeInfo>>
+```
+
+### list_shared_benchmarks()
+
+The benchmarks shared with the community from this computer
+
+Newest first, each with exactly what was sent (contract 1.194, #964). Admins only.
+
+```rust
+pub async fn list_shared_benchmarks(&self) -> Result<Vec<models::SharedBenchmark>>
+```
+
+### list_shared_chats()
+
+The caller's chats that are shared now, newest first (#1824, contract 1.221)
+
+```rust
+pub async fn list_shared_chats(&self) -> Result<Vec<models::SharedChatLink>>
+```
+
+### list_shared_lists()
+
+The shared lists
+
+Every list with its items, the shopping list first. Every Member and up reads and changes all of them (contract 1.175,
+
+```rust
+pub async fn list_shared_lists(&self) -> Result<Vec<models::SharedList>>
 ```
 
 ### list_swarms(project_id)
@@ -2033,6 +2408,14 @@ Web APIs turned into tools, with their operations (#1139); Admin
 pub async fn list_web_ap_is(&self) -> Result<models::WebAPIList>
 ```
 
+### lock_private()
+
+Lock your private items now, on every device (#453)
+
+```rust
+pub async fn lock_private(&self) -> Result<models::PrivateStatus>
+```
+
 ### make_automation_hook(id)
 
 Make a webhook trigger's link
@@ -2071,12 +2454,14 @@ Adds its message to the profile's example questions and forgets the attempts wit
 pub async fn mark_on_topic(&self, id: &str, aid: &str) -> Result<()>
 ```
 
-### mcp_gallery()
+### mcp_gallery(redirect_base)
 
 Gallery entries, with programs that are missing and sources already added
 
+- `redirect_base`: The address the browser reaches Toskar at, for the redirect_uri of an entry whose sign-in needs an app of your own (contract 1.168)
+
 ```rust
-pub async fn mcp_gallery(&self) -> Result<()>
+pub async fn mcp_gallery(&self, redirect_base: Option<&str>) -> Result<()>
 ```
 
 ### mcp_import_candidates()
@@ -2169,6 +2554,16 @@ How well each catalog model fits this computer
 
 ```rust
 pub async fn models_fit(&self) -> Result<Vec<models::ModelsFit>>
+```
+
+### move_camera(body)
+
+Turn a camera a step or to a saved position, save or remove a position, or have it follow what it sees (#1476)
+
+Admins only (contract 1.166). A step turns the camera for half a second, and always stops it.
+
+```rust
+pub async fn move_camera(&self, body: &models::CameraMoveInput) -> Result<()>
 ```
 
 ### move_subscription()
@@ -2285,7 +2680,7 @@ pub async fn ollama_ps(&self) -> Result<Map<String, Value>>
 
 Ollama model management
 
-Ollama's API, for apps that offer only Ollama (#1356, contract 1.120). Keys and permissions are as on /v1/chat/completions, and errors are Ollama's {"error": message}. pull, push, create, copy, and delete answer 403: Toskar manages its models on its Models page.
+Ollama's API, for apps that offer only Ollama (#1356, contract 1.120). Keys and permissions are as on /v1/chat/completions, and errors are Ollama's {"error": message}. Downloads nothing: a name /api/tags lists answers status success, and any other answers 404, with the names to pick from in its error (#1463).
 
 ```rust
 pub async fn ollama_pull(&self) -> Result<Map<String, Value>>
@@ -2339,6 +2734,16 @@ temperature and max_tokens apply to the calls that write the answer (#70). The t
 
 ```rust
 pub async fn openai_chat_completions(&self, body: &models::OpenaiChatCompletionsRequest) -> Result<models::OpenAIChatCompletion>
+```
+
+### openai_completions(body)
+
+OpenAI-compatible text completions, for editors' autocomplete
+
+Goes on from the prompt with a model on this computer, with no chat template (#1119, contract 1.172). With a suffix, the model writes what belongs between prompt and suffix, when its entry in /v1/models has fill_in_the_middle. Always raw: model is raw:&lt;model id&gt;, and the key needs raw access, as on /v1/chat/completions. OpenAI's other sampling fields apply too.
+
+```rust
+pub async fn openai_completions(&self, body: &models::OpenaiCompletionsRequest) -> Result<models::OpenAICompletion>
 ```
 
 ### openai_embeddings(body)
@@ -2528,6 +2933,16 @@ Check an automation and show its next runs without saving it
 pub async fn preview_automation(&self, body: &models::AutomationInput) -> Result<models::AutomationPreview>
 ```
 
+### preview_benchmark_share(id)
+
+What sharing a finished benchmark would send, model by model
+
+Sends nothing (contract 1.194, #964). Admins only.
+
+```rust
+pub async fn preview_benchmark_share(&self, id: &str) -> Result<Vec<models::BenchmarkShare>>
+```
+
 ### preview_model_from_url(body)
 
 What a download from a URL would bring, without downloading it
@@ -2610,6 +3025,38 @@ Read text aloud on this computer; the audio is kept as a file in the chat
 pub async fn read_aloud(&self, body: &models::ReadAloudRequest) -> Result<models::SpokenText>
 ```
 
+### read_listed_plugin(body, lang)
+
+Download a plugin of the directory and read it, without running it
+
+The file comes from its maker's GitHub release, and is kept only with the SHA-256 the registry lists. The answer is what POST /api/v1/mcp/bundles gives for a file, and it is added the same way. Admin (#587, contract 1.217).
+
+- `lang`: The language to describe it in, such as pt-BR, when the file has a translation near it (contract 1.222)
+
+```rust
+pub async fn read_listed_plugin(&self, body: &models::ReadListedPluginRequest, lang: Option<&str>) -> Result<models::MCPBundle>
+```
+
+### read_mcp_bundle(body, lang)
+
+Read an MCP bundle (.mcpb), without running it
+
+The body is the file, up to 512 MB. The answer says what it is, the settings to ask for, and the id to add it with, POST /api/v1/mcp/servers. It is kept for an hour. Admin (#587, contract 1.210).
+
+- `lang`: The language to describe it in, such as pt-BR, when the file has a translation near it (contract 1.222)
+
+```rust
+pub async fn read_mcp_bundle(&self, body: Vec<u8>, lang: Option<&str>) -> Result<models::MCPBundle>
+```
+
+### read_page_resource(id, page, body)
+
+Read a resource of a page's source for it
+
+```rust
+pub async fn read_page_resource(&self, id: &str, page: &str, body: &models::ReadPageResourceRequest) -> Result<models::MCPResourceResult>
+```
+
 ### receive_pairing_offer(body)
 
 Receive a pairing offer from another computer
@@ -2674,6 +3121,14 @@ Deletes its program and model; the voices made are kept and read in their langua
 pub async fn remove_cloning(&self) -> Result<models::VoiceSettings>
 ```
 
+### remove_done_shared_list_items(id)
+
+Remove every checked-off item for good
+
+```rust
+pub async fn remove_done_shared_list_items(&self, id: &str) -> Result<()>
+```
+
 ### remove_image_model(id)
 
 Delete an installed image model to free its space
@@ -2732,12 +3187,36 @@ They're disabled and signed out at once.
 pub async fn remove_portal_visitor(&self, id: &str, vid: &str) -> Result<()>
 ```
 
+### remove_private_passphrase()
+
+Keep your private items without a passphrase (#453)
+
+```rust
+pub async fn remove_private_passphrase(&self) -> Result<models::PrivateStatus>
+```
+
 ### remove_project_file(id, name)
 
 Remove a file from a project
 
 ```rust
 pub async fn remove_project_file(&self, id: &str, name: &str) -> Result<()>
+```
+
+### remove_reolink_camera(camera)
+
+Remove a camera beside the connection's (#1476)
+
+```rust
+pub async fn remove_reolink_camera(&self, camera: &str) -> Result<models::ConnectorStatus>
+```
+
+### remove_shared_list_item(id, item)
+
+Remove an item for good
+
+```rust
+pub async fn remove_shared_list_item(&self, id: &str, item: &str) -> Result<()>
 ```
 
 ### remove_video_model(id)
@@ -2914,6 +3393,28 @@ Search connected knowledge
 pub async fn search_knowledge(&self, body: &models::SearchKnowledgeRequest) -> Result<Vec<models::KnowledgeHit>>
 ```
 
+### search_plugin_directory(q, offset)
+
+Search the plugins of the Official MCP Registry (#587, contract 1.217)
+
+From the list toskar.ai makes of the registry once a day, read when this is asked and the copy kept here is over 12 hours old. Only plugins with a file for this kind of computer, 30 at a time, reviewed and most downloaded first. Admin.
+
+- `q`: Words that must all be in its name, title, or description
+
+```rust
+pub async fn search_plugin_directory(&self, q: Option<&str>, offset: Option<i64>) -> Result<models::PluginDirectory>
+```
+
+### send_chat_browser_input(id, body)
+
+Click and type on a page taken over
+
+In order, on the page itself. What is typed is neither kept nor logged (contract 1.177).
+
+```rust
+pub async fn send_chat_browser_input(&self, id: &str, body: Option<&models::BrowserInputRequest>) -> Result<()>
+```
+
 ### send_client_tool_result(body)
 
 Send the result of one of the app's own tools
@@ -2928,10 +3429,28 @@ pub async fn send_client_tool_result(&self, body: &models::ClientToolResult) -> 
 
 Send a problem report to Toskar (#588)
 
-Body {product (core, the default, or apps), app, where, code, error, note, email, details}. Core scrubs the error and note as it scrubs its own report, adds that report when details is true, and sends it to Toskar's report service (https://toskar.ai/api/report, or TOSKAR_REPORT_URL), which files it as an issue in a private repository, grouped with others for the same error and version. A reply address goes to the Toskar team by email, never into the issue. Answers {status: created or added, number}. Each one is listed in What left this computer as problem_report. Members and paired devices may send. 400 REPORT_INVALID; 403 REPORTS_OFF while problem_reports is off (the default); 429 REPORT_RATE_LIMITED; 502 REPORTS_UNAVAILABLE when the service can't be reached or isn't set up, for the client to send by email instead (contract 1.40).
+Body {product (core, the default, or apps), app, where, code, error, note, email, details, last_stop}. Core scrubs the error and note as it scrubs its own report, adds that report when details is true, and sends it to Toskar's report service (https://toskar.ai/api/report, or TOSKAR_REPORT_URL), which files it as an issue in a private repository, grouped with others for the same error and version. A reply address goes to the Toskar team by email, never into the issue. Answers {status: created or added, number}. Each one is listed in What left this computer as problem_report. Members and paired devices may send. 400 REPORT_INVALID; 403 REPORTS_OFF while problem_reports is off (the default); 429 REPORT_RATE_LIMITED; 502 REPORTS_UNAVAILABLE when the service can't be reached or isn't set up, for the client to send by email instead (contract 1.40).
 
 ```rust
 pub async fn send_report(&self) -> Result<()>
+```
+
+### set_access_record(body)
+
+Turn the access record on or off, and set how long it's kept (contract 1.190)
+
+```rust
+pub async fn set_access_record(&self, body: &models::SetAccessRecordRequest) -> Result<()>
+```
+
+### set_animal_alert(body)
+
+Turn a camera's animal alert on or off, and set its animals (#1508)
+
+Turning one on also starts downloading a model that can see pictures when none is installed and one fits. Turning it off keeps the automation, paused. Admins only (contract 1.165).
+
+```rust
+pub async fn set_animal_alert(&self, body: &models::AnimalAlertSet) -> Result<models::AnimalAlerts>
 ```
 
 ### set_api_key_permissions(id, body)
@@ -3050,6 +3569,16 @@ The request's person's App language, assistant language, model suggestions, thin
 pub async fn set_my_preferences(&self, body: &models::SetMyPreferencesRequest) -> Result<Map<String, Value>>
 ```
 
+### set_nothing_leaves(body)
+
+Turn "Nothing leaves this computer" on or off, and set the addresses still allowed (#232, contract 1.189)
+
+While it's on, Toskar connects to no other computer but the allowed ones: names, IP addresses, and ranges such as 192.168.1.0/24. What was refused fails with NOTHING_LEAVES. GET /api/v1/privacy returns it as nothing_leaves, and GET /api/v1/settings whether it's on.
+
+```rust
+pub async fn set_nothing_leaves(&self, body: &models::SetNothingLeavesRequest) -> Result<()>
+```
+
 ### set_own_avatar(body)
 
 Keep your own voice chat avatar
@@ -3096,6 +3625,24 @@ Save how the person likes answers. Style only; it cannot grant a permission.
 
 ```rust
 pub async fn set_personalization(&self, body: Option<&models::PersonalStyle>) -> Result<()>
+```
+
+### set_plugin_rules(body)
+
+Turn plugins off, or allow only listed ones (#587, contract 1.215)
+
+Installed plugins the rules don't allow stop at once and stay installed. Admin.
+
+```rust
+pub async fn set_plugin_rules(&self, body: &models::SetPluginRulesRequest) -> Result<models::PluginRules>
+```
+
+### set_private_passphrase(body)
+
+Lock your private items with a passphrase, or change it (#453)
+
+```rust
+pub async fn set_private_passphrase(&self, body: &models::SetPrivatePassphraseRequest) -> Result<models::PrivateRecovery>
 ```
 
 ### set_quiet_hours(body)
@@ -3182,14 +3729,34 @@ Starts installing every missing need that this computer, or a paired one, can in
 pub async fn set_up_feature(&self, id: &str) -> Result<models::Feature>
 ```
 
-### share_chat(id)
+### share_benchmark(id, body)
+
+Share a finished benchmark's speeds with the community
+
+Sends exactly what the preview says and a random rating ID to the ratings service, and answers as the preview does. Sharing the same model and setup again replaces what was shared. The share_benchmarks setting does this for every benchmark that finishes. Admins only (contract 1.194, #964).
+
+```rust
+pub async fn share_benchmark(&self, id: &str, body: Option<&models::ShareBenchmarkRequest>) -> Result<Vec<models::BenchmarkShare>>
+```
+
+### share_chat(id, body)
 
 Share a chat as a read-only page on the network, or get the link it has (#1585)
 
 Members and Visitors need the share_chats capability, off until an Admin allows it.
 
 ```rust
-pub async fn share_chat(&self, id: &str) -> Result<models::ChatShare>
+pub async fn share_chat(&self, id: &str, body: Option<&models::ShareChatRequest>) -> Result<models::ChatShare>
+```
+
+### share_project(id, body)
+
+Share a project
+
+Replaces who the project is shared with, for `view` or `chat`. Everyone in it reads all its chats. The chats of someone left out move out of it and stay theirs.
+
+```rust
+pub async fn share_project(&self, id: &str, body: &models::ShareProjectRequest) -> Result<models::Project>
 ```
 
 ### show_message_version(id, mid)
@@ -3259,7 +3826,7 @@ pub async fn speech_voices(&self) -> Result<models::VoiceSettings>
 Start a multi-model benchmark
 
 ```rust
-pub async fn start_benchmark(&self, body: &Map<String, Value>) -> Result<Map<String, Value>>
+pub async fn start_benchmark(&self, body: &models::BenchmarkRequest) -> Result<models::BenchmarkJob>
 ```
 
 ### start_device_pairing(body)
@@ -3294,6 +3861,16 @@ Load a model
 pub async fn start_model(&self, id: &str, body: Option<&models::StartModelRequest>) -> Result<models::RunningModelView>
 ```
 
+### start_move(body)
+
+Move a paired computer's Toskar here (Admin)
+
+Asks the paired computer, where an Admin has to allow it. This one then copies its models and data, and starts again as that computer's Toskar. What was here goes to a pre-restore folder. The other one sets its data aside and starts fresh. GET /move shows how far it is. While its data is handed over, the other one refuses every change with 503 MOVING (contract 1.176,
+
+```rust
+pub async fn start_move(&self, body: &models::MoveInput) -> Result<models::MoveStatus>
+```
+
 ### start_oidc(r#return)
 
 Go to the provider to sign in (#206)
@@ -3302,6 +3879,14 @@ Redirects to the provider with PKCE, and sets a short-lived cookie with the sign
 
 ```rust
 pub async fn start_oidc(&self, r#return: Option<&str>) -> Result<()>
+```
+
+### start_private_over()
+
+Delete all your private items and their key, for a lost passphrase (#453)
+
+```rust
+pub async fn start_private_over(&self) -> Result<models::PrivateStatus>
 ```
 
 ### start_subscription_checkout()
@@ -3366,6 +3951,14 @@ Unload a model instance
 pub async fn stop_model(&self, id: &str, body: Option<&models::StopModelRequest>) -> Result<models::OK>
 ```
 
+### stop_move()
+
+Stop a move to this computer, or take back the permission for one from it (Admin)
+
+```rust
+pub async fn stop_move(&self) -> Result<models::MoveStatus>
+```
+
 ### stop_sharing_chat(id)
 
 Switch a chat's share link off
@@ -3382,6 +3975,26 @@ Stops every agent and the coordinator's turn. What they wrote stays in their cha
 
 ```rust
 pub async fn stop_swarm(&self, id: &str) -> Result<models::ChatStopped>
+```
+
+### take_back_move()
+
+Use this computer again after its Toskar moved (Admin)
+
+Puts the data that was set aside back and starts again with it. The computer it moved to keeps its copy.
+
+```rust
+pub async fn take_back_move(&self) -> Result<models::MoveStatus>
+```
+
+### take_over_chat_browser(id)
+
+Take over the page
+
+Toskar finishes the step it is on, then waits until the page is handed back (contract 1.177).
+
+```rust
+pub async fn take_over_chat_browser(&self, id: &str) -> Result<models::BrowserView>
 ```
 
 ### test_notification_destination(id)
@@ -3488,6 +4101,14 @@ Undo one learned change
 pub async fn undo_memory_change(&self, id: &str) -> Result<()>
 ```
 
+### unlock_private(body)
+
+Unlock your private items with the passphrase or the recovery code (#453)
+
+```rust
+pub async fn unlock_private(&self, body: &models::UnlockPrivateRequest) -> Result<models::PrivateStatus>
+```
+
 ### unregister_push()
 
 Stop pushes to this device
@@ -3576,6 +4197,16 @@ Edit, turn off, or keep a memory on this computer only
 pub async fn update_memory(&self, id: &str, body: &models::UpdateMemoryRequest) -> Result<models::Memory>
 ```
 
+### update_node(id, body)
+
+Change how a paired computer is used
+
+Sets whether Toskar wakes the computer over the network when it sleeps and only it has the model a chat needs (#1362, contract 1.164).
+
+```rust
+pub async fn update_node(&self, id: &str, body: &models::UpdateNodeRequest) -> Result<Map<String, Value>>
+```
+
 ### update_notification_destination(id, body)
 
 Change a destination; an empty password keeps the stored one
@@ -3592,6 +4223,14 @@ Any of slug, name, profile_id, tools (none, read_only, profile), memory, languag
 
 ```rust
 pub async fn update_portal(&self, id: &str, body: &Map<String, Value>) -> Result<models::Portal>
+```
+
+### update_private_item(id, body)
+
+Replace a private item's contents (#453)
+
+```rust
+pub async fn update_private_item(&self, id: &str, body: &models::PrivateItemInput) -> Result<models::PrivateItem>
 ```
 
 ### update_profile(id, body)
@@ -3612,12 +4251,28 @@ Fields left out stay as they are. folder needs the admin role and must be a fold
 pub async fn update_project(&self, id: &str, body: &models::ProjectInput) -> Result<models::Project>
 ```
 
+### update_reolink_camera(camera, body)
+
+Change a camera beside the connection's; a blank password keeps the stored one (#1476)
+
+```rust
+pub async fn update_reolink_camera(&self, camera: &str, body: &models::UpdateReolinkCameraRequest) -> Result<models::ConnectorStatus>
+```
+
 ### update_settings(body)
 
 Update settings
 
 ```rust
 pub async fn update_settings(&self, body: &Map<String, Value>) -> Result<Map<String, Value>>
+```
+
+### update_shared_list_item(id, item, body)
+
+Reword an item, check it off, or put it back
+
+```rust
+pub async fn update_shared_list_item(&self, id: &str, item: &str, body: &models::UpdateSharedListItemRequest) -> Result<models::SharedListItem>
 ```
 
 ### update_voice_persona(id, body)
@@ -3656,6 +4311,16 @@ The body is the .toskarbackup file itself. Returns the path to give POST /backup
 pub async fn upload_backup(&self, body: Vec<u8>) -> Result<models::UploadedBackup>
 ```
 
+### use_comfy_workflow(name, body)
+
+Use a ComfyUI workflow for new pictures or clips (Admin)
+
+The workflow then makes image.generate's pictures or video.generate's clips in place of the built-in engine, unless a profile chooses otherwise. Another workflow with that use loses it. Empty runs it only by name. The workflow must take a prompt.
+
+```rust
+pub async fn use_comfy_workflow(&self, name: &str, body: &models::UseComfyWorkflowRequest) -> Result<models::ComfyWorkflow>
+```
+
 ### use_image_build(body)
 
 Switch stable-diffusion.cpp to its CPU build, or back to its GPU build
@@ -3686,14 +4351,26 @@ Voices an Admin made from this computer's voices, each with a name, a language a
 pub async fn voice_personas(&self) -> Result<models::VoicePersonas>
 ```
 
-### voice_realtime()
+### voice_realtime(mouth_shapes)
 
 Live voice mode, over a WebSocket (#795)
 
-Upgrades to a WebSocket that speaks a subset of OpenAI's Realtime protocol, one JSON event per text message (docs/voice.md; subprotocol realtime). Audio is pcm16, mono, 24 kHz, base64 in input_audio_buffer.append and response.audio.delta. The server finds the end of each turn (server_vad), transcribes it with Whisper, answers it in a chat of the caller's, and speaks the answer with Piper a sentence at a time; talking over an answer stops it. response.done's metadata.toskar_latency has stt_ms, llm_first_token_ms, first_audio_ms, and end_to_end_ms. Visitors and paired devices may use it, with the voice capability (contract 1.100). 426 WEBSOCKET_REQUIRED without an upgrade; 503 SPEECH_UNAVAILABLE when speech isn't set up.
+Upgrades to a WebSocket that speaks a subset of OpenAI's Realtime protocol, one JSON event per text message (docs/voice.md; subprotocol realtime). Audio is pcm16, mono, 24 kHz, base64 in input_audio_buffer.append and response.audio.delta. The server finds the end of each turn (server_vad), transcribes it with Whisper, answers it in a chat of the caller's, and speaks the answer with Piper a sentence at a time; talking over an answer stops it. response.done's metadata.toskar_latency has stt_ms, llm_first_token_ms, first_audio_ms, and end_to_end_ms. With mouth_shapes=1 in the query, or mouth_shapes true in session.update, each response.audio.delta has mouth, the shapes a voice avatar's mouth takes through its audio (contract 1.198). Visitors and paired devices may use it, with the voice capability (contract 1.100). 426 WEBSOCKET_REQUIRED without an upgrade; 503 SPEECH_UNAVAILABLE when speech isn't set up.
+
+- `mouth_shapes`: 1 adds mouth to each response.audio.delta: \[{at_ms, shape}\], where shape is closed, open, wide, round or teeth (contract 1.198)
 
 ```rust
-pub async fn voice_realtime(&self) -> Result<()>
+pub async fn voice_realtime(&self, mouth_shapes: Option<&str>) -> Result<()>
+```
+
+### wake_node(id)
+
+Wake a sleeping paired computer
+
+Sends a Wake-on-LAN packet for up to 90 seconds, until the computer answers; listNodes says when it's online. Admins may wake any computer, others one with wake_when_needed (#1362, contract 1.164).
+
+```rust
+pub async fn wake_node(&self, id: &str) -> Result<()>
 ```
 
 ### warm_model(body)
@@ -3712,4 +4389,14 @@ Where the provider sends the Admin's browser back after signing in to a web API 
 
 ```rust
 pub async fn web_api_sign_in_callback(&self, state: Option<&str>, code: Option<&str>, error: Option<&str>) -> Result<()>
+```
+
+### withdraw_shared_benchmarks(model)
+
+Take back every shared benchmark of a model
+
+The ratings service deletes them (contract 1.194). Admins only.
+
+```rust
+pub async fn withdraw_shared_benchmarks(&self, model: &str) -> Result<()>
 ```

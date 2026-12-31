@@ -4,7 +4,7 @@
 package ai.toskar
 
 /** The client contract this SDK was built for. */
-public const val CONTRACT_VERSION: String = "1.162"
+public const val CONTRACT_VERSION: String = "1.222"
 
 /**
  * The codes Toskar Core answers errors with, for [ToskarException.code]. A
@@ -65,6 +65,24 @@ public object ErrorCodes {
     /** Couldn't list benchmarks. */
     public const val BENCHMARK_LIST_FAILED: String = "BENCHMARK_LIST_FAILED"
 
+    /** This benchmark isn’t done yet, so there is nothing to share. */
+    public const val BENCHMARK_NOT_DONE: String = "BENCHMARK_NOT_DONE"
+
+    /** These speeds can’t be compared with others’, so there is nothing to share. */
+    public const val BENCHMARK_NOT_SHAREABLE: String = "BENCHMARK_NOT_SHAREABLE"
+
+    /** No results of this model are shared. */
+    public const val BENCHMARK_NOT_SHARED: String = "BENCHMARK_NOT_SHARED"
+
+    /** {{detail}} */
+    public const val BENCHMARK_SHARE_FAILED: String = "BENCHMARK_SHARE_FAILED"
+
+    /** The ratings service couldn’t be reached. Try again later. */
+    public const val BENCHMARK_SHARE_UNREACHABLE: String = "BENCHMARK_SHARE_UNREACHABLE"
+
+    /** The ratings service doesn’t take benchmarks yet. Try again after its next update. */
+    public const val BENCHMARK_SHARE_UNSUPPORTED: String = "BENCHMARK_SHARE_UNSUPPORTED"
+
     /** {{detail}} */
     public const val BENCHMARK_START_FAILED: String = "BENCHMARK_START_FAILED"
 
@@ -74,6 +92,18 @@ public object ErrorCodes {
     /** Billing couldn't be reached. Try again in a minute. */
     public const val BILLING_UNAVAILABLE: String = "BILLING_UNAVAILABLE"
 
+    /** The page didn't take that. Try again. */
+    public const val BROWSER_INPUT_FAILED: String = "BROWSER_INPUT_FAILED"
+
+    /** No page is open in this chat's browser anymore. */
+    public const val BROWSER_NOT_OPEN: String = "BROWSER_NOT_OPEN"
+
+    /** Take over the page before using it. */
+    public const val BROWSER_NOT_TAKEN_OVER: String = "BROWSER_NOT_TAKEN_OVER"
+
+    /** The browser isn't available here. */
+    public const val BROWSER_UNAVAILABLE: String = "BROWSER_UNAVAILABLE"
+
     /** {{detail}} */
     public const val BROWSE_FAILED: String = "BROWSE_FAILED"
 
@@ -82,6 +112,12 @@ public object ErrorCodes {
 
     /** Enter the camera's address, such as 192.168.1.50. */
     public const val CAMERA_ADDRESS: String = "CAMERA_ADDRESS"
+
+    /** Nothing answers at reolink-cli's gateway address, {{address}}. Check “reolink-cli gateway” in the Reolink connection under Settings › Connections, or leave it empty. */
+    public const val CAMERA_GATEWAY_UNREACHABLE: String = "CAMERA_GATEWAY_UNREACHABLE"
+
+    /** That camera isn't connected, or it doesn't tell Toskar when it notices motion. */
+    public const val CAMERA_NO_MOTION: String = "CAMERA_NO_MOTION"
 
     /** Toskar couldn't reach the camera's speaker, so the visitor wasn't answered. Check that the camera is on and on the same network as this computer. */
     public const val CAMERA_SPEAKER_UNREACHABLE: String = "CAMERA_SPEAKER_UNREACHABLE"
@@ -118,6 +154,9 @@ public object ErrorCodes {
 
     /** A device connected through another can't connect more. Connect it from the phone. */
     public const val COMPANION_LIMIT: String = "COMPANION_LIMIT"
+
+    /** {{computer}} didn't wake up. Turn it on, or choose a model that another computer has. */
+    public const val COMPUTER_DIDNT_WAKE: String = "COMPUTER_DIDNT_WAKE"
 
     /** The computer running this model is offline. */
     public const val COMPUTER_OFFLINE: String = "COMPUTER_OFFLINE"
@@ -163,6 +202,9 @@ public object ErrorCodes {
 
     /** That change didn't come from Toskar's own pages, so it was refused. */
     public const val CROSS_SITE: String = "CROSS_SITE"
+
+    /** The dashboard can't be shown right now. Try again in a moment. */
+    public const val DASHBOARD_FAILED: String = "DASHBOARD_FAILED"
 
     /** {{detail}} */
     public const val DECIDE_FAILED: String = "DECIDE_FAILED"
@@ -212,6 +254,18 @@ public object ErrorCodes {
     /** The model didn't write an answer. Try again, or choose another model. */
     public const val EMPTY_ANSWER: String = "EMPTY_ANSWER"
 
+    /** The plugin or tool source this waits for no longer has the event {{event}}. */
+    public const val EVENT_GONE: String = "EVENT_GONE"
+
+    /** The plugin or tool source this waits for was removed. */
+    public const val EVENT_SOURCE_GONE: String = "EVENT_SOURCE_GONE"
+
+    /** The plugin or tool source this waits for is turned off. Turn it on in Settings › Tools. */
+    public const val EVENT_SOURCE_OFF: String = "EVENT_SOURCE_OFF"
+
+    /** Toskar can't wait for its event now and keeps trying: {{reason}} */
+    public const val EVENT_WAIT_FAILED: String = "EVENT_WAIT_FAILED"
+
     /** The profile has 20 example questions. Remove one to add this. */
     public const val EXAMPLES_FULL: String = "EXAMPLES_FULL"
 
@@ -238,6 +292,12 @@ public object ErrorCodes {
 
     /** {{detail}} */
     public const val FIT_FAILED: String = "FIT_FAILED"
+
+    /** Frigate didn't accept the sign-in. Check the user name and password. */
+    public const val FRIGATE_SIGN_IN: String = "FRIGATE_SIGN_IN"
+
+    /** Toskar couldn't reach Frigate at that address. Check the address, such as 192.168.1.20:8971, and that Frigate is running. */
+    public const val FRIGATE_UNREACHABLE: String = "FRIGATE_UNREACHABLE"
 
     /** Couldn't check this computer's GPU setup. */
     public const val GPU_SETUP_FAILED: String = "GPU_SETUP_FAILED"
@@ -269,6 +329,9 @@ public object ErrorCodes {
     /** {{detail}} */
     public const val INTERNAL_ERROR: String = "INTERNAL_ERROR"
 
+    /** That isn't an address. Write a name such as nas.local, an IP address, or a range such as 192.168.1.0/24. */
+    public const val INVALID_ADDRESS: String = "INVALID_ADDRESS"
+
     /** The recording must be a WAV file of 3 seconds to a minute. */
     public const val INVALID_AUDIO: String = "INVALID_AUDIO"
 
@@ -295,6 +358,9 @@ public object ErrorCodes {
 
     /** {{detail}} */
     public const val INVALID_PERSONALIZATION: String = "INVALID_PERSONALIZATION"
+
+    /** The Dashboard shows today, or 7, 30, or 90 days. */
+    public const val INVALID_RANGE: String = "INVALID_RANGE"
 
     /** A rating is 1 to 5 stars, with reasons from the list. */
     public const val INVALID_RATING: String = "INVALID_RATING"
@@ -365,6 +431,9 @@ public object ErrorCodes {
     /** They have no key with that id. */
     public const val KEY_NOT_FOUND: String = "KEY_NOT_FOUND"
 
+    /** An API key can't reach private notes. Open them in Toskar. */
+    public const val KEY_NOT_PRIVATE: String = "KEY_NOT_PRIVATE"
+
     /** That knowledge source was removed. */
     public const val KNOWLEDGE_SOURCE_NOT_FOUND: String = "KNOWLEDGE_SOURCE_NOT_FOUND"
 
@@ -377,8 +446,41 @@ public object ErrorCodes {
     /** Local network access is off on this computer, so it only answers apps on it. */
     public const val LAN_ACCESS_OFF: String = "LAN_ACCESS_OFF"
 
+    /** The shopping list is always there, so it can't be deleted. */
+    public const val LIST_BUILTIN: String = "LIST_BUILTIN"
+
+    /** There's already a list with that name. */
+    public const val LIST_EXISTS: String = "LIST_EXISTS"
+
+    /** That's too many. A list holds {{items}} items, and there can be {{lists}} lists. */
+    public const val LIST_FULL: String = "LIST_FULL"
+
+    /** That item isn't on the list any more. */
+    public const val LIST_ITEM_NOT_FOUND: String = "LIST_ITEM_NOT_FOUND"
+
+    /** Give the list a name, up to {{max}} characters. */
+    public const val LIST_NAME: String = "LIST_NAME"
+
+    /** That list was deleted. */
+    public const val LIST_NOT_FOUND: String = "LIST_NOT_FOUND"
+
+    /** Only the person who made a list, or an Admin, can delete it. */
+    public const val LIST_NOT_YOURS: String = "LIST_NOT_YOURS"
+
+    /** Write something, up to {{max}} characters. */
+    public const val LIST_TEXT: String = "LIST_TEXT"
+
     /** Couldn't read this computer's CPU, memory, and GPU figures. */
     public const val LIVE_FIGURES_FAILED: String = "LIVE_FIGURES_FAILED"
+
+    /** {{service}} didn't accept the API key. Copy it again from its {{where}}. */
+    public const val LOCAL_APP_KEY: String = "LOCAL_APP_KEY"
+
+    /** That's {{other}}, not {{service}}. Check the address. */
+    public const val LOCAL_APP_OTHER: String = "LOCAL_APP_OTHER"
+
+    /** Toskar couldn't reach {{service}} at that address. Check the address, such as 192.168.1.20:{{port}}, and that {{service}} is running. */
+    public const val LOCAL_APP_UNREACHABLE: String = "LOCAL_APP_UNREACHABLE"
 
     /** Couldn't list the log files. */
     public const val LOGS_LIST_FAILED: String = "LOGS_LIST_FAILED"
@@ -410,6 +512,18 @@ public object ErrorCodes {
     /** The Toskar service doesn't take that request ({{route}}). Update the app and the service to the same version. */
     public const val METHOD_NOT_ALLOWED: String = "METHOD_NOT_ALLOWED"
 
+    /** Toskar can't run {{architecture}} models in the MLX format yet. Get the same model as a GGUF file instead. */
+    public const val MLX_ARCHITECTURE: String = "MLX_ARCHITECTURE"
+
+    /** This model is in Apple's MLX format, which runs only on a Mac with an M1 chip or newer. Get the same model as a GGUF file to run it on this computer. */
+    public const val MLX_NEEDS_MAC: String = "MLX_NEEDS_MAC"
+
+    /** This Hugging Face page has no model in the MLX format. Open its Files tab and use the link to one of its .gguf files instead. */
+    public const val MLX_NOT_IN_REPO: String = "MLX_NOT_IN_REPO"
+
+    /** This model is in the MLX format, which Toskar from the Mac App Store can't run. Use Toskar from toskar.ai, or get the same model as a GGUF file. */
+    public const val MLX_SANDBOXED: String = "MLX_SANDBOXED"
+
     /** Couldn't list models. */
     public const val MODELS_LIST_FAILED: String = "MODELS_LIST_FAILED"
 
@@ -431,6 +545,9 @@ public object ErrorCodes {
     /** {{detail}} */
     public const val MODEL_IMPORT_FAILED: String = "MODEL_IMPORT_FAILED"
 
+    /** This link isn't to a model Toskar can download. Use the link to a .gguf file, or the Hugging Face page of a model in the MLX format. */
+    public const val MODEL_LINK_UNSUPPORTED: String = "MODEL_LINK_UNSUPPORTED"
+
     /** Give the model a name of 1 to 120 characters. */
     public const val MODEL_NAME_INVALID: String = "MODEL_NAME_INVALID"
 
@@ -442,6 +559,9 @@ public object ErrorCodes {
 
     /** {{model_id}} isn't installed. */
     public const val MODEL_NOT_INSTALLED: String = "MODEL_NOT_INSTALLED"
+
+    /** Toskar couldn't read this page on Hugging Face. Check the link and your internet connection. The model may also be private, or ask you to accept its terms first. */
+    public const val MODEL_REPO_UNREADABLE: String = "MODEL_REPO_UNREADABLE"
 
     /** With {{slots}} agents at once, each would get {{context_per_slot}} tokens of context, less than the {{needed}} a task needs. Choose a bigger context window or fewer agents. */
     public const val MODEL_SLOTS_CONTEXT: String = "MODEL_SLOTS_CONTEXT"
@@ -467,6 +587,9 @@ public object ErrorCodes {
     /** The subscription moved less than a day ago. It can move again tomorrow. */
     public const val MOVE_TOO_SOON: String = "MOVE_TOO_SOON"
 
+    /** Toskar is moving to {{name}}, so nothing can change here now. Use it there in a few minutes. */
+    public const val MOVING: String = "MOVING"
+
     /** A name is 1 to 80 characters. */
     public const val NAME_INVALID: String = "NAME_INVALID"
 
@@ -481,6 +604,15 @@ public object ErrorCodes {
 
     /** No paired computer has that ID. */
     public const val NODE_NOT_FOUND: String = "NODE_NOT_FOUND"
+
+    /** {{detail}} */
+    public const val NODE_UPDATE_FAILED: String = "NODE_UPDATE_FAILED"
+
+    /** "Nothing leaves this computer" is on, so Toskar can't connect to that. An Admin can change it in Settings › Privacy & security. */
+    public const val NOTHING_LEAVES: String = "NOTHING_LEAVES"
+
+    /** This was set where Toskar is deployed, so it can't be changed in Settings. */
+    public const val NOTHING_LEAVES_FIXED: String = "NOTHING_LEAVES_FIXED"
 
     /** This chat is too short to compact. */
     public const val NOTHING_TO_COMPACT: String = "NOTHING_TO_COMPACT"
@@ -620,6 +752,15 @@ public object ErrorCodes {
     /** That pin can't be saved. Only Members and Visitors are pinned, and only to profiles that exist. */
     public const val PIN_INVALID: String = "PIN_INVALID"
 
+    /** The plugin's file couldn't be downloaded from GitHub. Try again in a moment. */
+    public const val PLUGIN_DOWNLOAD_FAILED: String = "PLUGIN_DOWNLOAD_FAILED"
+
+    /** The file on GitHub isn't the one the MCP Registry lists, so Toskar didn't keep it. Its maker may have replaced it. Try again tomorrow, or tell them. */
+    public const val PLUGIN_FILE_CHANGED: String = "PLUGIN_FILE_CHANGED"
+
+    /** The plugin directory couldn't be read from toskar.ai. Check the internet connection and try again. */
+    public const val PLUGIN_LIST_UNAVAILABLE: String = "PLUGIN_LIST_UNAVAILABLE"
+
     /** This chat is busy. Try again in a moment. */
     public const val PORTAL_BUSY: String = "PORTAL_BUSY"
 
@@ -659,6 +800,36 @@ public object ErrorCodes {
     /** {{detail}} */
     public const val PRIVACY_FAILED: String = "PRIVACY_FAILED"
 
+    /** You can keep {{max}} private notes. Delete some first. */
+    public const val PRIVATE_FULL: String = "PRIVATE_FULL"
+
+    /** Write something: a title of up to {{title}} characters, up to {{text}} characters of text, and up to {{entries}} entries of {{entry}} characters. */
+    public const val PRIVATE_ITEM: String = "PRIVATE_ITEM"
+
+    /** Your private notes are locked. Unlock them on the Private notes page. */
+    public const val PRIVATE_LOCKED: String = "PRIVATE_LOCKED"
+
+    /** That private note is gone. */
+    public const val PRIVATE_NOT_FOUND: String = "PRIVATE_NOT_FOUND"
+
+    /** Private notes belong to a person who is signed in as a Member or an Admin. */
+    public const val PRIVATE_NO_ONE: String = "PRIVATE_NO_ONE"
+
+    /** A passphrase needs at least {{min}} characters. */
+    public const val PRIVATE_PASSPHRASE_SHORT: String = "PRIVATE_PASSPHRASE_SHORT"
+
+    /** A table can have up to {{rows}} rows and {{columns}} columns, with up to {{cell}} characters in each cell. */
+    public const val PRIVATE_TABLE: String = "PRIVATE_TABLE"
+
+    /** An item can have up to {{tags}} tags of up to {{tag}} characters. */
+    public const val PRIVATE_TAGS: String = "PRIVATE_TAGS"
+
+    /** Too many wrong tries. Wait 15 minutes, then try again. */
+    public const val PRIVATE_TOO_MANY_TRIES: String = "PRIVATE_TOO_MANY_TRIES"
+
+    /** That passphrase or recovery code doesn't open your notes. */
+    public const val PRIVATE_WRONG_PASSPHRASE: String = "PRIVATE_WRONG_PASSPHRASE"
+
     /** Couldn't list profiles. */
     public const val PROFILES_LIST_FAILED: String = "PROFILES_LIST_FAILED"
 
@@ -685,6 +856,12 @@ public object ErrorCodes {
 
     /** That project was removed. */
     public const val PROJECT_NOT_FOUND: String = "PROJECT_NOT_FOUND"
+
+    /** Only the person who made this project can change it. */
+    public const val PROJECT_OWNER_ONLY: String = "PROJECT_OWNER_ONLY"
+
+    /** This project is shared with you to view, not to chat in. */
+    public const val PROJECT_VIEW_ONLY: String = "PROJECT_VIEW_ONLY"
 
     /** Your sign-in doesn't give you a role on this Toskar. Ask its Owner to add you to a group that does. */
     public const val PROXY_REFUSED: String = "PROXY_REFUSED"
@@ -827,6 +1004,12 @@ public object ErrorCodes {
     /** The model's engine ran into an error. */
     public const val RUNTIME_ERROR: String = "RUNTIME_ERROR"
 
+    /** llama.cpp can't start, because this computer has no {{library}}. Install it in a terminal with: {{command}}. Then start the model again. */
+    public const val RUNTIME_LIBRARY_MISSING: String = "RUNTIME_LIBRARY_MISSING"
+
+    /** llama.cpp can't start, because this computer has no {{library}}. Install the package that has it, then start the model again. */
+    public const val RUNTIME_LIBRARY_UNKNOWN: String = "RUNTIME_LIBRARY_UNKNOWN"
+
     /** {{runtime}} isn't set up yet. Choose Start on a model in Models, and Toskar sets it up. */
     public const val RUNTIME_NOT_INSTALLED: String = "RUNTIME_NOT_INSTALLED"
 
@@ -935,8 +1118,14 @@ public object ErrorCodes {
     /** Toskar stopped before this finished. */
     public const val TASK_INTERRUPTED: String = "TASK_INTERRUPTED"
 
+    /** Turn this tone on in Settings › Personalization, in a web browser. */
+    public const val TONE_BROWSER_ONLY: String = "TONE_BROWSER_ONLY"
+
     /** {{detail}} */
     public const val TOOLS_FAILED: String = "TOOLS_FAILED"
+
+    /** This tool isn't allowed. */
+    public const val TOOL_DENIED: String = "TOOL_DENIED"
 
     /** That gallery entry or app setting wasn't found. */
     public const val TOOL_SOURCE_ENTRY_NOT_FOUND: String = "TOOL_SOURCE_ENTRY_NOT_FOUND"
@@ -982,6 +1171,12 @@ public object ErrorCodes {
 
     /** Live voice isn't available on this computer. */
     public const val VOICE_UNAVAILABLE: String = "VOICE_UNAVAILABLE"
+
+    /** {{detail}} */
+    public const val WAKE_FAILED: String = "WAKE_FAILED"
+
+    /** Toskar doesn't know how to wake that computer yet. Turn it on once, with an up-to-date Toskar running. */
+    public const val WAKE_UNKNOWN: String = "WAKE_UNKNOWN"
 
     /** {{detail}} */
     public const val WARM_FAILED: String = "WARM_FAILED"
