@@ -3,9 +3,10 @@
 
 from __future__ import annotations
 
+from datetime import date as date_aliased
 from typing import Annotated, Any
 
-from pydantic import AwareDatetime, BaseModel, ConfigDict, Field, RootModel
+from pydantic import AwareDatetime, Base64Str, BaseModel, ConfigDict, Field, RootModel
 
 
 class CarAvatar(BaseModel):
@@ -430,7 +431,7 @@ class PersonalStyle(BaseModel):
     """
     tone: str | None = None
     """
-    Known values: `friendly`, `neutral`, `direct`; others may be added.
+    unhinged is crude, for an adult's own chats. It needs the crude_tone capability, and an API key or paired device can't turn it on (403 CAPABILITY_OFF, 400 TONE_BROWSER_ONLY; contract 1.178, Known values: `friendly`, `neutral`, `direct`, `unhinged`; others may be added.
     """
     format: str | None = None
     """
@@ -458,6 +459,131 @@ class UploadedBackup(BaseModel):
         populate_by_name=True,
     )
     path: str
+
+
+class MoveInput(BaseModel):
+    model_config = ConfigDict(
+        extra='allow',
+        populate_by_name=True,
+    )
+    from_: Annotated[str, Field(alias='from')]
+    """
+    The paired computer's node ID
+    """
+    skip_models: bool | None = None
+    """
+    Leave the models to be downloaded again
+    """
+
+
+class MoveAnswer(BaseModel):
+    model_config = ConfigDict(
+        extra='allow',
+        populate_by_name=True,
+    )
+    node_id: str
+    allow: bool
+
+
+class MoveComputer(BaseModel):
+    model_config = ConfigDict(
+        extra='allow',
+        populate_by_name=True,
+    )
+    node_id: str
+    name: str
+
+
+class MoveStatusHere(BaseModel):
+    """
+    The last move to this computer since Toskar started
+    """
+
+    model_config = ConfigDict(
+        extra='allow',
+        populate_by_name=True,
+    )
+    from_: Annotated[MoveComputer, Field(alias='from')]
+    status: str
+    """
+    Known values: `asking`, `models`, `data`, `restarting`, `refused`, `stopped`, `failed`; others may be added.
+    """
+    error: str | None = None
+    bytes_done: int
+    """
+    Of the models
+    """
+    bytes_total: int
+    current: str | None = None
+    """
+    The file being copied
+    """
+
+
+class MoveStatusAway(BaseModel):
+    """
+    A paired computer that asked for what this one has
+    """
+
+    model_config = ConfigDict(
+        extra='allow',
+        populate_by_name=True,
+    )
+    to: MoveComputer
+    asked_at: AwareDatetime
+    allowed: bool
+    handing: bool | None = None
+    """
+    It is copying the chats, settings and the rest now, so nothing here can change (contract 1.176)
+    """
+
+
+class MoveStatusMoved(BaseModel):
+    """
+    Where this computer's Toskar went, after it moved
+    """
+
+    model_config = ConfigDict(
+        extra='allow',
+        populate_by_name=True,
+    )
+    to: str
+    at: AwareDatetime
+    folder: str
+    """
+    Where its data is kept on this computer
+    """
+    models_bytes: int | None = None
+    """
+    The size of the models it copied that are still here and not in use (contract 1.176)
+    """
+
+
+class MoveStatus(BaseModel):
+    model_config = ConfigDict(
+        extra='allow',
+        populate_by_name=True,
+    )
+    computers: list[MoveComputer]
+    """
+    The paired computers a move could come from
+    """
+    here: MoveStatusHere | None = None
+    """
+    The last move to this computer since Toskar started
+    """
+    away: MoveStatusAway | None = None
+    """
+    A paired computer that asked for what this one has
+    """
+    moved: MoveStatusMoved | None = None
+    """
+    Where this computer's Toskar went, after it moved
+    """
+    restarting: bool | None = None
+    """
+    Toskar is about to start again
+    """
 
 
 class RestoreInput(BaseModel):
@@ -586,6 +712,10 @@ class ComfyWorkflow(BaseModel):
     description: str | None = None
     inputs: ComfyWorkflowInputs
     nodes: int
+    use_for: str | None = None
+    """
+    What new ones are made with it; absent when it runs only by name Known values: `pictures`, `clips`; others may be added.
+    """
 
 
 class ExternalServer(BaseModel):
@@ -1130,18 +1260,548 @@ class BenchmarkWorkload(BaseModel):
     )
 
 
-class BenchmarkRequest(BaseModel):
+class BenchmarkComputer(BaseModel):
+    """
+    One computer of a BenchmarkTogether (contract 1.185).
+    """
+
     model_config = ConfigDict(
         extra='allow',
         populate_by_name=True,
     )
+    node_id: str
+    node_name: str
+    answers: int
+    """
+    How many of the questions it answered
+    """
 
 
-class BenchmarkJob(BaseModel):
+class BenchmarkTogether(BaseModel):
+    """
+    How fast computers with the same model answer a pile of questions, each computer one at a time (contract 1.185). The questions are shared out; the model isn't split.
+    """
+
     model_config = ConfigDict(
         extra='allow',
         populate_by_name=True,
     )
+    model_id: str
+    fingerprint: str | None = None
+    """
+    This computer's setup, in the job's fingerprints. The paired ones ran the model with their own settings.
+    """
+    computers: list[BenchmarkComputer] | None = None
+    """
+    One computer on its own, or all that answered together; empty when the model wasn't measured
+    """
+    answers: int
+    seconds: float
+    """
+    How long all the answers took, reading the questions included
+    """
+    tok_per_sec: float
+    """
+    All the answers' tokens over that time
+    """
+    reason: str | None = None
+    """
+    Why there are no speeds: `no_others` (no paired computer that is on has the model), `load`, or `failed`
+    """
+    error: str | None = None
+
+
+class BenchmarkExtra(BaseModel):
+    """
+    How a model answers a question on its own, with tools, or with a picture (contract 1.183).
+    """
+
+    model_config = ConfigDict(
+        extra='allow',
+        populate_by_name=True,
+    )
+    model_id: str
+    fingerprint: str | None = None
+    """
+    The setup it was measured with, in the job's fingerprints
+    """
+    with_: Annotated[str | None, Field(alias='with')] = None
+    """
+    `plain`, `tools` (what a chat tells the model about Toskar's tools), or `picture`; empty when the model wasn't measured
+    """
+    prompt_tokens: int | None = None
+    """
+    What the model read before its first answer
+    """
+    wait_ms: float
+    """
+    The wait for the first answer's first word, with nothing of it read before
+    """
+    next_wait_ms: float
+    """
+    The wait after the chat's next message
+    """
+    tok_per_sec: float
+    """
+    What the answers were written at
+    """
+    reason: str | None = None
+    """
+    Why there are no speeds: `no_tools` (the model can't call tools), `no_pictures` (it can't see pictures), `window`, `load`, `failed`, or `short`
+    """
+    error: str | None = None
+
+
+class BenchmarkAnswerKind(BaseModel):
+    """
+    The count for one kind of question (contract 1.219).
+    """
+
+    model_config = ConfigDict(
+        extra='allow',
+        populate_by_name=True,
+    )
+    kind: str
+    """
+    `math`, `logic`, `multihop` (putting facts together), or `trick`
+    """
+    right: int
+    of: int
+
+
+class BenchmarkWrongAnswer(BaseModel):
+    """
+    A question a model got wrong (contract 1.219).
+    """
+
+    model_config = ConfigDict(
+        extra='allow',
+        populate_by_name=True,
+    )
+    question: str
+    answer: str
+    """
+    Its final answer; empty when it never got to one
+    """
+    solution: str
+    """
+    The right answer
+    """
+
+
+class BenchmarkOffload(BaseModel):
+    """
+    A model's speed with part of it on the graphics card and the rest on the processor (contract 1.182).
+    """
+
+    model_config = ConfigDict(
+        extra='allow',
+        populate_by_name=True,
+    )
+    model_id: str
+    fingerprint: str | None = None
+    """
+    The setup it was measured with, in the job's fingerprints
+    """
+    layers: int
+    """
+    Layers on the card: as many as fit in the first result, none in the last
+    """
+    layers_total: int | None = None
+    """
+    Layers the model has
+    """
+    gpu_memory_bytes: int | None = None
+    """
+    What it takes on the card, when the runtime says
+    """
+    tok_per_sec: float
+    """
+    What answers were written at
+    """
+    prompt_tok_per_sec: float
+    """
+    What prompts were read at
+    """
+    wait_ms: float
+    """
+    The wait for the first word
+    """
+    reason: str | None = None
+    """
+    Why there are no speeds: `no_card` (the model doesn't run on a graphics card here, or can't be split), `window`, `load`, `failed`, or `short`
+    """
+    error: str | None = None
+
+
+class BenchmarkGuess(BaseModel):
+    """
+    A model's speed at one kind of writing, with guessing ahead on or off (contract 1.181).
+    """
+
+    model_config = ConfigDict(
+        extra='allow',
+        populate_by_name=True,
+    )
+    model_id: str
+    fingerprint: str | None = None
+    """
+    The setup it was measured with, in the job's fingerprints
+    """
+    task: str | None = None
+    """
+    `new_text`, `edit_text` (a pasted letter, corrected), or `edit_code` (pasted code, changed); empty when the model wasn't measured
+    """
+    guessing: bool
+    """
+    Whether it guessed ahead
+    """
+    with_: Annotated[str | None, Field(alias='with')] = None
+    """
+    What it guessed with: `draft` (a small second model), `mtp` (the model's own prediction head), or `chat` (text already in the chat)
+    """
+    tok_per_sec: float
+    """
+    What the answers were written at
+    """
+    draft_tokens: int | None = None
+    """
+    Tokens it guessed
+    """
+    draft_accepted: int | None = None
+    """
+    Guessed tokens it kept
+    """
+    reason: str | None = None
+    """
+    Why there is no speed: `no_guessing` (the model doesn't guess ahead here), `window`, `load`, `failed`, or `short`
+    """
+    error: str | None = None
+
+
+class BenchmarkSession(BaseModel):
+    """
+    One conversation that grows message by message (contract 1.180).
+    """
+
+    model_config = ConfigDict(
+        extra='allow',
+        populate_by_name=True,
+    )
+    turns: Annotated[int | None, Field(ge=4, le=100)] = None
+    """
+    Messages the person sends; 24 when left out
+    """
+
+
+class BenchmarkSendsModel(BaseModel):
+    """
+    Which model a rating is about. Ratings of different formats, quantizations, runtimes, or backends are never combined.
+    """
+
+    model_config = ConfigDict(
+        extra='allow',
+        populate_by_name=True,
+    )
+    id: str
+    """
+    The base model as a lower-case slug, the same whoever converted it
+    """
+    format: str
+    quantization: str
+    runtime: str
+    backend: str
+
+
+class BenchmarkSendsHardware(BaseModel):
+    """
+    A computer's class: never a name, serial, or address.
+    """
+
+    model_config = ConfigDict(
+        extra='allow',
+        populate_by_name=True,
+    )
+    platform: str
+    architecture: str
+    vendor: str
+    family: str
+    memory_type: str
+    memory_bucket_gb: str
+
+
+class BenchmarkSendsResult(BaseModel):
+    """
+    The speed at one kind of question.
+    """
+
+    model_config = ConfigDict(
+        extra='allow',
+        populate_by_name=True,
+    )
+    workload: str
+    """
+    coding, writing, chat, reasoning, summarization, quick, long_prompt, or long_chat
+    """
+    prompt_band: str
+    """
+    How much the model read: 0-8k, 8-32k, 32-128k, or 128k+
+    """
+    window_band: str | None = None
+    speculation: str
+    """
+    How it guessed ahead: none, draft, mtp, or chat
+    """
+    offload: str
+    """
+    How much of it was on the graphics card: all, some, or none
+    """
+    tokens_per_second: float
+    prompt_tokens_per_second: float | None = None
+    ttft_ms: int | None = None
+    memory_mb: int | None = None
+    """
+    The most memory the model took, in MiB (contract 1.197)
+    """
+    runs: int
+    failures: int | None = None
+
+
+class BenchmarkSends(BaseModel):
+    """
+    Exactly what sharing one model's benchmark sends, besides a random rating ID: numbers and fixed words, never what was asked or answered (contract 1.194, #964).
+    """
+
+    model_config = ConfigDict(
+        extra='allow',
+        populate_by_name=True,
+    )
+    destination: str
+    model: BenchmarkSendsModel
+    """
+    Which model a rating is about. Ratings of different formats, quantizations, runtimes, or backends are never combined.
+    """
+    runtime_version: str | None = None
+    hardware: BenchmarkSendsHardware
+    """
+    A computer's class: never a name, serial, or address.
+    """
+    file_sha256: str | None = None
+    """
+    The model file's public checksum
+    """
+    app_version: str | None = None
+    results: list[BenchmarkSendsResult]
+
+
+class BenchmarkShare(BaseModel):
+    """
+    What sharing a benchmark would send for one of its models, and whether that was done (contract 1.194).
+    """
+
+    model_config = ConfigDict(
+        extra='allow',
+        populate_by_name=True,
+    )
+    model_id: str
+    model_name: str
+    shareable: bool
+    """
+    False when its speeds can't be compared with others'; reason says why
+    """
+    reason: str | None = None
+    sends: BenchmarkSends | None = None
+    shared_at: AwareDatetime | None = None
+    """
+    When exactly these results were shared
+    """
+
+
+class SharedBenchmark(BaseModel):
+    """
+    A benchmark the community has from this computer (contract 1.194).
+    """
+
+    model_config = ConfigDict(
+        extra='allow',
+        populate_by_name=True,
+    )
+    model_id: str
+    model_name: str
+    sent: BenchmarkSends
+    shared_at: AwareDatetime
+
+
+class BenchmarkTurn(BaseModel):
+    """
+    One message of a long chat (contract 1.180).
+    """
+
+    model_config = ConfigDict(
+        extra='allow',
+        populate_by_name=True,
+    )
+    model_id: str
+    fingerprint: str | None = None
+    """
+    The setup it was measured with, in the job's fingerprints
+    """
+    turn: int
+    """
+    The message's place in the chat, from 1
+    """
+    prompt_tokens: int
+    """
+    The whole chat so far
+    """
+    cached_tokens: int | None = None
+    """
+    How many of them the model remembered instead of reading again, when the runtime says
+    """
+    tok_per_sec: float
+    """
+    What the answer was written at
+    """
+    wait_ms: float
+    """
+    The wait for its first word
+    """
+    reason: str | None = None
+    """
+    Why there are no speeds: `window`, `load`, `failed`, or `short`
+    """
+    error: str | None = None
+
+
+class BenchmarkSweepConcurrencyItem(RootModel[int]):
+    root: Annotated[int, Field(ge=1, le=32)]
+
+
+class BenchmarkSweepPromptToken(RootModel[int]):
+    root: Annotated[int, Field(ge=128, le=131072)]
+
+
+class BenchmarkSweep(BaseModel):
+    """
+    Measures every number of requests at once with every prompt length (contract 1.167).
+    """
+
+    model_config = ConfigDict(
+        extra='allow',
+        populate_by_name=True,
+    )
+    concurrency: Annotated[
+        list[BenchmarkSweepConcurrencyItem] | None, Field(max_length=6)
+    ] = None
+    """
+    Requests at once: 1, 2, 4, and 8 when empty.
+    """
+    prompt_tokens: Annotated[
+        list[BenchmarkSweepPromptToken] | None, Field(max_length=6)
+    ] = None
+    """
+    About how long each prompt is: 512, 4096, and 16384 when empty.
+    """
+
+
+class BenchmarkPoint(BaseModel):
+    """
+    A model's speed with a number of requests at once and a prompt length (contract 1.167). Only the time when as many requests as the model takes at once are being written counts.
+    """
+
+    model_config = ConfigDict(
+        extra='allow',
+        populate_by_name=True,
+    )
+    model_id: str
+    fingerprint: str | None = None
+    """
+    The setup it was measured with, in the job's fingerprints. Points with different ones aren't comparable.
+    """
+    prompt_tokens: int
+    """
+    The length asked for
+    """
+    measured_prompt_tokens: int | None = None
+    """
+    The length the model counted
+    """
+    concurrency: int
+    slots: int | None = None
+    """
+    Requests the model took at once; more wait their turn
+    """
+    requests: int | None = None
+    tok_per_sec: float
+    """
+    What all requests together were written at
+    """
+    user_tok_per_sec: float
+    """
+    What each request was written at
+    """
+    prompt_tok_per_sec: float
+    """
+    What all prompts together were read at
+    """
+    wait_ms: float
+    """
+    The usual wait for the first word
+    """
+    card_watts: float | None = None
+    """
+    What the graphics cards drew on average, idle draw included (contract 1.184); left out when none says
+    """
+    card_joules_per_token: float | None = None
+    """
+    The energy the graphics cards took for each token written, reading the prompts included (contract 1.184)
+    """
+    memory_bytes: int | None = None
+    """
+    All the memory the model took, on the graphics card and beside it, when its runtime says (contract 1.197)
+    """
+    reason: str | None = None
+    """
+    Why there are no speeds: `window` (longer than the model's window), `load` (it didn't start with room for this), `failed` (a request failed), or `short` (the answers didn't overlap).
+    """
+    error: str | None = None
+
+
+class BenchmarkFingerprint(BaseModel):
+    """
+    The setup a speed was measured with (contract 1.167). Two results compare only when their ids are the same.
+    """
+
+    model_config = ConfigDict(
+        extra='allow',
+        populate_by_name=True,
+    )
+    id: str
+    model_id: str
+    model_sha256: str | None = None
+    model_bytes: int | None = None
+    quantization: str | None = None
+    toskar_version: str | None = None
+    runtime: str | None = None
+    runtime_version: str | None = None
+    backend: str | None = None
+    devices: list[str] | None = None
+    layers_offloaded: int | None = None
+    layers_total: int | None = None
+    window: int | None = None
+    """
+    The chat window of each slot
+    """
+    slots: int | None = None
+    speculation: str | None = None
+    """
+    `off` when the model doesn't guess ahead, `draft` or `mtp` when a second model or its own prediction head guesses, or empty when it guesses from the chat alone
+    """
+    adapters: list[str] | None = None
+    os: str | None = None
+    arch: str | None = None
+    processor: str | None = None
+    memory_bytes: int | None = None
 
 
 class FolderListFolder(BaseModel):
@@ -1190,6 +1850,10 @@ class ChatShare(BaseModel):
     Where it opens on this computer, such as /s/<token>
     """
     created_at: AwareDatetime | None = None
+    expires_at: AwareDatetime | None = None
+    """
+    When the link stops by itself (contract 1.221); missing on one that lasts until it's switched off
+    """
     url: str | None = None
     """
     The link others on the network open, such as http://192.168.1.20:7331/s/<token>
@@ -1198,6 +1862,19 @@ class ChatShare(BaseModel):
     """
     False while this computer answers only itself, so the link opens nowhere else yet
     """
+
+
+class SharedChatLink(ChatShare):
+    """
+    A chat that is shared now (#1824, contract 1.221).
+    """
+
+    model_config = ConfigDict(
+        extra='allow',
+        populate_by_name=True,
+    )
+    conversation_id: str
+    title: str
 
 
 class SharedMessage(BaseModel):
@@ -1272,6 +1949,92 @@ class InstallFromURLRequest(BaseModel):
     variant: str | None = None
     tags: list[str] | None = None
     node_id: str | None = None
+
+
+class BrowserView(BaseModel):
+    """
+    What a chat's browser shows (contract 1.177,
+    """
+
+    model_config = ConfigDict(
+        extra='allow',
+        populate_by_name=True,
+    )
+    open: bool
+    version: int
+    """
+    Grows with each change
+    """
+    url: str | None = None
+    title: str | None = None
+    doing: str | None = None
+    """
+    What Toskar is doing there; left out between steps Known values: `opening`, `clicking`, `typing`, `reading`; others may be added.
+    """
+    target: str | None = None
+    """
+    What it does it to: a site, or a button's text
+    """
+    asked: str | None = None
+    """
+    What Toskar asks the person to take over for
+    """
+    taken_over: bool
+    """
+    The person has the page and Toskar waits
+    """
+    frame: Base64Str | None = None
+    """
+    A JPEG picture of the page, when it's newer than after
+    """
+    width: float | None = None
+    """
+    The page's width, which clicks are measured in
+    """
+    height: float | None = None
+
+
+class BrowserInput(BaseModel):
+    """
+    One thing a person did on a page they took over (contract 1.177).
+    """
+
+    model_config = ConfigDict(
+        extra='allow',
+        populate_by_name=True,
+    )
+    type: str
+    """
+    Known values: `move`, `down`, `up`, `wheel`, `keydown`, `keyup`, `text`, `back`, `reload`; others may be added.
+    """
+    x: float | None = None
+    y: float | None = None
+    button: str | None = None
+    """
+    Known values: `left`, `middle`, `right`; others may be added.
+    """
+    clicks: int | None = None
+    dx: float | None = None
+    dy: float | None = None
+    key: str | None = None
+    code: str | None = None
+    key_code: int | None = None
+    text: str | None = None
+    """
+    What a key types
+    """
+    modifiers: int | None = None
+    """
+    Alt 1, Ctrl 2, Meta 4, and Shift 8, added up
+    """
+
+
+class BrowserInputRequest(BaseModel):
+    model_config = ConfigDict(
+        extra='allow',
+        populate_by_name=True,
+    )
+    events: list[BrowserInput]
 
 
 class ChatTurnStep(BaseModel):
@@ -1453,6 +2216,81 @@ class Artifact(BaseModel):
     """
     How it was made, such as a picture's model, seed, and prompt (#553).
     """
+
+
+class SharedListItem(BaseModel):
+    """
+    One thing on a shared list.
+    """
+
+    model_config = ConfigDict(
+        extra='allow',
+        populate_by_name=True,
+    )
+    id: str
+    text: str
+    done: bool
+    added_by: str
+    """
+    The person's name, empty for someone who is no longer on this Toskar.
+    """
+    done_by: str
+    """
+    Who checked it off.
+    """
+    created_at: AwareDatetime
+    updated_at: AwareDatetime
+
+
+class ProjectMember(BaseModel):
+    """
+    One person a project is shared with (contract 1.174,
+    """
+
+    model_config = ConfigDict(
+        extra='allow',
+        populate_by_name=True,
+    )
+    person_id: str
+    name: str
+    access: str
+    """
+    `view`, or `chat` for viewing and chatting; empty for someone it could be shared with and isn't.
+    """
+
+
+class ProjectChat(BaseModel):
+    """
+    One chat in a project, whoever's it is (contract 1.174).
+    """
+
+    model_config = ConfigDict(
+        extra='allow',
+        populate_by_name=True,
+    )
+    id: str
+    title: str
+    person_name: str
+    mine: bool
+    """
+    The caller's own chat
+    """
+    updated_at: AwareDatetime
+
+
+class ProjectChatView(BaseModel):
+    """
+    A chat in a project, to read (contract 1.174).
+    """
+
+    model_config = ConfigDict(
+        extra='allow',
+        populate_by_name=True,
+    )
+    title: str
+    person_name: str
+    mine: bool
+    messages: list[SharedMessage]
 
 
 class ProjectInput(BaseModel):
@@ -1642,7 +2480,7 @@ class ToolAccessInput(BaseModel):
     )
     source: str
     """
-    webapi:<id> or mcp:<id>
+    webapi:<id>, mcp:<id> or knowledge:<id>
     """
     who: str
     """
@@ -1829,6 +2667,36 @@ class WebAPIPatch(BaseModel):
     """
 
 
+class LearnedServiceWord(BaseModel):
+    model_config = ConfigDict(
+        extra='allow',
+        populate_by_name=True,
+    )
+    word: str
+    in_use: bool
+    """
+    It has gone with the service often enough that a message with it is offered the service's tools
+    """
+
+
+class LearnedService(BaseModel):
+    """
+    A connected service and the words in the person's messages that go with it (#192). Their messages aren't kept for this.
+    """
+
+    model_config = ConfigDict(
+        extra='allow',
+        populate_by_name=True,
+    )
+    service: str
+    """
+    The service's id, the start of its tools' ids
+    """
+    name: str
+    words: list[LearnedServiceWord]
+    used_at: AwareDatetime
+
+
 class MemoryRestored(BaseModel):
     model_config = ConfigDict(
         extra='allow',
@@ -1892,6 +2760,10 @@ class Memory(BaseModel):
     project_id: str | None = None
     """
     The project the memory belongs to, learned in one of its chats, or "" for the person's own memory (#1136).
+    """
+    everyone: bool | None = None
+    """
+    A memory for everyone, which Admins write and every Member's chats use (#1364, contract 1.173).
     """
     created_at: AwareDatetime
     updated_at: AwareDatetime
@@ -2187,11 +3059,11 @@ class AutomationInputTrigger(BaseModel):
     """
     connector: str | None = None
     """
-    For device, the connected service whose device it watches (#586) Known values: `homeassistant`; others may be added.
+    For device, the connected service whose device it watches (#586) Known values: `homeassistant`, `reolink`, `frigate`, `sonarr`, `radarr`, `lidarr`, `jellyfin`, `plex`, `seerr`, `plugin`; others may be added.
     """
     device: str | None = None
     """
-    For device, the device as that service names it, such as binary_sensor.front_door_visitor
+    For device, the device as that service names it, such as binary_sensor.front_door_visitor, or Frigate's driveway/person (#1309, contract 1.186), or Sonarr's sonarr/ready, with downloading, failed, and problem, and Radarr's the same (#1309, contract 1.206), or Jellyfin's jellyfin/playing, which is on, paused, or off, and the same with an app's ID, such as jellyfin/playing/3f2a, or Seerr's seerr/request (#1309, contract 1.207), or Plex's plex/playing, as Jellyfin's (#1309, contract 1.208), or Lidarr's lidarr/ready and the rest, as Sonarr's (#1309, contract 1.209), or for plugin a tool source's ID and its event's name, such as weather-station/rain.started (#587, contract 1.212)
     """
     to: str | None = None
     """
@@ -2200,6 +3072,10 @@ class AutomationInputTrigger(BaseModel):
     cooldown_seconds: int | None = None
     """
     For device, the seconds after a run during which changes start no other; 0 is 60
+    """
+    arguments: dict[str, Any] | None = None
+    """
+    What a tool source's event asks for, by its input_schema in GET /devices; 4 KB at most (#587, contract 1.212)
     """
 
 
@@ -2214,11 +3090,15 @@ class AutomationInputCamera(BaseModel):
     )
     connector: str
     """
-    Known values: `homeassistant`, `reolink`; others may be added.
+    Known values: `homeassistant`, `reolink`, `frigate`; others may be added.
     """
     device: str
     """
-    The camera as that service names it, such as Home Assistant's camera.driveway, or Reolink's camera, and camera@4 for the one on its hub's channel 4 (#1333)
+    The camera as that service names it, such as Home Assistant's camera.driveway, or Reolink's camera, and camera@4 for the one on its hub's channel 4 (#1333), or Frigate's driveway (#1309, contract 1.186)
+    """
+    position: int | None = None
+    """
+    The position saved in a Reolink camera that turns, where it points before its picture is taken (#1476, contract 1.166)
     """
 
 
@@ -2256,6 +3136,18 @@ class AutomationInputSay(BaseModel):
     """
     Leaves out the soft chime the door plays while a visitor waits more than a moment for an answer (#1334, contract 1.121). Off by default, so the chime plays; quiet hours mute it too.
     """
+
+
+class AutomationInputAlert(BaseModel):
+    """
+    Tells about animals its one camera sees (#1508, contract 1.165). Needs a device trigger, the camera's motion: each change starts a look by a model on this computer, and only an animal in animals starts a run, with its picture. animals are bear, moose, mountain_lion, wolf, boar, deer, coyote, fox, raccoon, dog and cat, or any alone; an empty list is bear, moose and deer. Only an Admin or the Owner sets it.
+    """
+
+    model_config = ConfigDict(
+        extra='allow',
+        populate_by_name=True,
+    )
+    animals: list[str]
 
 
 class AutomationInputAction(BaseModel):
@@ -2324,6 +3216,10 @@ class AutomationInput(BaseModel):
     """
     Speaks each run's answer through a camera's speaker (#667, contract 1.110), such as a Reolink doorbell's, read by this computer's voice. The run is told its answer is spoken and answers NOTHING when nobody is there, and then nothing is said. Only an Admin or the Owner sets it. On update, one with no connector stops speaking.
     """
+    alert: AutomationInputAlert | None = None
+    """
+    Tells about animals its one camera sees (#1508, contract 1.165). Needs a device trigger, the camera's motion: each change starts a look by a model on this computer, and only an animal in animals starts a run, with its picture. animals are bear, moose, mountain_lion, wolf, boar, deer, coyote, fox, raccoon, dog and cat, or any alone; an empty list is bear, moose and deer. Only an Admin or the Owner sets it.
+    """
     actions: list[AutomationInputAction] | None = None
     """
     Calls the automation may make on its own (#586), such as Home Assistant's light.turn_on on light.porch. A call that matches one runs without asking, even in a run a trigger started; other calls that change things are skipped. Each argument listed must equal the call's, ignoring case; a Home Assistant action names its service and entity_id. At most 20. On update, an empty list removes them.
@@ -2361,11 +3257,11 @@ class AutomationTrigger(BaseModel):
     """
     connector: str | None = None
     """
-    For device, the connected service whose device it watches (#586) Known values: `homeassistant`; others may be added.
+    For device, the connected service whose device it watches (#586) Known values: `homeassistant`, `reolink`, `frigate`, `sonarr`, `radarr`, `lidarr`, `jellyfin`, `plex`, `seerr`, `plugin`; others may be added.
     """
     device: str | None = None
     """
-    For device, the device as that service names it, such as binary_sensor.front_door_visitor
+    For device, the device as that service names it, such as binary_sensor.front_door_visitor, or Frigate's driveway/person (#1309, contract 1.186), or Sonarr's sonarr/ready, with downloading, failed, and problem, and Radarr's the same (#1309, contract 1.206), or Jellyfin's jellyfin/playing, which is on, paused, or off, and the same with an app's ID, such as jellyfin/playing/3f2a, or Seerr's seerr/request (#1309, contract 1.207), or Plex's plex/playing, as Jellyfin's (#1309, contract 1.208), or Lidarr's lidarr/ready and the rest, as Sonarr's (#1309, contract 1.209), or for plugin a tool source's ID and its event's name, such as weather-station/rain.started (#587, contract 1.212)
     """
     to: str | None = None
     """
@@ -2374,6 +3270,10 @@ class AutomationTrigger(BaseModel):
     cooldown_seconds: int | None = None
     """
     For device, the seconds after a run during which changes start no other; 0 is 60
+    """
+    arguments: dict[str, Any] | None = None
+    """
+    What a tool source's event asks for, by its input_schema in GET /devices; 4 KB at most (#587, contract 1.212)
     """
 
 
@@ -2388,6 +3288,10 @@ class AutomationCamera(BaseModel):
     )
     connector: str
     device: str
+    position: int | None = None
+    """
+    The position saved in a Reolink camera that turns, where it points before its picture is taken (#1476, contract 1.166)
+    """
 
 
 class AutomationSay(BaseModel):
@@ -2424,6 +3328,18 @@ class AutomationSay(BaseModel):
     """
     Leaves out the soft chime the door plays while a visitor waits more than a moment for an answer (#1334, contract 1.121). Off by default, so the chime plays; quiet hours mute it too.
     """
+
+
+class AutomationAlert(BaseModel):
+    """
+    Tells about animals its one camera sees (#1508, contract 1.165). Needs a device trigger, the camera's motion: each change starts a look by a model on this computer, and only an animal in animals starts a run, with its picture. animals are bear, moose, mountain_lion, wolf, boar, deer, coyote, fox, raccoon, dog and cat, or any alone; an empty list is bear, moose and deer. Only an Admin or the Owner sets it.
+    """
+
+    model_config = ConfigDict(
+        extra='allow',
+        populate_by_name=True,
+    )
+    animals: list[str]
 
 
 class AutomationAction(BaseModel):
@@ -2490,6 +3406,10 @@ class Automation(BaseModel):
     """
     Speaks each run's answer through a camera's speaker (#667, contract 1.110), such as a Reolink doorbell's, read by this computer's voice. The run is told its answer is spoken and answers NOTHING when nobody is there, and then nothing is said. Only an Admin or the Owner sets it. On update, one with no connector stops speaking.
     """
+    alert: AutomationAlert | None = None
+    """
+    Tells about animals its one camera sees (#1508, contract 1.165). Needs a device trigger, the camera's motion: each change starts a look by a model on this computer, and only an animal in animals starts a run, with its picture. animals are bear, moose, mountain_lion, wolf, boar, deer, coyote, fox, raccoon, dog and cat, or any alone; an empty list is bear, moose and deer. Only an Admin or the Owner sets it.
+    """
     actions: list[AutomationAction] | None = None
     """
     Calls the automation may make on its own (#586), such as Home Assistant's light.turn_on on light.porch. A call that matches one runs without asking, even in a run a trigger started; other calls that change things are skipped. Each argument listed must equal the call's, ignoring case; a Home Assistant action names its service and entity_id. At most 20. On update, an empty list removes them.
@@ -2525,6 +3445,12 @@ class Automation(BaseModel):
     The last error's stable code (#588, contract 1.36), with its values in last_error_details.
     """
     last_error_details: dict[str, Any] | None = None
+    trigger_error: str | None = None
+    """
+    Why nothing can start it now, such as its plugin being turned off (#587, contract 1.212).
+    """
+    trigger_error_code: str | None = None
+    trigger_error_details: dict[str, Any] | None = None
     last_status: str | None = None
     """
     `last_status` and LastResult summarize the newest occurrence. List fills them.
@@ -3347,6 +4273,10 @@ class Event(BaseModel):
     timestamp: AwareDatetime
     task_id: str | None = None
     node_id: str | None = None
+    request_id: str | None = None
+    """
+    The HTTP request the event came from: the same as that answer's X-Request-Id header and request_id in daemon.log (contract 1.199)
+    """
     payload: dict[str, Any] | None = None
     contract: str
     """
@@ -3592,6 +4522,41 @@ class MessageMetaReasoning(BaseModel):
     """
 
 
+class MessageMetaPage(BaseModel):
+    model_config = ConfigDict(
+        extra='allow',
+        populate_by_name=True,
+    )
+    id: str
+    title: str
+    """
+    The tool's name, for people.
+    """
+    source: str
+    """
+    Who the page is from.
+    """
+
+
+class MessageMetaPrivate(BaseModel):
+    """
+    Marks a question and answer about the person's private notes (#453, contract 1.188). A chat keeps which they were, never what they say; the question's words aren't kept either.
+    """
+
+    model_config = ConfigDict(
+        extra='allow',
+        populate_by_name=True,
+    )
+    ids: list[str] | None = None
+    """
+    The items to show, read from `/api/v1/private/items` while they're unlocked. A question has none.
+    """
+    delete: bool | None = None
+    """
+    A request to delete them, which the person confirms.
+    """
+
+
 class Citation(BaseModel):
     """
     A source an answer drew on. The product renders citations; the model is not asked to invent citation syntax.
@@ -3825,6 +4790,24 @@ class ModelWarmResponse(BaseModel):
     )
     model_id: str | None = None
     status: str
+
+
+class AccessEntry(BaseModel):
+    model_config = ConfigDict(
+        extra='allow',
+        populate_by_name=True,
+    )
+    id: int
+    at: AwareDatetime
+    person_id: str | None = None
+    person: str | None = None
+    via: str | None = None
+    """
+    session, api_key, or this_computer
+    """
+    address: str | None = None
+    action: str
+    target: str | None = None
 
 
 class EgressRecord(BaseModel):
@@ -4069,6 +5052,15 @@ class QualityResultScores(BaseModel):
     of: int
 
 
+class QualityResultAreas(BaseModel):
+    model_config = ConfigDict(
+        extra='allow',
+        populate_by_name=True,
+    )
+    passed: int
+    of: int
+
+
 class QualityResultPerformanceContext(BaseModel):
     model_config = ConfigDict(
         extra='allow',
@@ -4184,6 +5176,10 @@ class QualityResult(BaseModel):
     Where the run can be read
     """
     scores: dict[str, QualityResultScores]
+    areas: dict[str, QualityResultAreas] | None = None
+    """
+    How many cases it passed of each thing the Quality and Reasoning sets ask for: lookup, direct, memory, making, honest, math, logic, multihop, and trick. Rows from before have none (contract 1.220)
+    """
     seconds_per_question: float | None = None
     runs: str | None = None
     """
@@ -4219,7 +5215,7 @@ class LicenseAcceptance(BaseModel):
 
 class BrowseModel(BaseModel):
     """
-    A Hugging Face browse-all hit (GGUF filtered).
+    A Hugging Face browse-all hit, a GGUF file or, on a Mac that runs them, a model in Apple's MLX format (#1709).
     """
 
     model_config = ConfigDict(
@@ -4232,6 +5228,10 @@ class BrowseModel(BaseModel):
     repo_id: str
     filename: str
     source_url: str
+    format: str | None = None
+    """
+    Mlx for a model in Apple's MLX format, whose SourceURL is its repository's page (#1709, contract 1.201); empty for a GGUF file.
+    """
     size_bytes: int | None = None
     parameters: str | None = None
     variant: str | None = None
@@ -4241,7 +5241,7 @@ class BrowseModel(BaseModel):
 
 class FoundModel(BaseModel):
     """
-    A GGUF model another local AI app already downloaded on this computer, which can be added without downloading it again (#467).
+    A model another local AI app already downloaded on this computer, which can be added without downloading it again (#467).
     """
 
     model_config = ConfigDict(
@@ -4250,11 +5250,19 @@ class FoundModel(BaseModel):
     )
     app: str
     """
-    Lmstudio, ollama, llamacpp, or gpt4all; toskar is a file put in Toskar's own models folder by hand (#763).
+    Lmstudio, ollama, llamacpp, gpt4all, or huggingface, whose cache mlx-lm downloads to; toskar is a file put in Toskar's own models folder by hand (#763).
+    """
+    format: str
+    """
+    Gguf, or mlx for a model in Apple's format (#72, contract 1.169).
+    """
+    unsupported: str | None = None
+    """
+    Why the model can't run on this computer, as an error code: MLX_NEEDS_MAC, MLX_ARCHITECTURE, or MLX_SANDBOXED (contract 1.169). Missing when it can.
     """
     path: str
     """
-    The file; an Ollama model is its blob, named by digest.
+    The file, or an MLX model's folder; an Ollama model is its blob, named by digest.
     """
     name: str
     """
@@ -4590,6 +5598,7 @@ class AutomationDetailTrigger(BaseModel):
     device: str | None = None
     to: str | None = None
     cooldown_seconds: int | None = None
+    arguments: dict[str, Any] | None = None
 
 
 class AutomationDetailCamera(BaseModel):
@@ -4603,6 +5612,10 @@ class AutomationDetailCamera(BaseModel):
     )
     connector: str
     device: str
+    position: int | None = None
+    """
+    The position saved in a Reolink camera that turns, where it points before its picture is taken (#1476, contract 1.166)
+    """
 
 
 class AutomationDetailSay(BaseModel):
@@ -4641,6 +5654,18 @@ class AutomationDetailSay(BaseModel):
     """
 
 
+class AutomationDetailAlert(BaseModel):
+    """
+    Tells about animals its one camera sees (#1508, contract 1.165). Needs a device trigger, the camera's motion: each change starts a look by a model on this computer, and only an animal in animals starts a run, with its picture. animals are bear, moose, mountain_lion, wolf, boar, deer, coyote, fox, raccoon, dog and cat, or any alone; an empty list is bear, moose and deer. Only an Admin or the Owner sets it.
+    """
+
+    model_config = ConfigDict(
+        extra='allow',
+        populate_by_name=True,
+    )
+    animals: list[str]
+
+
 class AutomationDetailAction(BaseModel):
     model_config = ConfigDict(
         extra='allow',
@@ -4654,6 +5679,221 @@ class AutomationDetailAction(BaseModel):
     """
     The arguments that must match, such as {"service": "light.turn_on", "entity_id": "light.porch"}
     """
+
+
+class DashboardTotals(BaseModel):
+    """
+    Counts over some days. online are the requests that sent something off the person's own computers, and external those a server outside Toskar answered. The averages are absent when nothing was measured.
+    """
+
+    model_config = ConfigDict(
+        extra='allow',
+        populate_by_name=True,
+    )
+    requests: int
+    failed: int
+    online: int
+    external: int
+    completion_tokens: int
+    tok_per_sec: float | None = None
+    first_token_ms: float | None = None
+
+
+class DashboardDay(BaseModel):
+    """
+    One day's requests, by where they came from.
+    """
+
+    model_config = ConfigDict(
+        extra='allow',
+        populate_by_name=True,
+    )
+    day: date_aliased
+    chat: int
+    automations: int
+    apps: int
+    portals: int
+    completion_tokens: int
+    tok_per_sec: float | None = None
+    first_token_ms: float | None = None
+
+
+class DashboardModel(BaseModel):
+    """
+    How much a model was used.
+    """
+
+    model_config = ConfigDict(
+        extra='allow',
+        populate_by_name=True,
+    )
+    id: str
+    name: str
+    requests: int
+    completion_tokens: int
+    tok_per_sec: float | None = None
+
+
+class DashboardApp(BaseModel):
+    """
+    How much an API key asked. name is absent for a key that is gone.
+    """
+
+    model_config = ConfigDict(
+        extra='allow',
+        populate_by_name=True,
+    )
+    id: str
+    name: str | None = None
+    requests: int
+
+
+class DashboardAutomation(BaseModel):
+    """
+    One automation, with why its last run failed.
+    """
+
+    model_config = ConfigDict(
+        extra='allow',
+        populate_by_name=True,
+    )
+    id: str
+    name: str
+    next_run_at: AwareDatetime | None = None
+    last_run_at: AwareDatetime | None = None
+    error: str | None = None
+    error_code: str | None = None
+    error_details: dict[str, Any] | None = None
+
+
+class PrivateEntry(BaseModel):
+    """
+    One line of a private checklist.
+    """
+
+    model_config = ConfigDict(
+        extra='allow',
+        populate_by_name=True,
+    )
+    text: str
+    done: bool
+
+
+class PrivateItemInput(BaseModel):
+    """
+    A private item to keep, or what one becomes.
+    """
+
+    model_config = ConfigDict(
+        extra='allow',
+        populate_by_name=True,
+    )
+    kind: str
+    """
+    Known values: `note`, `checklist`, `table`; others may be added.
+    """
+    title: str | None = None
+    text: str | None = None
+    entries: list[PrivateEntry] | None = None
+    pinned: bool | None = None
+    tags: list[str] | None = None
+    """
+    Up to 10, of up to 40 characters each. Left out, a changed item keeps its own (contract 1.203).
+    """
+    rows: list[list[str]] | None = None
+    """
+    A table's rows, the first naming the columns: up to 200, of up to 12 cells of up to 200 characters. Empty rows and columns are dropped. Left out, a changed table keeps its own (contract 1.204).
+    """
+
+
+class PrivateStatus(BaseModel):
+    """
+    Whether a passphrase locks a person's private items, and whether they are locked now.
+    """
+
+    model_config = ConfigDict(
+        extra='allow',
+        populate_by_name=True,
+    )
+    passphrase: bool
+    locked: bool
+
+
+class PrivateRecovery(BaseModel):
+    """
+    The code that opens the items when the passphrase is lost. It is shown once.
+    """
+
+    model_config = ConfigDict(
+        extra='allow',
+        populate_by_name=True,
+    )
+    recovery_code: str
+
+
+class PrivateDeleted(BaseModel):
+    """
+    How many private items were deleted.
+    """
+
+    model_config = ConfigDict(
+        extra='allow',
+        populate_by_name=True,
+    )
+    deleted: int
+
+
+class AnimalCamera(BaseModel):
+    """
+    A camera that notices motion, and its alert.
+    """
+
+    model_config = ConfigDict(
+        extra='allow',
+        populate_by_name=True,
+    )
+    connector: str
+    device: str
+    name: str
+    enabled: bool
+    animals: list[str]
+    automation_id: str | None = None
+    """
+    The alert's automation, once it has been turned on
+    """
+
+
+class AnimalModel(BaseModel):
+    """
+    The model that looks at the pictures. Absent with no cameras.
+    """
+
+    model_config = ConfigDict(
+        extra='allow',
+        populate_by_name=True,
+    )
+    id: str | None = None
+    name: str | None = None
+    size_bytes: int | None = None
+    state: str
+    """
+    ready, missing (turning an alert on downloads it), downloading, or none, when no model that can see fits this computer Known values: `ready`, `missing`, `downloading`, `none`; others may be added.
+    """
+
+
+class AnimalAlertSet(BaseModel):
+    """
+    Turns a camera's alert on or off. Animals left out stay as they are, or are bear, moose and deer for a new alert.
+    """
+
+    model_config = ConfigDict(
+        extra='allow',
+        populate_by_name=True,
+    )
+    connector: str
+    device: str
+    enabled: bool
+    animals: list[str] | None = None
 
 
 class AutomationPreview(BaseModel):
@@ -4699,6 +5939,7 @@ class AutomationRequestTrigger(BaseModel):
     device: str | None = None
     to: str | None = None
     cooldown_seconds: int | None = None
+    arguments: dict[str, Any] | None = None
 
 
 class AutomationRequestCamera(BaseModel):
@@ -4708,6 +5949,10 @@ class AutomationRequestCamera(BaseModel):
     )
     connector: str
     device: str
+    position: int | None = None
+    """
+    The position saved in a Reolink camera that turns, where it points before its picture is taken (#1476, contract 1.166)
+    """
 
 
 class AutomationRequestSay(BaseModel):
@@ -4732,6 +5977,18 @@ class AutomationRequestSay(BaseModel):
     """
     Leaves out the soft chime the door plays while a visitor waits more than a moment for an answer (#1334, contract 1.121). Off by default, so the chime plays; quiet hours mute it too.
     """
+
+
+class AutomationRequestAlert(BaseModel):
+    """
+    Animals to tell about, for a request about what a camera sees (#1508, contract 1.165)
+    """
+
+    model_config = ConfigDict(
+        extra='allow',
+        populate_by_name=True,
+    )
+    animals: list[str]
 
 
 class AutomationRequest(BaseModel):
@@ -4762,6 +6019,10 @@ class AutomationRequest(BaseModel):
     say: AutomationRequestSay | None = None
     """
     Speaking at the door, for a request to greet or answer the visitor (#1341): connector reolink and device camera, and listen to talk with them
+    """
+    alert: AutomationRequestAlert | None = None
+    """
+    Animals to tell about, for a request about what a camera sees (#1508, contract 1.165)
     """
 
 
@@ -4807,6 +6068,10 @@ class AutomationRunInfo(BaseModel):
     saved_file: str | None = None
     """
     Where its result was saved, for an automation with a save folder (#204).
+    """
+    picture_id: str | None = None
+    """
+    The artifact with the picture its result is about, such as the animal a camera saw (#1508, contract 1.165).
     """
 
 
@@ -4957,7 +6222,7 @@ class ConnectorStatusHelper(BaseModel):
     path: str | None = None
     gateway: str | None = None
     """
-    Running, stopped (Toskar starts it when a visit needs it), or remote (another computer's, left to whoever runs it).
+    Running, stopped (Toskar starts it when a visit needs it), remote (another computer's, left to whoever runs it), or unreachable (another computer's, and nothing answers there).
     """
     problem: str | None = None
     can_install: bool
@@ -4966,6 +6231,24 @@ class ConnectorStatusHelper(BaseModel):
     The version Install puts in.
     """
     license: str
+
+
+class ConnectorStatusCamera(BaseModel):
+    """
+    A camera beside the connection's own, as the app shows it: never its password.
+    """
+
+    model_config = ConfigDict(
+        extra='allow',
+        populate_by_name=True,
+    )
+    id: str
+    """
+    What its devices have after the @, such as c1 in camera@c1.
+    """
+    account: str
+    error: str | None = None
+    values: dict[str, str]
 
 
 class ConnectorStatus(BaseModel):
@@ -4997,6 +6280,90 @@ class ConnectorStatus(BaseModel):
     """
     A program the connection runs on this computer, and its health: reolink-cli for a Reolink camera (#1559).
     """
+    cameras: list[ConnectorStatusCamera] | None = None
+    """
+    Reolink cameras with an address of their own beside this connection's (#1476).
+    """
+
+
+class CameraMotionPosition(BaseModel):
+    model_config = ConfigDict(
+        extra='allow',
+        populate_by_name=True,
+    )
+    id: int
+    name: str
+
+
+class CameraMotion(BaseModel):
+    """
+    A camera that turns, and how it can (#1476, contract 1.166).
+    """
+
+    model_config = ConfigDict(
+        extra='allow',
+        populate_by_name=True,
+    )
+    device: str
+    """
+    Such as camera@4
+    """
+    name: str
+    pan: bool
+    """
+    Turns left and right
+    """
+    tilt: bool
+    """
+    Turns up and down
+    """
+    zoom: bool
+    positions: list[CameraMotionPosition]
+    """
+    Those saved in the camera, by Toskar or the Reolink app
+    """
+    can_save: bool
+    follows: bool | None = None
+    """
+    Whether it turns by itself after a person, animal or vehicle; missing for a camera that can't.
+    """
+
+
+class CameraMotions(BaseModel):
+    model_config = ConfigDict(
+        extra='allow',
+        populate_by_name=True,
+    )
+    cameras: list[CameraMotion]
+
+
+class CameraMoveInput(BaseModel):
+    """
+    One thing for a camera to do: send one of step, position, save, forget and follow (#1476, contract 1.166).
+    """
+
+    model_config = ConfigDict(
+        extra='allow',
+        populate_by_name=True,
+    )
+    device: str
+    step: str | None = None
+    """
+    Known values: `left`, `right`, `up`, `down`, `closer`, `wider`; others may be added.
+    """
+    position: int | None = None
+    """
+    The saved position to turn to
+    """
+    save: Annotated[str | None, Field(max_length=31)] = None
+    """
+    The name to save where it points now as
+    """
+    forget: int | None = None
+    """
+    The saved position to remove
+    """
+    follow: bool | None = None
 
 
 class DiagnosticsReport(BaseModel):
@@ -5022,6 +6389,41 @@ class DiagnosticsReport(BaseModel):
     log: list[str] | None = None
     """
     Core's last warnings and errors, scrubbed, for an Admin.
+    """
+
+
+class UnexpectedStop(BaseModel):
+    """
+    One unexpected stop. All its text is scrubbed.
+    """
+
+    model_config = ConfigDict(
+        extra='allow',
+        populate_by_name=True,
+    )
+    at: AwareDatetime
+    """
+    When it stopped, or the last the log heard of it.
+    """
+    kind: str
+    """
+    crashed is an error in Toskar itself; killed is a stop from outside. Known values: `crashed`, `killed`; others may be added.
+    """
+    version: str | None = None
+    """
+    The Toskar that stopped.
+    """
+    reason: str | None = None
+    """
+    A crash's first line.
+    """
+    log: list[str] | None = None
+    """
+    The last lines before it stopped, at every level.
+    """
+    trace: list[str] | None = None
+    """
+    Where in Toskar it crashed.
     """
 
 
@@ -5199,6 +6601,287 @@ class LogFile(BaseModel):
     label: str
 
 
+class DirectoryPlugin(BaseModel):
+    """
+    A plugin of the Official MCP Registry (#587, contract 1.217).
+    """
+
+    model_config = ConfigDict(
+        extra='allow',
+        populate_by_name=True,
+    )
+    name: str
+    """
+    Its name in the registry, which checked who owns the part before the slash
+    """
+    title: str
+    description: str
+    version: str
+    published: str | None = None
+    """
+    The day this version was listed, such as 2026-12-23
+    """
+    website: str | None = None
+    repository: str | None = None
+    downloads: int | None = None
+    """
+    How often its files were downloaded from GitHub, when known
+    """
+    reviewed: bool | None = None
+    """
+    Toskar's makers looked at this version
+    """
+    installed: bool | None = None
+    """
+    This version is installed here
+    """
+
+
+class MCPBundleField(BaseModel):
+    model_config = ConfigDict(
+        extra='allow',
+        populate_by_name=True,
+    )
+    key: str
+    label: str
+    help: str | None = None
+    secret: bool | None = None
+    optional: bool | None = None
+    placeholder: str | None = None
+    default: str | None = None
+    kind: str | None = None
+    """
+    text, folder, file, folders (one per line), number, or switch ("true" when on).
+    """
+    kept: bool | None = None
+    """
+    A secret the installed version has. Left blank it stays (contract 1.213).
+    """
+
+
+class MCPBundleTool(BaseModel):
+    model_config = ConfigDict(
+        extra='allow',
+        populate_by_name=True,
+    )
+    name: str
+    description: str | None = None
+
+
+class MCPBundleFolder(BaseModel):
+    model_config = ConfigDict(
+        extra='allow',
+        populate_by_name=True,
+    )
+    label: str
+    write: bool
+    new: bool | None = None
+    """
+    One the installed version didn't use, or only read (contract 1.213).
+    """
+
+
+class MCPBundle(BaseModel):
+    """
+    What an MCP bundle's file says about itself, before anything of it runs (#587, contract 1.210).
+    """
+
+    model_config = ConfigDict(
+        extra='allow',
+        populate_by_name=True,
+    )
+    id: str
+    """
+    The file's SHA-256. Give it as bundle to add the file.
+    """
+    name: str
+    version: str
+    description: str | None = None
+    author: str | None = None
+    homepage: str | None = None
+    fields: list[MCPBundleField]
+    """
+    The settings it asks for, in the form's order.
+    """
+    tools: list[MCPBundleTool]
+    blocked: str | None = None
+    """
+    The rules here don't let it be added: listed is one that isn't on the list. Its id is the fingerprint to list (contract 1.215). Known values: `off`, `listed`; others may be added.
+    """
+    missing: str | None = None
+    """
+    A program it needs that is not installed, such as Node.js.
+    """
+    installed: str | None = None
+    """
+    The version of it that is already here. Its settings are the fields' defaults (contract 1.213).
+    """
+    signature: str
+    """
+    What its signature amounts to: unknown is one nobody this computer trusts vouches for, and expired one whose certificate has ended since (contract 1.214). Known values: `none`, `unknown`, `signed`, `expired`; others may be added.
+    """
+    publisher: str | None = None
+    """
+    Who signed it, when signature is signed or expired (contract 1.214).
+    """
+    issuer: str | None = None
+    """
+    The authority that vouches for publisher (contract 1.214).
+    """
+    installed_publisher: str | None = None
+    """
+    Who signed the installed version, when this file isn't signed by them (contract 1.214).
+    """
+    installed_author: str | None = None
+    """
+    Who made that one, when it is someone else (contract 1.213).
+    """
+    new_network: list[str] | None = None
+    """
+    What of network the installed version didn't ask for (contract 1.213).
+    """
+    reaches: list[str] | None = None
+    """
+    What the installed version may reach, when the file doesn't say what it needs (contract 1.213).
+    """
+    sandbox: str
+    """
+    Whether it will run in a sandbox: missing is a computer that could and lacks bubblewrap (contract 1.211). Known values: `on`, `missing`, `off`; others may be added.
+    """
+    network: list[str] | None = None
+    """
+    What it asks to reach: hosts, * for any site, or a setting's label in braces. Left out when the file doesn't say (contract 1.211).
+    """
+    folders: list[MCPBundleFolder]
+    """
+    The folder and file settings it may use, by label (contract 1.211).
+    """
+
+
+class MCPToolResult(BaseModel):
+    """
+    What an MCP tool answered, as the Model Context Protocol has it.
+    """
+
+    model_config = ConfigDict(
+        extra='allow',
+        populate_by_name=True,
+    )
+    content: list[dict[str, Any]] | None = None
+    structured_content: Annotated[
+        dict[str, Any] | None, Field(alias='structuredContent')
+    ] = None
+    is_error: Annotated[bool | None, Field(alias='isError')] = None
+
+
+class MCPResourceResult(BaseModel):
+    """
+    What an MCP resource holds, as the Model Context Protocol has it.
+    """
+
+    model_config = ConfigDict(
+        extra='allow',
+        populate_by_name=True,
+    )
+    contents: list[dict[str, Any]]
+
+
+class ToolPage(BaseModel):
+    """
+    A page a tool answered with, to show in a frame (#587, contract 1.216).
+    """
+
+    model_config = ConfigDict(
+        extra='allow',
+        populate_by_name=True,
+    )
+    id: str
+    source: str
+    tool: str
+    title: str
+    args: dict[str, Any]
+    """
+    The tool's arguments.
+    """
+    result: dict[str, Any]
+    """
+    Its answer, an MCP tool result.
+    """
+    frame: str
+    """
+    The page's address, good for ten minutes. It holds code from the source, so show it only in a frame with sandbox="allow-scripts allow-forms".
+    """
+    border: bool | None = None
+    """
+    Whether the page asks for a border; left out when it doesn't say.
+    """
+
+
+class PluginRules(BaseModel):
+    """
+    Which plugins, sources installed from an MCP bundle, may run on this computer. They bind Admins too (contract 1.215).
+    """
+
+    model_config = ConfigDict(
+        extra='allow',
+        populate_by_name=True,
+    )
+    mode: str
+    """
+    Known values: `any`, `listed`, `off`; others may be added.
+    """
+    allowed: list[str]
+    """
+    What may run while mode is listed: publishers of signed plugins, by name, and files, by their SHA-256.
+    """
+    fixed: bool | None = None
+    """
+    Set where Toskar is deployed, with TOSKAR_PLUGINS, so it can't be changed.
+    """
+    by: str | None = None
+    """
+    Who changed it last.
+    """
+    at: AwareDatetime | None = None
+
+
+class MCPServerPlugin(BaseModel):
+    """
+    Set for a source installed from an MCP bundle (contract 1.210).
+    """
+
+    model_config = ConfigDict(
+        extra='allow',
+        populate_by_name=True,
+    )
+    version: str
+    author: str | None = None
+    publisher: str | None = None
+    """
+    Who signed it, when an authority this computer trusts vouches for the name (contract 1.214).
+    """
+    blocked: str | None = None
+    """
+    The rules here don't let it run: listed is one that isn't on the list (contract 1.215). Known values: `off`, `listed`; others may be added.
+    """
+    sandboxed: bool
+    """
+    It runs in a sandbox (contract 1.211).
+    """
+    network: list[str]
+    """
+    All it may reach in the sandbox (contract 1.211).
+    """
+    listed: str | None = None
+    """
+    Its name in the directory, when it's there (contract 1.218).
+    """
+    newer: str | None = None
+    """
+    The version the directory has, when it's later than this one. Download it with POST /api/v1/mcp/directory/bundle (contract 1.218).
+    """
+
+
 class MCPServerEnvItem(BaseModel):
     """
     An environment variable or header; secret values show only their last four characters.
@@ -5227,6 +6910,15 @@ class MCPServerHeader(BaseModel):
     secret: bool
 
 
+class MCPServerEvent(BaseModel):
+    model_config = ConfigDict(
+        extra='allow',
+        populate_by_name=True,
+    )
+    name: str
+    description: str | None = None
+
+
 class MCPServerTool(BaseModel):
     """
     One of a source's tools.
@@ -5247,6 +6939,10 @@ class MCPServerTool(BaseModel):
     """
     changed: bool
     enabled: bool
+    page_only: bool | None = None
+    """
+    A tool only the source's own page uses, and never the model (#587, contract 1.216).
+    """
 
 
 class MCPServer(BaseModel):
@@ -5262,6 +6958,10 @@ class MCPServer(BaseModel):
     name: str
     description: str | None = None
     preset: str | None = None
+    plugin: MCPServerPlugin | None = None
+    """
+    Set for a source installed from an MCP bundle (contract 1.210).
+    """
     where: str
     """
     "local" for a program on this computer, "remote" for a web address.
@@ -5296,6 +6996,10 @@ class MCPServer(BaseModel):
     instructions: str | None = None
     has_resources: bool
     has_prompts: bool
+    events: list[MCPServerEvent] | None = None
+    """
+    What it can say happened, which an automation can wait for (#587, contract 1.212).
+    """
     tools: list[MCPServerTool]
     added_at: AwareDatetime
     checked_at: AwareDatetime | None = None
@@ -5383,6 +7087,10 @@ class NewsItem(BaseModel):
     """
     The catalog model it's about, so an Admin can install it.
     """
+    translated: bool | None = None
+    """
+    Set when title and summary are this computer's translation (contract 1.196).
+    """
 
 
 class News(BaseModel):
@@ -5410,6 +7118,10 @@ class News(BaseModel):
     stale: bool | None = None
     """
     Set when the news couldn't be read just now and the copy kept from before is shown.
+    """
+    translation: str | None = None
+    """
+    How translating into `language` goes: working, ask again for more; failed, the rest stays in English for now; done. Left out for English (contract 1.196). Known values: `working`, `failed`, `done`; others may be added.
     """
 
 
@@ -6802,6 +8514,10 @@ class MemoryList(BaseModel):
         populate_by_name=True,
     )
     memories: list[Memory]
+    everyone: list[Memory]
+    """
+    The memory for everyone, which only Admins change (#1364, contract 1.173).
+    """
     categories: list[str]
 
 
@@ -7141,6 +8857,56 @@ class OpenAIModel(BaseModel):
     """
     yggdrasil, within contract 1.x (#237)
     """
+    fill_in_the_middle: bool | None = None
+    """
+    true for a raw:<model> that takes a suffix on /v1/completions, for an editor's autocomplete (#1119, contract 1.172); left out otherwise
+    """
+
+
+class OpenAICompletionChoice(BaseModel):
+    model_config = ConfigDict(
+        extra='allow',
+        populate_by_name=True,
+    )
+    text: str
+    index: int
+    finish_reason: str | None = None
+    """
+    stop, or length at max_tokens
+    """
+
+
+class OpenAICompletionUsage(BaseModel):
+    model_config = ConfigDict(
+        extra='allow',
+        populate_by_name=True,
+    )
+    prompt_tokens: int | None = None
+    completion_tokens: int | None = None
+    total_tokens: int | None = None
+
+
+class OpenAICompletion(BaseModel):
+    """
+    An OpenAI text completion.
+    """
+
+    model_config = ConfigDict(
+        extra='allow',
+        populate_by_name=True,
+    )
+    id: str
+    object: str
+    """
+    Known values: `text_completion`; others may be added.
+    """
+    created: int
+    model: str
+    """
+    raw:<model id>, as asked
+    """
+    choices: list[OpenAICompletionChoice]
+    usage: OpenAICompletionUsage | None = None
 
 
 class OpenAIModelList(BaseModel):
@@ -7283,6 +9049,10 @@ class ModelFit(BaseModel):
     reason: str | None = None
     est_tok_per_sec: float | None = None
     tok_per_sec_measured: bool | None = None
+    tok_per_sec_people: int | None = None
+    """
+    How many people with similar hardware shared the speed `est_tok_per_sec` is the median of; left out when it is from elsewhere (contract 1.200, #964).
+    """
     runtime_memory_low_bytes: int | None = None
     """
     `runtime_memory_low_bytes` and RuntimeMemoryHighBytes are a conservative range for weights, KV cache, and runtime buffers. They are not the file size alone.
@@ -7569,6 +9339,112 @@ class Model(BaseModel):
     """
 
 
+class BenchmarkRequest(BaseModel):
+    model_config = ConfigDict(
+        extra='allow',
+        populate_by_name=True,
+    )
+    sweep: BenchmarkSweep | None = None
+    """
+    Also measure each model answering several requests at once (contract 1.167). With a sweep, no workload_ids means none, not all.
+    """
+    session: BenchmarkSession | None = None
+    """
+    Also measure each model through one long chat (contract 1.180). As with a sweep, no workload_ids means none.
+    """
+    guessing: bool | None = None
+    """
+    Also measure each model with guessing ahead (speculative decoding) on and off (contract 1.181). As with a sweep, no workload_ids means none.
+    """
+    offload: bool | None = None
+    """
+    Also measure each model with less and less of it on the graphics card (contract 1.182). As with a sweep, no workload_ids means none.
+    """
+    extras: bool | None = None
+    """
+    Also measure what Toskar's tools, and a picture, add to a question (contract 1.183). As with a sweep, no workload_ids means none.
+    """
+    answers: bool | None = None
+    """
+    Also count how many questions with one right answer each model gets right (contract 1.219). As with a sweep, no workload_ids means none.
+    """
+    together: bool | None = None
+    """
+    Also measure this computer and the paired ones that have the model, each alone and all together (contract 1.185). As with a sweep, no workload_ids means none.
+    """
+
+
+class BenchmarkAnswers(BaseModel):
+    """
+    How many questions with one right answer a model got right, without tools (contract 1.219).
+    """
+
+    model_config = ConfigDict(
+        extra='allow',
+        populate_by_name=True,
+    )
+    model_id: str
+    fingerprint: str | None = None
+    """
+    The setup it was measured with, in the job's fingerprints
+    """
+    right: int
+    of: int
+    """
+    How many it was asked; 0 when it wasn't measured
+    """
+    kinds: list[BenchmarkAnswerKind] | None = None
+    wrong: list[BenchmarkWrongAnswer] | None = None
+    seconds: float
+    """
+    How long all the answers took
+    """
+    reason: str | None = None
+    """
+    Why there is no count: `load` or `failed`
+    """
+    error: str | None = None
+
+
+class BenchmarkJob(BaseModel):
+    model_config = ConfigDict(
+        extra='allow',
+        populate_by_name=True,
+    )
+    points: list[BenchmarkPoint] | None = None
+    """
+    The sweep's results (contract 1.167)
+    """
+    turns: list[BenchmarkTurn] | None = None
+    """
+    The long chat's results, in order (contract 1.180). A chat that would pass the model's window has fewer than asked for.
+    """
+    guesses: list[BenchmarkGuess] | None = None
+    """
+    The speeds with guessing ahead on and off (contract 1.181)
+    """
+    offloads: list[BenchmarkOffload] | None = None
+    """
+    The speeds with less and less of a model on the graphics card, most first (contract 1.182)
+    """
+    extras: list[BenchmarkExtra] | None = None
+    """
+    The speeds with tools and pictures (contract 1.183)
+    """
+    answers: list[BenchmarkAnswers] | None = None
+    """
+    How many questions each model got right (contract 1.219)
+    """
+    together: list[BenchmarkTogether] | None = None
+    """
+    The speeds of each computer alone, and of all together (contract 1.185)
+    """
+    fingerprints: dict[str, BenchmarkFingerprint] | None = None
+    """
+    The setups its points and samples were measured with, by id (contract 1.167)
+    """
+
+
 class SharedChat(BaseModel):
     """
     What a share link shows.
@@ -7596,7 +9472,7 @@ class Error(BaseModel):
 
 class Project(BaseModel):
     """
-    Related chats kept together with what they share: instructions, files, a folder on the Toskar computer, a default profile and model, and a memory of their own (contract 1.87, #1136). It belongs to the person who made it.
+    Related chats kept together with what they share: instructions, files, a folder on the Toskar computer, a default profile and model, and a memory of their own (contract 1.87, #1136). It belongs to the person who made it, who may share it (#1364).
     """
 
     model_config = ConfigDict(
@@ -7636,6 +9512,44 @@ class Project(BaseModel):
     """
     The project's last activity: a change to it, or to one of its chats.
     """
+    access: str | None = None
+    """
+    What someone else's project is shared with the caller for; left out for their own (contract 1.174, #1364). Known values: `view`, `chat`; others may be added.
+    """
+    owner_name: str | None = None
+    """
+    Who made a project shared with the caller.
+    """
+    members: list[ProjectMember] | None = None
+    """
+    Who the project is shared with. Everyone in a shared project reads all its chats.
+    """
+
+
+class SharedList(BaseModel):
+    """
+    A list every Member can read and change (contract 1.175, #1364).
+    """
+
+    model_config = ConfigDict(
+        extra='allow',
+        populate_by_name=True,
+    )
+    id: str
+    name: str
+    shopping: bool
+    """
+    The built-in shopping list, which clients name in the App language and which can't be deleted.
+    """
+    can_delete: bool
+    """
+    True for the person who made it, and for an Admin.
+    """
+    items: list[SharedListItem]
+    """
+    Items still to do first, then what was checked off.
+    """
+    created_at: AwareDatetime
 
 
 class Swarm(BaseModel):
@@ -7753,6 +9667,14 @@ class MemoryLearning(BaseModel):
     )
     enabled: bool
     changes: list[MemoryChange]
+
+
+class LearnedServices(BaseModel):
+    model_config = ConfigDict(
+        extra='allow',
+        populate_by_name=True,
+    )
+    services: list[LearnedService]
 
 
 class NotificationDestinationInput(BaseModel):
@@ -8057,6 +9979,14 @@ class MessageMeta(BaseModel):
     """
     How long a reasoning model thought before it answered, and what it thought (#701, contract 1.43).
     """
+    pages: list[MessageMetaPage] | None = None
+    """
+    What plugins and tool sources show for their tools' answers, to open with GET /api/v1/conversations/{id}/pages/{page} (#587, contract 1.216).
+    """
+    private: MessageMetaPrivate | None = None
+    """
+    Marks a question and answer about the person's private notes (#453, contract 1.188). A chat keeps which they were, never what they say; the question's words aren't kept either.
+    """
 
 
 class ConversationsDeleted(BaseModel):
@@ -8070,6 +10000,19 @@ class ConversationsDeleted(BaseModel):
     )
     deleted: list[str]
     skipped: list[ConversationSkipped]
+
+
+class AccessRecordPage(BaseModel):
+    model_config = ConfigDict(
+        extra='allow',
+        populate_by_name=True,
+    )
+    on: bool
+    keep_days: int
+    by: str | None = None
+    at: AwareDatetime | None = None
+    next: int | None = None
+    entries: list[AccessEntry]
 
 
 class ChatAnswer(BaseModel):
@@ -8195,6 +10138,10 @@ class URLPreview(BaseModel):
     )
     model_id: str
     filename: str
+    format: str
+    """
+    Gguf, or mlx for a model in Apple's MLX format, whose Filename is its repository's name (#1709, contract 1.201).
+    """
     size_bytes: int | None = None
     """
     The model file's size, and ProjectorBytes its vision projector's, both from the repository; 0 when it didn't say.
@@ -8279,6 +10226,10 @@ class AutomationDetail(BaseModel):
     """
     Speaks each run's answer through a camera's speaker (#667, contract 1.110), such as a Reolink doorbell's, read by this computer's voice. The run is told its answer is spoken and answers NOTHING when nobody is there, and then nothing is said. Only an Admin or the Owner sets it. On update, one with no connector stops speaking.
     """
+    alert: AutomationDetailAlert | None = None
+    """
+    Tells about animals its one camera sees (#1508, contract 1.165). Needs a device trigger, the camera's motion: each change starts a look by a model on this computer, and only an animal in animals starts a run, with its picture. animals are bear, moose, mountain_lion, wolf, boar, deer, coyote, fox, raccoon, dog and cat, or any alone; an empty list is bear, moose and deer. Only an Admin or the Owner sets it.
+    """
     actions: list[AutomationDetailAction] | None = None
     """
     Calls the automation may make on its own (#586), such as Home Assistant's light.turn_on on light.porch. A call that matches one runs without asking, even in a run a trigger started; other calls that change things are skipped. Each argument listed must equal the call's, ignoring case; a Home Assistant action names its service and entity_id. At most 20. On update, an empty list removes them.
@@ -8308,6 +10259,12 @@ class AutomationDetail(BaseModel):
     `last_error_code` and LastErrorDetails are its stable code and values (#588).
     """
     last_error_details: dict[str, Any] | None = None
+    trigger_error: str | None = None
+    """
+    Why nothing can start it now, such as its plugin being turned off (#587, contract 1.212).
+    """
+    trigger_error_code: str | None = None
+    trigger_error_details: dict[str, Any] | None = None
     last_status: str | None = None
     """
     `last_status` and LastResult summarize the newest occurrence. List fills them.
@@ -8317,6 +10274,108 @@ class AutomationDetail(BaseModel):
     history_more: bool
     """
     `history_more` says older runs exist; GET /automations/{id}/runs pages them.
+    """
+
+
+class DashboardAutomations(BaseModel):
+    """
+    Everyone's automation runs in the range, and the asking person's own automations that run next or whose last run failed.
+    """
+
+    model_config = ConfigDict(
+        extra='allow',
+        populate_by_name=True,
+    )
+    runs: int
+    failed: int
+    next: list[DashboardAutomation]
+    failing: list[DashboardAutomation]
+
+
+class PrivateItem(BaseModel):
+    """
+    One of a person's own encrypted notes, checklists, or tables (#453, contract 1.188).
+    """
+
+    model_config = ConfigDict(
+        extra='allow',
+        populate_by_name=True,
+    )
+    id: str
+    kind: str
+    """
+    Known values: `note`, `checklist`, `table`; others may be added.
+    """
+    title: str
+    text: str | None = None
+    entries: list[PrivateEntry]
+    pinned: bool
+    tags: list[str]
+    """
+    The words its person sorts it by (contract 1.203).
+    """
+    rows: list[list[str]] | None = None
+    """
+    A table's rows, all as long as the first, which names the columns (contract 1.204).
+    """
+    created_at: AwareDatetime
+    updated_at: AwareDatetime
+
+
+class AnimalAlerts(BaseModel):
+    """
+    The cameras that can tell about animals they see (#1508, contract 1.165).
+    """
+
+    model_config = ConfigDict(
+        extra='allow',
+        populate_by_name=True,
+    )
+    cameras: list[AnimalCamera]
+    animals: list[str]
+    """
+    The animals an alert can be for, besides any
+    """
+    default: list[str]
+    """
+    The animals a new alert is for
+    """
+    model: AnimalModel | None = None
+
+
+class LastStop(BaseModel):
+    """
+    Whether Toskar stopped unexpectedly before this start.
+    """
+
+    model_config = ConfigDict(
+        extra='allow',
+        populate_by_name=True,
+    )
+    stop: UnexpectedStop | None = None
+
+
+class PluginDirectory(BaseModel):
+    """
+    One page of a search in the plugin directory (#587, contract 1.217).
+    """
+
+    model_config = ConfigDict(
+        extra='allow',
+        populate_by_name=True,
+    )
+    plugins: list[DirectoryPlugin]
+    total: int
+    """
+    How many match and run on this kind of computer
+    """
+    updated: str | None = None
+    """
+    When toskar.ai last wrote the list
+    """
+    stale: bool | None = None
+    """
+    The list couldn't be read just now; this is the kept copy
     """
 
 
@@ -8416,6 +10475,29 @@ class StoreShelf(BaseModel):
     What it's for. Known values: `picks`, `popular`, `top_rated`, `new`, `everyday`, `code`, `sees`, `small`, `tested`; others may be added.
     """
     models: list[StoreModel]
+
+
+class Dashboard(BaseModel):
+    """
+    What Toskar did over a range of days (#344, contract 1.187).
+    """
+
+    model_config = ConfigDict(
+        extra='allow',
+        populate_by_name=True,
+    )
+    range: str
+    """
+    Known values: `today`, `7d`, `30d`, `90d`; others may be added.
+    """
+    from_: Annotated[date_aliased, Field(alias='from')]
+    to: date_aliased
+    totals: DashboardTotals
+    before: DashboardTotals | None = None
+    days: list[DashboardDay]
+    models: list[DashboardModel]
+    apps: list[DashboardApp]
+    automations: DashboardAutomations
 
 
 class ModelStore(BaseModel):

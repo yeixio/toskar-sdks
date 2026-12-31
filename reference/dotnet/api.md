@@ -102,7 +102,7 @@ Task<M.TrainingMaterial> AddMaterialAsync(string id, M.AddMaterialRequest body, 
 
 Check a tool source connects and list its tools, then store it and add the tools
 
-Send a gallery entry ({"preset", "values"}), a spec ({"spec", "values"}), or a server from another app ({"import": {"app", "name"}}). redirect_base is the address the browser uses, for a sign-in. When the service needs a sign-in, the source is stored and sign_in_url is returned.
+Send a gallery entry ({"preset", "values"}), a spec ({"spec", "values"}), or a server from another app ({"import": {"app", "name"}}), or a bundle file's id ({"bundle", "values"}, contract 1.210). redirect_base is the address the browser uses, for a sign-in. When the service needs a sign-in, the source is stored and sign_in_url is returned.
 
 Parameters:
 
@@ -151,6 +151,35 @@ Parameters:
 Task<M.Project> AddProjectFileAsync(string id, M.AddProjectFileRequest body, CancellationToken cancellationToken = default)
 ```
 
+### AddReolinkCameraAsync(body)
+
+Connect a Reolink camera with an address of its own beside the connection's (#1476)
+
+Takes the same values as the connection. Its devices have its ID after the @, such as person@c1, or person@c1.4 for channel 4 when it's a hub. Admins only (contract 1.166).
+
+Parameters:
+
+- `body`: The request.
+
+```csharp
+Task<M.ConnectorStatus> AddReolinkCameraAsync(M.AddReolinkCameraRequest body, CancellationToken cancellationToken = default)
+```
+
+### AddSharedListItemAsync(id, body)
+
+Add to a shared list
+
+What is already on the list is returned instead, and what was checked off is put back.
+
+Parameters:
+
+- `id`: The id.
+- `body`: The request.
+
+```csharp
+Task<M.SharedListItem> AddSharedListItemAsync(string id, M.AddSharedListItemRequest body, CancellationToken cancellationToken = default)
+```
+
 ### AddWebAPIAsync(body)
 
 Add a web API as tools: an OpenAPI description, or a single request; Admin
@@ -161,6 +190,20 @@ Parameters:
 
 ```csharp
 Task<M.WebAPI> AddWebAPIAsync(M.WebAPIInput body, CancellationToken cancellationToken = default)
+```
+
+### AnswerMoveAsync(body)
+
+Allow or refuse the paired computer that asked to take over (Admin)
+
+Allowing gives that computer everything here, including every person's chats and the saved keys.
+
+Parameters:
+
+- `body`: The request.
+
+```csharp
+Task<M.MoveStatus> AnswerMoveAsync(M.MoveAnswer body, CancellationToken cancellationToken = default)
 ```
 
 ### AnthropicCountTokensAsync()
@@ -211,6 +254,22 @@ Parameters:
 
 ```csharp
 Task<List<M.BrowseModel>> BrowseModelsAsync(string? q = null, long? limit = null, CancellationToken cancellationToken = default)
+```
+
+### CallPageToolAsync(id, page, body)
+
+Run a tool for a page
+
+Only a tool of the page's own source, which the source lets its pages use (#587, contract 1.216). It has the permission it has in the chat, so this may wait for tool.requested to be answered; its events carry page, page_source and tool_name. Answers as the source did, an MCP tool result.
+
+Parameters:
+
+- `id`: The id.
+- `page`: The page.
+- `body`: The request.
+
+```csharp
+Task<M.MCPToolResult> CallPageToolAsync(string id, string page, M.CallPageToolRequest body, CancellationToken cancellationToken = default)
 ```
 
 ### CancelBenchmarkAsync(id)
@@ -408,6 +467,20 @@ Parameters:
 Task ClearCacheAsync(string name, CancellationToken cancellationToken = default)
 ```
 
+### CloseChatBrowserAsync(id)
+
+Stop the turn and close the chat's browser
+
+Forgets the page and its sign-ins (contract 1.177).
+
+Parameters:
+
+- `id`: The id.
+
+```csharp
+Task CloseChatBrowserAsync(string id, CancellationToken cancellationToken = default)
+```
+
 ### CompactConversationAsync(id)
 
 Compact a chat now (#342)
@@ -522,6 +595,21 @@ Parameters:
 Task<M.DiagnosticsBundle> CreateDiagnosticsAsync(M.CreateDiagnosticsRequest? body = null, CancellationToken cancellationToken = default)
 ```
 
+### CreateDraftedAutomationAsync(id, draftId)
+
+Create the automation an answer drafted, as it was drafted
+
+For the card under an answer with meta.automation (contract 1.185). The request can't change the draft, so a phone's key may make it. Creating it again returns the automation it already made.
+
+Parameters:
+
+- `id`: The id.
+- `draftId`: The draft's id, from the answer's meta.automation
+
+```csharp
+Task<M.Automation> CreateDraftedAutomationAsync(string id, string draftId, CancellationToken cancellationToken = default)
+```
+
 ### CreateExampleAIAsync()
 
 Create the example specialized AI
@@ -582,6 +670,18 @@ Parameters:
 Task<M.Portal> CreatePortalAsync(JsonObject body, CancellationToken cancellationToken = default)
 ```
 
+### CreatePrivateItemAsync(body)
+
+Keep a private note, checklist, or table (#453)
+
+Parameters:
+
+- `body`: The request.
+
+```csharp
+Task<M.PrivateItem> CreatePrivateItemAsync(M.PrivateItemInput body, CancellationToken cancellationToken = default)
+```
+
 ### CreateProfileAsync(body)
 
 Create a profile
@@ -604,6 +704,18 @@ Parameters:
 
 ```csharp
 Task<M.Project> CreateProjectAsync(M.ProjectInput body, CancellationToken cancellationToken = default)
+```
+
+### CreateSharedListAsync(body)
+
+Make a shared list
+
+Parameters:
+
+- `body`: The request.
+
+```csharp
+Task<M.SharedList> CreateSharedListAsync(M.CreateSharedListRequest body, CancellationToken cancellationToken = default)
 ```
 
 ### CreateTaskAsync(body)
@@ -847,6 +959,16 @@ Parameters:
 Task DeleteModelRatingAsync(string id, CancellationToken cancellationToken = default)
 ```
 
+### DeleteMovedModelsAsync()
+
+Delete the models left on the computer Toskar moved from (Admin)
+
+Deletes the model files the new computer copied, when they are still here as they were and no model installed here now uses them. Nothing else in the models folder is touched (contract 1.176,
+
+```csharp
+Task<M.MoveStatus> DeleteMovedModelsAsync(CancellationToken cancellationToken = default)
+```
+
 ### DeleteNotificationDestinationAsync(id)
 
 Remove a destination, its stored secret, and its waiting deliveries
@@ -871,6 +993,30 @@ Parameters:
 
 ```csharp
 Task DeletePortalAsync(string id, CancellationToken cancellationToken = default)
+```
+
+### DeletePrivateItemAsync(id)
+
+Delete a private item (#453)
+
+Parameters:
+
+- `id`: The id.
+
+```csharp
+Task DeletePrivateItemAsync(string id, CancellationToken cancellationToken = default)
+```
+
+### DeletePrivateItemsAsync(body)
+
+Delete several private items (#453)
+
+Parameters:
+
+- `body`: The request.
+
+```csharp
+Task<M.PrivateDeleted> DeletePrivateItemsAsync(M.DeletePrivateItemsRequest body, CancellationToken cancellationToken = default)
 ```
 
 ### DeleteProfileAsync(id)
@@ -906,6 +1052,20 @@ Delete run records now
 
 ```csharp
 Task DeleteRunRecordsAsync(CancellationToken cancellationToken = default)
+```
+
+### DeleteSharedListAsync(id)
+
+Delete a shared list and what is on it
+
+For the person who made it, and Admins.
+
+Parameters:
+
+- `id`: The id.
+
+```csharp
+Task DeleteSharedListAsync(string id, CancellationToken cancellationToken = default)
 ```
 
 ### DeleteSwarmAsync(id)
@@ -1025,6 +1185,16 @@ A device's own key disconnects it, as the apps do when the person removes this c
 
 ```csharp
 Task DisconnectThisDeviceAsync(CancellationToken cancellationToken = default)
+```
+
+### DismissLastStopAsync()
+
+Dismiss the last unexpected stop
+
+Forgets it, once it was reported or put away. Admins only (contract 1.171).
+
+```csharp
+Task DismissLastStopAsync(CancellationToken cancellationToken = default)
 ```
 
 ### DismissMemoryChangeAsync(id)
@@ -1160,10 +1330,42 @@ Task<M.ExportStatus> ExportStatusAsync(string id, string rev, CancellationToken 
 
 Models other local AI apps keep on this computer
 
-GGUF models LM Studio, Ollama (through its manifests), llama.cpp, and GPT4All already downloaded, to add with POST /api/v1/models/import without downloading them again. Only headers and Ollama's manifests are read; incomplete files and vision projectors are left out (#467). GGUF files put in Toskar's own models folder by hand that aren't models yet come first, as app toskar; one is always added in place (#763).
+GGUF models LM Studio, Ollama (through its manifests), llama.cpp, and GPT4All already downloaded, to add with POST /api/v1/models/import without downloading them again. Only headers and Ollama's manifests are read; incomplete files and vision projectors are left out (#467). GGUF files put in Toskar's own models folder by hand that aren't models yet come first, as app toskar; one is always added in place (#763). Models in Apple's MLX format are listed too, from the same folders and Hugging Face's cache, with why one can't run here as unsupported (#72, contract 1.169).
 
 ```csharp
 Task<M.FoundModels> FindModelsInOtherAppsAsync(CancellationToken cancellationToken = default)
+```
+
+### FinishMCPSignInAsync(body)
+
+Finish a sign-in with the address the browser ended on, from a browser on another computer (contract 1.168)
+
+Parameters:
+
+- `body`: The request.
+
+```csharp
+Task FinishMCPSignInAsync(M.FinishMCPSignInRequest? body = null, CancellationToken cancellationToken = default)
+```
+
+### ForgetLearnedServiceAsync(service)
+
+Forget what was learned about one service
+
+Parameters:
+
+- `service`: The service.
+
+```csharp
+Task ForgetLearnedServiceAsync(string service, CancellationToken cancellationToken = default)
+```
+
+### ForgetLearnedServicesAsync()
+
+Forget what was learned about every service
+
+```csharp
+Task ForgetLearnedServicesAsync(CancellationToken cancellationToken = default)
 ```
 
 ### ForgetOwnAvatarAsync()
@@ -1188,6 +1390,24 @@ AGPL corresponding-source offer
 
 ```csharp
 Task<M.SourceOffer> GetAboutAsync(CancellationToken cancellationToken = default)
+```
+
+### GetAccessRecordAsync(action, personId, before, limit, format)
+
+Who signed in, opened, changed, or deleted what, newest first (#232, contract 1.190)
+
+For Admins. on and keep_days are the record's settings, entries is a page of it, and next is the before that lists the entries after these. An entry has names and IDs, never what a chat or file says. Reading the record is an entry too.
+
+Parameters:
+
+- `action`: The action.
+- `personId`: The personId.
+- `before`: The before.
+- `limit`: Up to 500; 50 when it's left out
+- `format`: csv answers with the whole record as a file
+
+```csharp
+Task<M.AccessRecordPage> GetAccessRecordAsync(string? action = null, string? personId = null, long? before = null, long? limit = null, string? format = null, CancellationToken cancellationToken = default)
 ```
 
 ### GetAIAsync(id)
@@ -1264,7 +1484,21 @@ Parameters:
 - `id`: The id.
 
 ```csharp
-Task<JsonObject> GetBenchmarkAsync(string id, CancellationToken cancellationToken = default)
+Task<M.BenchmarkJob> GetBenchmarkAsync(string id, CancellationToken cancellationToken = default)
+```
+
+### GetCameraPictureAsync(device)
+
+What a Reolink camera sees now (#1476)
+
+Admins only (contract 1.166). The picture isn't kept.
+
+Parameters:
+
+- `device`: The device.
+
+```csharp
+Task<byte[]> GetCameraPictureAsync(string? device = null, CancellationToken cancellationToken = default)
 ```
 
 ### GetCapabilitiesAsync(ask)
@@ -1277,6 +1511,21 @@ Parameters:
 
 ```csharp
 Task<JsonNode?> GetCapabilitiesAsync(string? ask = null, CancellationToken cancellationToken = default)
+```
+
+### GetChatBrowserAsync(id, after)
+
+What the chat's browser shows, live
+
+For watching Toskar in its browser (contract 1.177, #1370). With after, the version last seen, it waits up to 20 seconds for something newer, so ask again and again to follow it. A picture comes only when it's newer than after.
+
+Parameters:
+
+- `id`: The id.
+- `after`: The after.
+
+```csharp
+Task<M.BrowserView> GetChatBrowserAsync(string id, long? after = null, CancellationToken cancellationToken = default)
 ```
 
 ### GetChatImportsAsync()
@@ -1343,6 +1592,20 @@ Parameters:
 
 ```csharp
 Task<M.ConversationSummary> GetConversationSummaryAsync(string id, CancellationToken cancellationToken = default)
+```
+
+### GetDashboardAsync(range)
+
+What Toskar did over a range of days (#344)
+
+Counts and speeds from the daily counts, never what was asked: requests by where they came from, how many stayed on the person's own computers, and the models, apps and automations behind them. Admins only (contract 1.187).
+
+Parameters:
+
+- `range`: How many days, today included; 30d when absent
+
+```csharp
+Task<M.Dashboard> GetDashboardAsync(string? range = null, CancellationToken cancellationToken = default)
 ```
 
 ### GetDependenciesAsync()
@@ -1461,6 +1724,16 @@ Parameters:
 Task<M.KnowledgeSource> GetKnowledgeSourceAsync(string id, CancellationToken cancellationToken = default)
 ```
 
+### GetLastStopAsync()
+
+Whether Toskar stopped unexpectedly before this start (#1661)
+
+stop has what the log said last, scrubbed as a report is: after a crash with its trace, or after something else ended Toskar, such as the system running out of memory. It's left out after a stop that was asked for, and when the computer itself restarted. On Windows only a crash is noticed. It stays until it's dismissed. Admins only (contract 1.171).
+
+```csharp
+Task<M.LastStop> GetLastStopAsync(CancellationToken cancellationToken = default)
+```
+
 ### GetLicenseAsync()
 
 Toskar Pro's trial or Unlock, as its desktop app last said
@@ -1552,6 +1825,14 @@ Parameters:
 Task<M.ModelRating> GetModelRatingAsync(string id, CancellationToken cancellationToken = default)
 ```
 
+### GetMoveAsync()
+
+This computer's part in moving Toskar to a new computer (Admin)
+
+```csharp
+Task<M.MoveStatus> GetMoveAsync(CancellationToken cancellationToken = default)
+```
+
 ### GetNetworkAsync()
 
 This computer's network, its Bifrost address and fingerprint, and the computers it trusts
@@ -1560,14 +1841,18 @@ This computer's network, its Bifrost address and fingerprint, and the computers 
 Task<M.NetworkStatus> GetNetworkAsync(CancellationToken cancellationToken = default)
 ```
 
-### GetNewsAsync()
+### GetNewsAsync(language)
 
 The AI news from toskar.ai
 
 New open models, runtime releases, and AI labs' announcements, a few lines each, from https://toskar.ai/news.json (#750). Read when asked, at most every six hours, and kept in the data folder so it shows offline; each read is listed in What left this computer as `news`. With the `ai_news` setting off, nothing is read and `enabled` is false. Members and Admins.
 
+Parameters:
+
+- `language`: The App language to show the news in, such as fr (contract 1.196). The main model on this computer translates the newest 30 items in the background; ask again while `translation` is working. A language the app doesn't have is English.
+
 ```csharp
-Task<M.News> GetNewsAsync(CancellationToken cancellationToken = default)
+Task<M.News> GetNewsAsync(string? language = null, CancellationToken cancellationToken = default)
 ```
 
 ### GetNextApiTLSAsync()
@@ -1632,6 +1917,20 @@ The sound voice chat, the phone, the car and the door play in place of the bubbl
 Task<byte[]> GetOwnThinkingSoundAsync(CancellationToken cancellationToken = default)
 ```
 
+### GetPageFrameAsync(token)
+
+What a page's frame loads
+
+The address in a ToolPage's frame, good for ten minutes (#587, contract 1.216). Needs no key, since a frame can't send one: the address is the proof. The page is its source's code. Its Content-Security-Policy gives it an origin of its own and lets it reach only the websites its source names, never Toskar.
+
+Parameters:
+
+- `token`: The token.
+
+```csharp
+Task<byte[]> GetPageFrameAsync(string token, CancellationToken cancellationToken = default)
+```
+
 ### GetPersonalizationAsync()
 
 How the person likes answers
@@ -1650,6 +1949,14 @@ Parameters:
 
 ```csharp
 Task<M.Person> GetPersonAsync(string id, CancellationToken cancellationToken = default)
+```
+
+### GetPluginRulesAsync()
+
+Which plugins may run on this computer (#587, contract 1.215)
+
+```csharp
+Task<M.PluginRules> GetPluginRulesAsync(CancellationToken cancellationToken = default)
 ```
 
 ### GetPortalAsync(id)
@@ -1700,6 +2007,28 @@ Run record retention and a 30-day summary of what left this computer
 Task GetPrivacyAsync(CancellationToken cancellationToken = default)
 ```
 
+### GetPrivateItemAsync(id)
+
+One private item (#453)
+
+Parameters:
+
+- `id`: The id.
+
+```csharp
+Task<M.PrivateItem> GetPrivateItemAsync(string id, CancellationToken cancellationToken = default)
+```
+
+### GetPrivateStatusAsync()
+
+Whether your private items are locked (#453)
+
+Private items are encrypted, and only their own person reads them, whatever anyone's role. Members and up, from a browser or a phone; a key made in API Access is refused with KEY_NOT_PRIVATE (contract 1.188).
+
+```csharp
+Task<M.PrivateStatus> GetPrivateStatusAsync(CancellationToken cancellationToken = default)
+```
+
 ### GetProfileAsync(id)
 
 One profile
@@ -1730,6 +2059,21 @@ Parameters:
 
 ```csharp
 Task<M.Project> GetProjectAsync(string id, CancellationToken cancellationToken = default)
+```
+
+### GetProjectChatAsync(id, chat)
+
+Read a chat in a project
+
+Its title and what was said, without files or steps. Only its own person can go on with it.
+
+Parameters:
+
+- `id`: The id.
+- `chat`: The chat.
+
+```csharp
+Task<M.ProjectChatView> GetProjectChatAsync(string id, string chat, CancellationToken cancellationToken = default)
 ```
 
 ### GetPromptCacheAsync(days)
@@ -1774,14 +2118,18 @@ enabled, port, address (a forwarded address, when set), listening (the address i
 Task GetRemoteAccessAsync(CancellationToken cancellationToken = default)
 ```
 
-### GetReportAsync()
+### GetReportAsync(lastStop)
 
 What a problem report sends, scrubbed
 
 Versions and the kind of computer, and for an Admin Core's last 40 warnings and errors. Email addresses, keys, tokens, home folder names, the computer's name, and internet addresses are taken out first. Members and paired devices may call it.
 
+Parameters:
+
+- `lastStop`: true for the log from before Toskar last stopped unexpectedly, with a crash's trace, in place of the latest warnings and errors (#1661, contract 1.171). Admins only.
+
 ```csharp
-Task<M.DiagnosticsReport> GetReportAsync(CancellationToken cancellationToken = default)
+Task<M.DiagnosticsReport> GetReportAsync(bool? lastStop = null, CancellationToken cancellationToken = default)
 ```
 
 ### GetRestoreStatusAsync()
@@ -1884,10 +2232,25 @@ Task<M.ToskarTask> GetTaskAsync(string id, CancellationToken cancellationToken =
 
 Who gets each connected source's tools (Admin)
 
-A source not listed is everyone's. Sources are webapi:<id> and mcp:<id>.
+A source not listed is everyone's. Sources are webapi:<id>, mcp:<id> and, for a knowledge source, knowledge:<id>.
 
 ```csharp
 Task<M.ToolAccessList> GetToolAccessAsync(CancellationToken cancellationToken = default)
+```
+
+### GetToolPageAsync(id, page)
+
+A page a tool answered with, to show in a frame
+
+One of a message's meta.pages (#587, contract 1.216). It holds the page's address and what its tool was asked and answered, which the page is told over MCP Apps (2026-01-26). The page is read from its source each time, so a source that's gone or can't start has none.
+
+Parameters:
+
+- `id`: The id.
+- `page`: The page.
+
+```csharp
+Task<M.ToolPage> GetToolPageAsync(string id, string page, CancellationToken cancellationToken = default)
 ```
 
 ### GetTopicAttemptsAsync(id, days)
@@ -1941,6 +2304,21 @@ What video generation has installed, the models on offer, and any setup in progr
 
 ```csharp
 Task<M.ImageSetup> GetVideoSetupAsync(CancellationToken cancellationToken = default)
+```
+
+### HandBackChatBrowserAsync(id, body)
+
+Hand the page back to Toskar
+
+Toskar reads the page again and goes on. It also answers browser.handover, the tool Toskar asks for help with (contract 1.177).
+
+Parameters:
+
+- `id`: The id.
+- `body`: The request.
+
+```csharp
+Task<M.BrowserView> HandBackChatBrowserAsync(string id, M.HandBackChatBrowserRequest? body = null, CancellationToken cancellationToken = default)
 ```
 
 ### ImportChatsAsync(body, preview, chats, projectId, projects)
@@ -2029,7 +2407,7 @@ Task<M.ModelInstall> InstallModelAsync(string id, M.InstallModelRequest? body = 
 
 ### InstallModelFromURLAsync(body, wait)
 
-Download a GGUF from a URL
+Download a GGUF from a URL, or an MLX model from its Hugging Face repository
 
 Parameters:
 
@@ -2091,12 +2469,36 @@ Models, settings, and this computer's identity stay.
 Task<M.LeaveResult> LeaveNetworkAsync(CancellationToken cancellationToken = default)
 ```
 
+### LeaveProjectAsync(id)
+
+Leave a project shared with the caller
+
+The caller's chats move out of it and stay theirs.
+
+Parameters:
+
+- `id`: The id.
+
+```csharp
+Task LeaveProjectAsync(string id, CancellationToken cancellationToken = default)
+```
+
 ### ListAIsAsync()
 
 Specialized AIs
 
 ```csharp
 Task<List<M.SpecializedAI>> ListAIsAsync(CancellationToken cancellationToken = default)
+```
+
+### ListAnimalAlertsAsync()
+
+The cameras that can tell about animals, and each one's alert (#1508)
+
+The connected cameras that say when they notice motion. An alert is an automation with an alert; model is the one that looks at the pictures. Admins only (contract 1.165).
+
+```csharp
+Task<M.AnimalAlerts> ListAnimalAlertsAsync(CancellationToken cancellationToken = default)
 ```
 
 ### ListAPIKeysAsync()
@@ -2134,7 +2536,7 @@ Task<List<M.Automation>> ListAutomationsAsync(CancellationToken cancellationToke
 List recent benchmark jobs
 
 ```csharp
-Task<List<JsonObject>> ListBenchmarksAsync(CancellationToken cancellationToken = default)
+Task<List<M.BenchmarkJob>> ListBenchmarksAsync(CancellationToken cancellationToken = default)
 ```
 
 ### ListBenchmarkWorkloadsAsync()
@@ -2151,6 +2553,16 @@ Caches with their declared policies and sizes
 
 ```csharp
 Task<List<M.CacheInfo>> ListCachesAsync(CancellationToken cancellationToken = default)
+```
+
+### ListCameraMotionsAsync()
+
+The connected cameras that turn, and how (#1476)
+
+Admins only (contract 1.166). A camera that doesn't answer is left out.
+
+```csharp
+Task<M.CameraMotions> ListCameraMotionsAsync(CancellationToken cancellationToken = default)
 ```
 
 ### ListComfyWorkflowsAsync()
@@ -2306,6 +2718,14 @@ Connected knowledge sources
 
 ```csharp
 Task<List<M.KnowledgeSource>> ListKnowledgeSourcesAsync(CancellationToken cancellationToken = default)
+```
+
+### ListLearnedServicesAsync()
+
+Which connected services the person uses for what, by their own words (#192, contract 1.195)
+
+```csharp
+Task<M.LearnedServices> ListLearnedServicesAsync(CancellationToken cancellationToken = default)
 ```
 
 ### ListLiveFiguresAsync()
@@ -2476,12 +2896,48 @@ Parameters:
 Task<List<M.Person>> ListPortalVisitorsAsync(string id, CancellationToken cancellationToken = default)
 ```
 
+### ListPrivateItemsAsync()
+
+Your private items, pinned first, then what changed last (#453)
+
+```csharp
+Task<List<M.PrivateItem>> ListPrivateItemsAsync(CancellationToken cancellationToken = default)
+```
+
 ### ListProfilesAsync()
 
 List AI profiles
 
 ```csharp
 Task<List<JsonObject>> ListProfilesAsync(CancellationToken cancellationToken = default)
+```
+
+### ListProjectChatsAsync(id)
+
+Every person's chats in a project
+
+Newest first, for anyone in the project (contract 1.174,
+
+Parameters:
+
+- `id`: The id.
+
+```csharp
+Task<List<M.ProjectChat>> ListProjectChatsAsync(string id, CancellationToken cancellationToken = default)
+```
+
+### ListProjectMembersAsync(id)
+
+Who a project can be shared with
+
+Every Member, Admin, and the Owner but the caller, with the access each has now, empty for none. For the person who made the project (contract 1.174,
+
+Parameters:
+
+- `id`: The id.
+
+```csharp
+Task<List<M.ProjectMember>> ListProjectMembersAsync(string id, CancellationToken cancellationToken = default)
 ```
 
 ### ListProjectsAsync()
@@ -2521,6 +2977,34 @@ Runtimes and whether each is installed
 
 ```csharp
 Task<List<M.RuntimeInfo>> ListRuntimesAsync(CancellationToken cancellationToken = default)
+```
+
+### ListSharedBenchmarksAsync()
+
+The benchmarks shared with the community from this computer
+
+Newest first, each with exactly what was sent (contract 1.194, #964). Admins only.
+
+```csharp
+Task<List<M.SharedBenchmark>> ListSharedBenchmarksAsync(CancellationToken cancellationToken = default)
+```
+
+### ListSharedChatsAsync()
+
+The caller's chats that are shared now, newest first (#1824, contract 1.221)
+
+```csharp
+Task<List<M.SharedChatLink>> ListSharedChatsAsync(CancellationToken cancellationToken = default)
+```
+
+### ListSharedListsAsync()
+
+The shared lists
+
+Every list with its items, the shopping list first. Every Member and up reads and changes all of them (contract 1.175,
+
+```csharp
+Task<List<M.SharedList>> ListSharedListsAsync(CancellationToken cancellationToken = default)
 ```
 
 ### ListSwarmsAsync(projectId)
@@ -2587,6 +3071,14 @@ Web APIs turned into tools, with their operations (#1139); Admin
 Task<M.WebAPIList> ListWebAPIsAsync(CancellationToken cancellationToken = default)
 ```
 
+### LockPrivateAsync()
+
+Lock your private items now, on every device (#453)
+
+```csharp
+Task<M.PrivateStatus> LockPrivateAsync(CancellationToken cancellationToken = default)
+```
+
 ### MakeAutomationHookAsync(id)
 
 Make a webhook trigger's link
@@ -2638,12 +3130,16 @@ Parameters:
 Task MarkOnTopicAsync(string id, string aid, CancellationToken cancellationToken = default)
 ```
 
-### McpGalleryAsync()
+### McpGalleryAsync(redirectBase)
 
 Gallery entries, with programs that are missing and sources already added
 
+Parameters:
+
+- `redirectBase`: The address the browser reaches Toskar at, for the redirect_uri of an entry whose sign-in needs an app of your own (contract 1.168)
+
 ```csharp
-Task McpGalleryAsync(CancellationToken cancellationToken = default)
+Task McpGalleryAsync(string? redirectBase = null, CancellationToken cancellationToken = default)
 ```
 
 ### McpImportCandidatesAsync()
@@ -2752,6 +3248,20 @@ Shelves of models: Hugging Face's rankings, left out what doesn't run here, and 
 
 ```csharp
 Task<M.ModelStore> ModelStoreAsync(CancellationToken cancellationToken = default)
+```
+
+### MoveCameraAsync(body)
+
+Turn a camera a step or to a saved position, save or remove a position, or have it follow what it sees (#1476)
+
+Admins only (contract 1.166). A step turns the camera for half a second, and always stops it.
+
+Parameters:
+
+- `body`: The request.
+
+```csharp
+Task MoveCameraAsync(M.CameraMoveInput body, CancellationToken cancellationToken = default)
 ```
 
 ### MoveSubscriptionAsync()
@@ -2873,7 +3383,7 @@ Task<JsonObject> OllamaPsAsync(CancellationToken cancellationToken = default)
 
 Ollama model management
 
-Ollama's API, for apps that offer only Ollama (#1356, contract 1.120). Keys and permissions are as on /v1/chat/completions, and errors are Ollama's {"error": message}. pull, push, create, copy, and delete answer 403: Toskar manages its models on its Models page.
+Ollama's API, for apps that offer only Ollama (#1356, contract 1.120). Keys and permissions are as on /v1/chat/completions, and errors are Ollama's {"error": message}. Downloads nothing: a name /api/tags lists answers status success, and any other answers 404, with the names to pick from in its error (#1463).
 
 ```csharp
 Task<JsonObject> OllamaPullAsync(CancellationToken cancellationToken = default)
@@ -2931,6 +3441,20 @@ Parameters:
 
 ```csharp
 Task<M.OpenAIChatCompletion> OpenaiChatCompletionsAsync(M.OpenaiChatCompletionsRequest body, CancellationToken cancellationToken = default)
+```
+
+### OpenaiCompletionsAsync(body)
+
+OpenAI-compatible text completions, for editors' autocomplete
+
+Goes on from the prompt with a model on this computer, with no chat template (#1119, contract 1.172). With a suffix, the model writes what belongs between prompt and suffix, when its entry in /v1/models has fill_in_the_middle. Always raw: model is raw:<model id>, and the key needs raw access, as on /v1/chat/completions. OpenAI's other sampling fields apply too.
+
+Parameters:
+
+- `body`: The request.
+
+```csharp
+Task<M.OpenAICompletion> OpenaiCompletionsAsync(M.OpenaiCompletionsRequest body, CancellationToken cancellationToken = default)
 ```
 
 ### OpenaiEmbeddingsAsync(body)
@@ -3195,6 +3719,20 @@ Parameters:
 Task<M.AutomationPreview> PreviewAutomationAsync(M.AutomationInput body, CancellationToken cancellationToken = default)
 ```
 
+### PreviewBenchmarkShareAsync(id)
+
+What sharing a finished benchmark would send, model by model
+
+Sends nothing (contract 1.194, #964). Admins only.
+
+Parameters:
+
+- `id`: The id.
+
+```csharp
+Task<List<M.BenchmarkShare>> PreviewBenchmarkShareAsync(string id, CancellationToken cancellationToken = default)
+```
+
 ### PreviewModelFromURLAsync(body)
 
 What a download from a URL would bring, without downloading it
@@ -3308,6 +3846,50 @@ Parameters:
 Task<M.SpokenText> ReadAloudAsync(M.ReadAloudRequest body, CancellationToken cancellationToken = default)
 ```
 
+### ReadListedPluginAsync(body, lang)
+
+Download a plugin of the directory and read it, without running it
+
+The file comes from its maker's GitHub release, and is kept only with the SHA-256 the registry lists. The answer is what POST /api/v1/mcp/bundles gives for a file, and it is added the same way. Admin (#587, contract 1.217).
+
+Parameters:
+
+- `body`: The request.
+- `lang`: The language to describe it in, such as pt-BR, when the file has a translation near it (contract 1.222)
+
+```csharp
+Task<M.MCPBundle> ReadListedPluginAsync(M.ReadListedPluginRequest body, string? lang = null, CancellationToken cancellationToken = default)
+```
+
+### ReadMCPBundleAsync(body, lang)
+
+Read an MCP bundle (.mcpb), without running it
+
+The body is the file, up to 512 MB. The answer says what it is, the settings to ask for, and the id to add it with, POST /api/v1/mcp/servers. It is kept for an hour. Admin (#587, contract 1.210).
+
+Parameters:
+
+- `body`: The request.
+- `lang`: The language to describe it in, such as pt-BR, when the file has a translation near it (contract 1.222)
+
+```csharp
+Task<M.MCPBundle> ReadMCPBundleAsync(byte[] body, string? lang = null, CancellationToken cancellationToken = default)
+```
+
+### ReadPageResourceAsync(id, page, body)
+
+Read a resource of a page's source for it
+
+Parameters:
+
+- `id`: The id.
+- `page`: The page.
+- `body`: The request.
+
+```csharp
+Task<M.MCPResourceResult> ReadPageResourceAsync(string id, string page, M.ReadPageResourceRequest body, CancellationToken cancellationToken = default)
+```
+
 ### ReceivePairingOfferAsync(body)
 
 Receive a pairing offer from another computer
@@ -3390,6 +3972,18 @@ Deletes its program and model; the voices made are kept and read in their langua
 Task<M.VoiceSettings> RemoveCloningAsync(CancellationToken cancellationToken = default)
 ```
 
+### RemoveDoneSharedListItemsAsync(id)
+
+Remove every checked-off item for good
+
+Parameters:
+
+- `id`: The id.
+
+```csharp
+Task RemoveDoneSharedListItemsAsync(string id, CancellationToken cancellationToken = default)
+```
+
 ### RemoveImageModelAsync(id)
 
 Delete an installed image model to free its space
@@ -3469,6 +4063,14 @@ Parameters:
 Task RemovePortalVisitorAsync(string id, string vid, CancellationToken cancellationToken = default)
 ```
 
+### RemovePrivatePassphraseAsync()
+
+Keep your private items without a passphrase (#453)
+
+```csharp
+Task<M.PrivateStatus> RemovePrivatePassphraseAsync(CancellationToken cancellationToken = default)
+```
+
 ### RemoveProjectFileAsync(id, name)
 
 Remove a file from a project
@@ -3480,6 +4082,31 @@ Parameters:
 
 ```csharp
 Task RemoveProjectFileAsync(string id, string name, CancellationToken cancellationToken = default)
+```
+
+### RemoveReolinkCameraAsync(camera)
+
+Remove a camera beside the connection's (#1476)
+
+Parameters:
+
+- `camera`: The camera.
+
+```csharp
+Task<M.ConnectorStatus> RemoveReolinkCameraAsync(string camera, CancellationToken cancellationToken = default)
+```
+
+### RemoveSharedListItemAsync(id, item)
+
+Remove an item for good
+
+Parameters:
+
+- `id`: The id.
+- `item`: The item.
+
+```csharp
+Task RemoveSharedListItemAsync(string id, string item, CancellationToken cancellationToken = default)
 ```
 
 ### RemoveVideoModelAsync(id)
@@ -3734,6 +4361,36 @@ Parameters:
 Task<List<M.KnowledgeHit>> SearchKnowledgeAsync(M.SearchKnowledgeRequest body, CancellationToken cancellationToken = default)
 ```
 
+### SearchPluginDirectoryAsync(q, offset)
+
+Search the plugins of the Official MCP Registry (#587, contract 1.217)
+
+From the list toskar.ai makes of the registry once a day, read when this is asked and the copy kept here is over 12 hours old. Only plugins with a file for this kind of computer, 30 at a time, reviewed and most downloaded first. Admin.
+
+Parameters:
+
+- `q`: Words that must all be in its name, title, or description
+- `offset`: The offset.
+
+```csharp
+Task<M.PluginDirectory> SearchPluginDirectoryAsync(string? q = null, long? offset = null, CancellationToken cancellationToken = default)
+```
+
+### SendChatBrowserInputAsync(id, body)
+
+Click and type on a page taken over
+
+In order, on the page itself. What is typed is neither kept nor logged (contract 1.177).
+
+Parameters:
+
+- `id`: The id.
+- `body`: The request.
+
+```csharp
+Task SendChatBrowserInputAsync(string id, M.BrowserInputRequest? body = null, CancellationToken cancellationToken = default)
+```
+
 ### SendClientToolResultAsync(body)
 
 Send the result of one of the app's own tools
@@ -3752,10 +4409,36 @@ Task<M.ClientToolAnswered> SendClientToolResultAsync(M.ClientToolResult body, Ca
 
 Send a problem report to Toskar (#588)
 
-Body {product (core, the default, or apps), app, where, code, error, note, email, details}. Core scrubs the error and note as it scrubs its own report, adds that report when details is true, and sends it to Toskar's report service (https://toskar.ai/api/report, or TOSKAR_REPORT_URL), which files it as an issue in a private repository, grouped with others for the same error and version. A reply address goes to the Toskar team by email, never into the issue. Answers {status: created or added, number}. Each one is listed in What left this computer as problem_report. Members and paired devices may send. 400 REPORT_INVALID; 403 REPORTS_OFF while problem_reports is off (the default); 429 REPORT_RATE_LIMITED; 502 REPORTS_UNAVAILABLE when the service can't be reached or isn't set up, for the client to send by email instead (contract 1.40).
+Body {product (core, the default, or apps), app, where, code, error, note, email, details, last_stop}. Core scrubs the error and note as it scrubs its own report, adds that report when details is true, and sends it to Toskar's report service (https://toskar.ai/api/report, or TOSKAR_REPORT_URL), which files it as an issue in a private repository, grouped with others for the same error and version. A reply address goes to the Toskar team by email, never into the issue. Answers {status: created or added, number}. Each one is listed in What left this computer as problem_report. Members and paired devices may send. 400 REPORT_INVALID; 403 REPORTS_OFF while problem_reports is off (the default); 429 REPORT_RATE_LIMITED; 502 REPORTS_UNAVAILABLE when the service can't be reached or isn't set up, for the client to send by email instead (contract 1.40).
 
 ```csharp
 Task SendReportAsync(CancellationToken cancellationToken = default)
+```
+
+### SetAccessRecordAsync(body)
+
+Turn the access record on or off, and set how long it's kept (contract 1.190)
+
+Parameters:
+
+- `body`: The request.
+
+```csharp
+Task SetAccessRecordAsync(M.SetAccessRecordRequest body, CancellationToken cancellationToken = default)
+```
+
+### SetAnimalAlertAsync(body)
+
+Turn a camera's animal alert on or off, and set its animals (#1508)
+
+Turning one on also starts downloading a model that can see pictures when none is installed and one fits. Turning it off keeps the automation, paused. Admins only (contract 1.165).
+
+Parameters:
+
+- `body`: The request.
+
+```csharp
+Task<M.AnimalAlerts> SetAnimalAlertAsync(M.AnimalAlertSet body, CancellationToken cancellationToken = default)
 ```
 
 ### SetAPIKeyPermissionsAsync(id, body)
@@ -3929,6 +4612,20 @@ Parameters:
 Task<JsonObject> SetMyPreferencesAsync(M.SetMyPreferencesRequest body, CancellationToken cancellationToken = default)
 ```
 
+### SetNothingLeavesAsync(body)
+
+Turn "Nothing leaves this computer" on or off, and set the addresses still allowed (#232, contract 1.189)
+
+While it's on, Toskar connects to no other computer but the allowed ones: names, IP addresses, and ranges such as 192.168.1.0/24. What was refused fails with NOTHING_LEAVES. GET /api/v1/privacy returns it as nothing_leaves, and GET /api/v1/settings whether it's on.
+
+Parameters:
+
+- `body`: The request.
+
+```csharp
+Task SetNothingLeavesAsync(M.SetNothingLeavesRequest body, CancellationToken cancellationToken = default)
+```
+
 ### SetOwnAvatarAsync(body)
 
 Keep your own voice chat avatar
@@ -3997,6 +4694,32 @@ Parameters:
 
 ```csharp
 Task<M.Person> SetPersonProfilesAsync(string id, M.SetPersonProfilesRequest body, CancellationToken cancellationToken = default)
+```
+
+### SetPluginRulesAsync(body)
+
+Turn plugins off, or allow only listed ones (#587, contract 1.215)
+
+Installed plugins the rules don't allow stop at once and stay installed. Admin.
+
+Parameters:
+
+- `body`: The request.
+
+```csharp
+Task<M.PluginRules> SetPluginRulesAsync(M.SetPluginRulesRequest body, CancellationToken cancellationToken = default)
+```
+
+### SetPrivatePassphraseAsync(body)
+
+Lock your private items with a passphrase, or change it (#453)
+
+Parameters:
+
+- `body`: The request.
+
+```csharp
+Task<M.PrivateRecovery> SetPrivatePassphraseAsync(M.SetPrivatePassphraseRequest body, CancellationToken cancellationToken = default)
 ```
 
 ### SetQuietHoursAsync(body)
@@ -4120,7 +4843,22 @@ Parameters:
 Task<M.Feature> SetUpFeatureAsync(string id, CancellationToken cancellationToken = default)
 ```
 
-### ShareChatAsync(id)
+### ShareBenchmarkAsync(id, body)
+
+Share a finished benchmark's speeds with the community
+
+Sends exactly what the preview says and a random rating ID to the ratings service, and answers as the preview does. Sharing the same model and setup again replaces what was shared. The share_benchmarks setting does this for every benchmark that finishes. Admins only (contract 1.194, #964).
+
+Parameters:
+
+- `id`: The id.
+- `body`: The request.
+
+```csharp
+Task<List<M.BenchmarkShare>> ShareBenchmarkAsync(string id, M.ShareBenchmarkRequest? body = null, CancellationToken cancellationToken = default)
+```
+
+### ShareChatAsync(id, body)
 
 Share a chat as a read-only page on the network, or get the link it has (#1585)
 
@@ -4129,9 +4867,25 @@ Members and Visitors need the share_chats capability, off until an Admin allows 
 Parameters:
 
 - `id`: The id.
+- `body`: The request.
 
 ```csharp
-Task<M.ChatShare> ShareChatAsync(string id, CancellationToken cancellationToken = default)
+Task<M.ChatShare> ShareChatAsync(string id, M.ShareChatRequest? body = null, CancellationToken cancellationToken = default)
+```
+
+### ShareProjectAsync(id, body)
+
+Share a project
+
+Replaces who the project is shared with, for `view` or `chat`. Everyone in it reads all its chats. The chats of someone left out move out of it and stay theirs.
+
+Parameters:
+
+- `id`: The id.
+- `body`: The request.
+
+```csharp
+Task<M.Project> ShareProjectAsync(string id, M.ShareProjectRequest body, CancellationToken cancellationToken = default)
 ```
 
 ### ShowMessageVersionAsync(id, mid)
@@ -4227,7 +4981,7 @@ Parameters:
 - `body`: The request.
 
 ```csharp
-Task<JsonObject> StartBenchmarkAsync(JsonObject body, CancellationToken cancellationToken = default)
+Task<M.BenchmarkJob> StartBenchmarkAsync(M.BenchmarkRequest body, CancellationToken cancellationToken = default)
 ```
 
 ### StartDevicePairingAsync(body)
@@ -4275,6 +5029,20 @@ Parameters:
 Task<M.RunningModelView> StartModelAsync(string id, M.StartModelRequest? body = null, CancellationToken cancellationToken = default)
 ```
 
+### StartMoveAsync(body)
+
+Move a paired computer's Toskar here (Admin)
+
+Asks the paired computer, where an Admin has to allow it. This one then copies its models and data, and starts again as that computer's Toskar. What was here goes to a pre-restore folder. The other one sets its data aside and starts fresh. GET /move shows how far it is. While its data is handed over, the other one refuses every change with 503 MOVING (contract 1.176,
+
+Parameters:
+
+- `body`: The request.
+
+```csharp
+Task<M.MoveStatus> StartMoveAsync(M.MoveInput body, CancellationToken cancellationToken = default)
+```
+
 ### StartOIDCAsync(return)
 
 Go to the provider to sign in (#206)
@@ -4287,6 +5055,14 @@ Parameters:
 
 ```csharp
 Task StartOIDCAsync(string? @return = null, CancellationToken cancellationToken = default)
+```
+
+### StartPrivateOverAsync()
+
+Delete all your private items and their key, for a lost passphrase (#453)
+
+```csharp
+Task<M.PrivateStatus> StartPrivateOverAsync(CancellationToken cancellationToken = default)
 ```
 
 ### StartSubscriptionCheckoutAsync()
@@ -4375,6 +5151,14 @@ Parameters:
 Task<M.OK> StopModelAsync(string id, M.StopModelRequest? body = null, CancellationToken cancellationToken = default)
 ```
 
+### StopMoveAsync()
+
+Stop a move to this computer, or take back the permission for one from it (Admin)
+
+```csharp
+Task<M.MoveStatus> StopMoveAsync(CancellationToken cancellationToken = default)
+```
+
 ### StopSharingChatAsync(id)
 
 Switch a chat's share link off
@@ -4399,6 +5183,30 @@ Parameters:
 
 ```csharp
 Task<M.ChatStopped> StopSwarmAsync(string id, CancellationToken cancellationToken = default)
+```
+
+### TakeBackMoveAsync()
+
+Use this computer again after its Toskar moved (Admin)
+
+Puts the data that was set aside back and starts again with it. The computer it moved to keeps its copy.
+
+```csharp
+Task<M.MoveStatus> TakeBackMoveAsync(CancellationToken cancellationToken = default)
+```
+
+### TakeOverChatBrowserAsync(id)
+
+Take over the page
+
+Toskar finishes the step it is on, then waits until the page is handed back (contract 1.177).
+
+Parameters:
+
+- `id`: The id.
+
+```csharp
+Task<M.BrowserView> TakeOverChatBrowserAsync(string id, CancellationToken cancellationToken = default)
 ```
 
 ### TestNotificationDestinationAsync(id)
@@ -4535,6 +5343,18 @@ Parameters:
 Task UndoMemoryChangeAsync(string id, CancellationToken cancellationToken = default)
 ```
 
+### UnlockPrivateAsync(body)
+
+Unlock your private items with the passphrase or the recovery code (#453)
+
+Parameters:
+
+- `body`: The request.
+
+```csharp
+Task<M.PrivateStatus> UnlockPrivateAsync(M.UnlockPrivateRequest body, CancellationToken cancellationToken = default)
+```
+
 ### UnregisterPushAsync()
 
 Stop pushes to this device
@@ -4664,6 +5484,21 @@ Parameters:
 Task<M.Memory> UpdateMemoryAsync(string id, M.UpdateMemoryRequest body, CancellationToken cancellationToken = default)
 ```
 
+### UpdateNodeAsync(id, body)
+
+Change how a paired computer is used
+
+Sets whether Toskar wakes the computer over the network when it sleeps and only it has the model a chat needs (#1362, contract 1.164).
+
+Parameters:
+
+- `id`: The id.
+- `body`: The request.
+
+```csharp
+Task<JsonObject> UpdateNodeAsync(string id, M.UpdateNodeRequest body, CancellationToken cancellationToken = default)
+```
+
 ### UpdateNotificationDestinationAsync(id, body)
 
 Change a destination; an empty password keeps the stored one
@@ -4690,6 +5525,19 @@ Parameters:
 
 ```csharp
 Task<M.Portal> UpdatePortalAsync(string id, JsonObject body, CancellationToken cancellationToken = default)
+```
+
+### UpdatePrivateItemAsync(id, body)
+
+Replace a private item's contents (#453)
+
+Parameters:
+
+- `id`: The id.
+- `body`: The request.
+
+```csharp
+Task<M.PrivateItem> UpdatePrivateItemAsync(string id, M.PrivateItemInput body, CancellationToken cancellationToken = default)
 ```
 
 ### UpdateProfileAsync(id, body)
@@ -4720,6 +5568,19 @@ Parameters:
 Task<M.Project> UpdateProjectAsync(string id, M.ProjectInput body, CancellationToken cancellationToken = default)
 ```
 
+### UpdateReolinkCameraAsync(camera, body)
+
+Change a camera beside the connection's; a blank password keeps the stored one (#1476)
+
+Parameters:
+
+- `camera`: The camera.
+- `body`: The request.
+
+```csharp
+Task<M.ConnectorStatus> UpdateReolinkCameraAsync(string camera, M.UpdateReolinkCameraRequest body, CancellationToken cancellationToken = default)
+```
+
 ### UpdateSettingsAsync(body)
 
 Update settings
@@ -4730,6 +5591,20 @@ Parameters:
 
 ```csharp
 Task<JsonObject> UpdateSettingsAsync(JsonObject body, CancellationToken cancellationToken = default)
+```
+
+### UpdateSharedListItemAsync(id, item, body)
+
+Reword an item, check it off, or put it back
+
+Parameters:
+
+- `id`: The id.
+- `item`: The item.
+- `body`: The request.
+
+```csharp
+Task<M.SharedListItem> UpdateSharedListItemAsync(string id, string item, M.UpdateSharedListItemRequest body, CancellationToken cancellationToken = default)
 ```
 
 ### UpdateVoicePersonaAsync(id, body)
@@ -4786,6 +5661,21 @@ Parameters:
 Task<M.UploadedBackup> UploadBackupAsync(byte[] body, CancellationToken cancellationToken = default)
 ```
 
+### UseComfyWorkflowAsync(name, body)
+
+Use a ComfyUI workflow for new pictures or clips (Admin)
+
+The workflow then makes image.generate's pictures or video.generate's clips in place of the built-in engine, unless a profile chooses otherwise. Another workflow with that use loses it. Empty runs it only by name. The workflow must take a prompt.
+
+Parameters:
+
+- `name`: The name.
+- `body`: The request.
+
+```csharp
+Task<M.ComfyWorkflow> UseComfyWorkflowAsync(string name, M.UseComfyWorkflowRequest body, CancellationToken cancellationToken = default)
+```
+
 ### UseImageBuildAsync(body)
 
 Switch stable-diffusion.cpp to its CPU build, or back to its GPU build
@@ -4824,14 +5714,32 @@ Voices an Admin made from this computer's voices, each with a name, a language a
 Task<M.VoicePersonas> VoicePersonasAsync(CancellationToken cancellationToken = default)
 ```
 
-### VoiceRealtimeAsync()
+### VoiceRealtimeAsync(mouthShapes)
 
 Live voice mode, over a WebSocket (#795)
 
-Upgrades to a WebSocket that speaks a subset of OpenAI's Realtime protocol, one JSON event per text message (docs/voice.md; subprotocol realtime). Audio is pcm16, mono, 24 kHz, base64 in input_audio_buffer.append and response.audio.delta. The server finds the end of each turn (server_vad), transcribes it with Whisper, answers it in a chat of the caller's, and speaks the answer with Piper a sentence at a time; talking over an answer stops it. response.done's metadata.toskar_latency has stt_ms, llm_first_token_ms, first_audio_ms, and end_to_end_ms. Visitors and paired devices may use it, with the voice capability (contract 1.100). 426 WEBSOCKET_REQUIRED without an upgrade; 503 SPEECH_UNAVAILABLE when speech isn't set up.
+Upgrades to a WebSocket that speaks a subset of OpenAI's Realtime protocol, one JSON event per text message (docs/voice.md; subprotocol realtime). Audio is pcm16, mono, 24 kHz, base64 in input_audio_buffer.append and response.audio.delta. The server finds the end of each turn (server_vad), transcribes it with Whisper, answers it in a chat of the caller's, and speaks the answer with Piper a sentence at a time; talking over an answer stops it. response.done's metadata.toskar_latency has stt_ms, llm_first_token_ms, first_audio_ms, and end_to_end_ms. With mouth_shapes=1 in the query, or mouth_shapes true in session.update, each response.audio.delta has mouth, the shapes a voice avatar's mouth takes through its audio (contract 1.198). Visitors and paired devices may use it, with the voice capability (contract 1.100). 426 WEBSOCKET_REQUIRED without an upgrade; 503 SPEECH_UNAVAILABLE when speech isn't set up.
+
+Parameters:
+
+- `mouthShapes`: 1 adds mouth to each response.audio.delta: [{at_ms, shape}], where shape is closed, open, wide, round or teeth (contract 1.198)
 
 ```csharp
-Task VoiceRealtimeAsync(CancellationToken cancellationToken = default)
+Task VoiceRealtimeAsync(string? mouthShapes = null, CancellationToken cancellationToken = default)
+```
+
+### WakeNodeAsync(id)
+
+Wake a sleeping paired computer
+
+Sends a Wake-on-LAN packet for up to 90 seconds, until the computer answers; listNodes says when it's online. Admins may wake any computer, others one with wake_when_needed (#1362, contract 1.164).
+
+Parameters:
+
+- `id`: The id.
+
+```csharp
+Task WakeNodeAsync(string id, CancellationToken cancellationToken = default)
 ```
 
 ### WarmModelAsync(body)
@@ -4860,4 +5768,18 @@ Parameters:
 
 ```csharp
 Task WebAPISignInCallbackAsync(string? state = null, string? code = null, string? error = null, CancellationToken cancellationToken = default)
+```
+
+### WithdrawSharedBenchmarksAsync(model)
+
+Take back every shared benchmark of a model
+
+The ratings service deletes them (contract 1.194). Admins only.
+
+Parameters:
+
+- `model`: The model.
+
+```csharp
+Task WithdrawSharedBenchmarksAsync(string model, CancellationToken cancellationToken = default)
 ```

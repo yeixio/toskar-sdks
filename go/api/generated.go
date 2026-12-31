@@ -113,6 +113,30 @@ type Acceleration struct {
 	State *string `json:"state,omitempty"`
 }
 
+// AccessEntry defines model for AccessEntry.
+type AccessEntry struct {
+	Action   string    `json:"action"`
+	Address  *string   `json:"address,omitempty"`
+	At       time.Time `json:"at"`
+	Id       int       `json:"id"`
+	Person   *string   `json:"person,omitempty"`
+	PersonId *string   `json:"person_id,omitempty"`
+	Target   *string   `json:"target,omitempty"`
+
+	// Via session, api_key, or this_computer
+	Via *string `json:"via,omitempty"`
+}
+
+// AccessRecordPage defines model for AccessRecordPage.
+type AccessRecordPage struct {
+	At       *time.Time    `json:"at,omitempty"`
+	By       *string       `json:"by,omitempty"`
+	Entries  []AccessEntry `json:"entries"`
+	KeepDays int           `json:"keep_days"`
+	Next     *int          `json:"next,omitempty"`
+	On       bool          `json:"on"`
+}
+
 // ActivityEntry Something an Admin did to someone's account (#592).
 type ActivityEntry struct {
 	// Action Known values: `added`, `changed`, `disabled`, `enabled`, `deleted`, `password_set`, `link_made`, `key_revoked`, `device_revoked`; others may be added.
@@ -148,6 +172,49 @@ type AddedPerson struct {
 
 	// Person Someone who uses this computer (#206).
 	Person Person `json:"person"`
+}
+
+// AnimalAlertSet Turns a camera's alert on or off. Animals left out stay as they are, or are bear, moose and deer for a new alert.
+type AnimalAlertSet struct {
+	Animals   *[]string `json:"animals,omitempty"`
+	Connector string    `json:"connector"`
+	Device    string    `json:"device"`
+	Enabled   bool      `json:"enabled"`
+}
+
+// AnimalAlerts The cameras that can tell about animals they see (#1508, contract 1.165).
+type AnimalAlerts struct {
+	// Animals The animals an alert can be for, besides any
+	Animals []string       `json:"animals"`
+	Cameras []AnimalCamera `json:"cameras"`
+
+	// Default The animals a new alert is for
+	Default []string `json:"default"`
+
+	// Model The model that looks at the pictures. Absent with no cameras.
+	Model *AnimalModel `json:"model,omitempty"`
+}
+
+// AnimalCamera A camera that notices motion, and its alert.
+type AnimalCamera struct {
+	Animals []string `json:"animals"`
+
+	// AutomationId The alert's automation, once it has been turned on
+	AutomationId *string `json:"automation_id,omitempty"`
+	Connector    string  `json:"connector"`
+	Device       string  `json:"device"`
+	Enabled      bool    `json:"enabled"`
+	Name         string  `json:"name"`
+}
+
+// AnimalModel The model that looks at the pictures. Absent with no cameras.
+type AnimalModel struct {
+	Id        *string `json:"id,omitempty"`
+	Name      *string `json:"name,omitempty"`
+	SizeBytes *int64  `json:"size_bytes,omitempty"`
+
+	// State ready, missing (turning an alert on downloads it), downloading, or none, when no model that can see fits this computer Known values: `ready`, `missing`, `downloading`, `none`; others may be added.
+	State string `json:"state"`
 }
 
 // Artifact One stored file.
@@ -204,10 +271,18 @@ type Automation struct {
 		Tool string `json:"tool"`
 	} `json:"actions,omitempty"`
 
+	// Alert Tells about animals its one camera sees (#1508, contract 1.165). Needs a device trigger, the camera's motion: each change starts a look by a model on this computer, and only an animal in animals starts a run, with its picture. animals are bear, moose, mountain_lion, wolf, boar, deer, coyote, fox, raccoon, dog and cat, or any alone; an empty list is bear, moose and deer. Only an Admin or the Owner sets it.
+	Alert *struct {
+		Animals []string `json:"animals"`
+	} `json:"alert,omitempty"`
+
 	// Cameras The cameras looked at as each run starts (#667)
 	Cameras *[]struct {
 		Connector string `json:"connector"`
 		Device    string `json:"device"`
+
+		// Position The position saved in a Reolink camera that turns, where it points before its picture is taken (#1476, contract 1.166)
+		Position *int `json:"position,omitempty"`
 	} `json:"cameras,omitempty"`
 
 	// ConsecutiveFailures `consecutive_failures` counts terminal failures in a row. A success clears it.
@@ -288,16 +363,19 @@ type Automation struct {
 
 	// Trigger Run only when a page, feed, or folder changed, checked on the schedule.
 	Trigger *struct {
+		// Arguments What a tool source's event asks for, by its input_schema in GET /devices; 4 KB at most (#587, contract 1.212)
+		Arguments *map[string]interface{} `json:"arguments,omitempty"`
+
 		// AutomationId For after, the automation it runs after
 		AutomationId *string `json:"automation_id,omitempty"`
 
-		// Connector For device, the connected service whose device it watches (#586) Known values: `homeassistant`; others may be added.
+		// Connector For device, the connected service whose device it watches (#586) Known values: `homeassistant`, `reolink`, `frigate`, `sonarr`, `radarr`, `lidarr`, `jellyfin`, `plex`, `seerr`, `plugin`; others may be added.
 		Connector *string `json:"connector,omitempty"`
 
 		// CooldownSeconds For device, the seconds after a run during which changes start no other; 0 is 60
 		CooldownSeconds *int `json:"cooldown_seconds,omitempty"`
 
-		// Device For device, the device as that service names it, such as binary_sensor.front_door_visitor
+		// Device For device, the device as that service names it, such as binary_sensor.front_door_visitor, or Frigate's driveway/person (#1309, contract 1.186), or Sonarr's sonarr/ready, with downloading, failed, and problem, and Radarr's the same (#1309, contract 1.206), or Jellyfin's jellyfin/playing, which is on, paused, or off, and the same with an app's ID, such as jellyfin/playing/3f2a, or Seerr's seerr/request (#1309, contract 1.207), or Plex's plex/playing, as Jellyfin's (#1309, contract 1.208), or Lidarr's lidarr/ready and the rest, as Sonarr's (#1309, contract 1.209), or for plugin a tool source's ID and its event's name, such as weather-station/rain.started (#587, contract 1.212)
 		Device *string `json:"device,omitempty"`
 
 		// Kind Page (a web page's text changed), feed (an RSS or Atom feed has new posts), or folder (files in a folder, or one file, changed). Known values: `page`, `feed`, `folder`, `webhook`, `after`, `device`, ``; others may be added.
@@ -315,7 +393,12 @@ type Automation struct {
 		// When For after, each time that one succeeds (the default) or only when it notifies Known values: `succeeded`, `notified`; others may be added.
 		When *string `json:"when,omitempty"`
 	} `json:"trigger,omitempty"`
-	UpdatedAt time.Time `json:"updated_at"`
+
+	// TriggerError Why nothing can start it now, such as its plugin being turned off (#587, contract 1.212).
+	TriggerError        *string                 `json:"trigger_error,omitempty"`
+	TriggerErrorCode    *string                 `json:"trigger_error_code,omitempty"`
+	TriggerErrorDetails *map[string]interface{} `json:"trigger_error_details,omitempty"`
+	UpdatedAt           time.Time               `json:"updated_at"`
 }
 
 // AutomationDetail An automation and its newest runs, newest occurrence first.
@@ -329,10 +412,18 @@ type AutomationDetail struct {
 		Tool string `json:"tool"`
 	} `json:"actions,omitempty"`
 
+	// Alert Tells about animals its one camera sees (#1508, contract 1.165). Needs a device trigger, the camera's motion: each change starts a look by a model on this computer, and only an animal in animals starts a run, with its picture. animals are bear, moose, mountain_lion, wolf, boar, deer, coyote, fox, raccoon, dog and cat, or any alone; an empty list is bear, moose and deer. Only an Admin or the Owner sets it.
+	Alert *struct {
+		Animals []string `json:"animals"`
+	} `json:"alert,omitempty"`
+
 	// Cameras Looked at as each run starts (#667).
 	Cameras *[]struct {
 		Connector string `json:"connector"`
 		Device    string `json:"device"`
+
+		// Position The position saved in a Reolink camera that turns, where it points before its picture is taken (#1476, contract 1.166)
+		Position *int `json:"position,omitempty"`
 	} `json:"cameras,omitempty"`
 
 	// ConsecutiveFailures `consecutive_failures` counts terminal failures in a row. A success clears it.
@@ -411,6 +502,8 @@ type AutomationDetail struct {
 
 	// Trigger Trigger, when set, runs the automation only when what it watches changed, checked on the schedule (#204).
 	Trigger *struct {
+		Arguments *map[string]interface{} `json:"arguments,omitempty"`
+
 		// AutomationId The automation an after trigger follows, and When is succeeded (the default: each time it finishes well) or notified (only when it notified) (#204).
 		AutomationId *string `json:"automation_id,omitempty"`
 
@@ -428,7 +521,12 @@ type AutomationDetail struct {
 		Url  *string `json:"url,omitempty"`
 		When *string `json:"when,omitempty"`
 	} `json:"trigger,omitempty"`
-	UpdatedAt time.Time `json:"updated_at"`
+
+	// TriggerError Why nothing can start it now, such as its plugin being turned off (#587, contract 1.212).
+	TriggerError        *string                 `json:"trigger_error,omitempty"`
+	TriggerErrorCode    *string                 `json:"trigger_error_code,omitempty"`
+	TriggerErrorDetails *map[string]interface{} `json:"trigger_error_details,omitempty"`
+	UpdatedAt           time.Time               `json:"updated_at"`
 }
 
 // AutomationDraft An automation a chat drafted from a request. A client shows it and, when the person confirms, creates it with POST /api/v1/automations, passing ID as draft_id and the conversation as conversation_id; creating the same draft again returns that automation.
@@ -459,13 +557,21 @@ type AutomationInput struct {
 		Tool string `json:"tool"`
 	} `json:"actions,omitempty"`
 
+	// Alert Tells about animals its one camera sees (#1508, contract 1.165). Needs a device trigger, the camera's motion: each change starts a look by a model on this computer, and only an animal in animals starts a run, with its picture. animals are bear, moose, mountain_lion, wolf, boar, deer, coyote, fox, raccoon, dog and cat, or any alone; an empty list is bear, moose and deer. Only an Admin or the Owner sets it.
+	Alert *struct {
+		Animals []string `json:"animals"`
+	} `json:"alert,omitempty"`
+
 	// Cameras Cameras to look at as each run starts (#667). Their pictures, taken through the connected service, are shown to a model that can see. On update, an empty list stops looking.
 	Cameras *[]struct {
-		// Connector Known values: `homeassistant`, `reolink`; others may be added.
+		// Connector Known values: `homeassistant`, `reolink`, `frigate`; others may be added.
 		Connector string `json:"connector"`
 
-		// Device The camera as that service names it, such as Home Assistant's camera.driveway, or Reolink's camera, and camera@4 for the one on its hub's channel 4 (#1333)
+		// Device The camera as that service names it, such as Home Assistant's camera.driveway, or Reolink's camera, and camera@4 for the one on its hub's channel 4 (#1333), or Frigate's driveway (#1309, contract 1.186)
 		Device string `json:"device"`
+
+		// Position The position saved in a Reolink camera that turns, where it points before its picture is taken (#1476, contract 1.166)
+		Position *int `json:"position,omitempty"`
 	} `json:"cameras,omitempty"`
 
 	// ConversationId The chat the automation was made from, when it came from a chat's draft
@@ -520,16 +626,19 @@ type AutomationInput struct {
 
 	// Trigger Run only when a page, feed, or folder changed, checked on the schedule. On update, a trigger with no kind runs on the schedule again.
 	Trigger *struct {
+		// Arguments What a tool source's event asks for, by its input_schema in GET /devices; 4 KB at most (#587, contract 1.212)
+		Arguments *map[string]interface{} `json:"arguments,omitempty"`
+
 		// AutomationId For after, the automation it runs after
 		AutomationId *string `json:"automation_id,omitempty"`
 
-		// Connector For device, the connected service whose device it watches (#586) Known values: `homeassistant`; others may be added.
+		// Connector For device, the connected service whose device it watches (#586) Known values: `homeassistant`, `reolink`, `frigate`, `sonarr`, `radarr`, `lidarr`, `jellyfin`, `plex`, `seerr`, `plugin`; others may be added.
 		Connector *string `json:"connector,omitempty"`
 
 		// CooldownSeconds For device, the seconds after a run during which changes start no other; 0 is 60
 		CooldownSeconds *int `json:"cooldown_seconds,omitempty"`
 
-		// Device For device, the device as that service names it, such as binary_sensor.front_door_visitor
+		// Device For device, the device as that service names it, such as binary_sensor.front_door_visitor, or Frigate's driveway/person (#1309, contract 1.186), or Sonarr's sonarr/ready, with downloading, failed, and problem, and Radarr's the same (#1309, contract 1.206), or Jellyfin's jellyfin/playing, which is on, paused, or off, and the same with an app's ID, such as jellyfin/playing/3f2a, or Seerr's seerr/request (#1309, contract 1.207), or Plex's plex/playing, as Jellyfin's (#1309, contract 1.208), or Lidarr's lidarr/ready and the rest, as Sonarr's (#1309, contract 1.209), or for plugin a tool source's ID and its event's name, such as weather-station/rain.started (#587, contract 1.212)
 		Device *string `json:"device,omitempty"`
 
 		// Kind Page (a web page's text changed), feed (an RSS or Atom feed has new posts), or folder (files in a folder, or one file, changed). Known values: `page`, `feed`, `folder`, `webhook`, `after`, `device`, ``; others may be added.
@@ -584,10 +693,18 @@ type AutomationPreview struct {
 
 // AutomationRequest An automation read from a request.
 type AutomationRequest struct {
+	// Alert Animals to tell about, for a request about what a camera sees (#1508, contract 1.165)
+	Alert *struct {
+		Animals []string `json:"animals"`
+	} `json:"alert,omitempty"`
+
 	// Cameras The cameras it looks at as each run starts, read from the request (#1341)
 	Cameras *[]struct {
 		Connector string `json:"connector"`
 		Device    string `json:"device"`
+
+		// Position The position saved in a Reolink camera that turns, where it points before its picture is taken (#1476, contract 1.166)
+		Position *int `json:"position,omitempty"`
 	} `json:"cameras,omitempty"`
 	Name string `json:"name"`
 
@@ -617,10 +734,11 @@ type AutomationRequest struct {
 
 	// Trigger For a request that says it runs when something happens, such as the doorbell ringing (#1341, contract 1.115): the device that starts it
 	Trigger *struct {
-		AutomationId    *string `json:"automation_id,omitempty"`
-		Connector       *string `json:"connector,omitempty"`
-		CooldownSeconds *int    `json:"cooldown_seconds,omitempty"`
-		Device          *string `json:"device,omitempty"`
+		Arguments       *map[string]interface{} `json:"arguments,omitempty"`
+		AutomationId    *string                 `json:"automation_id,omitempty"`
+		Connector       *string                 `json:"connector,omitempty"`
+		CooldownSeconds *int                    `json:"cooldown_seconds,omitempty"`
+		Device          *string                 `json:"device,omitempty"`
 
 		// Kind Known values: `device`; others may be added.
 		Kind string  `json:"kind"`
@@ -665,8 +783,11 @@ type AutomationRunInfo struct {
 	NotifyDetail *string                 `json:"notify_detail,omitempty"`
 	NotifyValues *map[string]interface{} `json:"notify_values,omitempty"`
 	OccurrenceAt time.Time               `json:"occurrence_at"`
-	Result       *string                 `json:"result,omitempty"`
-	RetryAt      *time.Time              `json:"retry_at,omitempty"`
+
+	// PictureId The artifact with the picture its result is about, such as the animal a camera saw (#1508, contract 1.165).
+	PictureId *string    `json:"picture_id,omitempty"`
+	Result    *string    `json:"result,omitempty"`
+	RetryAt   *time.Time `json:"retry_at,omitempty"`
 
 	// SavedFile Where its result was saved, for an automation with a save folder (#204).
 	SavedFile *string    `json:"saved_file,omitempty"`
@@ -708,28 +829,471 @@ type BackupStatus struct {
 	Schedule string `json:"schedule"`
 }
 
+// BenchmarkAnswerKind The count for one kind of question (contract 1.219).
+type BenchmarkAnswerKind struct {
+	// Kind `math`, `logic`, `multihop` (putting facts together), or `trick`
+	Kind  string `json:"kind"`
+	Of    int    `json:"of"`
+	Right int    `json:"right"`
+}
+
+// BenchmarkAnswers How many questions with one right answer a model got right, without tools (contract 1.219).
+type BenchmarkAnswers struct {
+	Error *string `json:"error,omitempty"`
+
+	// Fingerprint The setup it was measured with, in the job's fingerprints
+	Fingerprint *string                `json:"fingerprint,omitempty"`
+	Kinds       *[]BenchmarkAnswerKind `json:"kinds,omitempty"`
+	ModelId     string                 `json:"model_id"`
+
+	// Of How many it was asked; 0 when it wasn't measured
+	Of int `json:"of"`
+
+	// Reason Why there is no count: `load` or `failed`
+	Reason *string `json:"reason,omitempty"`
+	Right  int     `json:"right"`
+
+	// Seconds How long all the answers took
+	Seconds float32                 `json:"seconds"`
+	Wrong   *[]BenchmarkWrongAnswer `json:"wrong,omitempty"`
+}
+
+// BenchmarkComputer One computer of a BenchmarkTogether (contract 1.185).
+type BenchmarkComputer struct {
+	// Answers How many of the questions it answered
+	Answers  int    `json:"answers"`
+	NodeId   string `json:"node_id"`
+	NodeName string `json:"node_name"`
+}
+
+// BenchmarkExtra How a model answers a question on its own, with tools, or with a picture (contract 1.183).
+type BenchmarkExtra struct {
+	Error *string `json:"error,omitempty"`
+
+	// Fingerprint The setup it was measured with, in the job's fingerprints
+	Fingerprint *string `json:"fingerprint,omitempty"`
+	ModelId     string  `json:"model_id"`
+
+	// NextWaitMs The wait after the chat's next message
+	NextWaitMs float32 `json:"next_wait_ms"`
+
+	// PromptTokens What the model read before its first answer
+	PromptTokens *int `json:"prompt_tokens,omitempty"`
+
+	// Reason Why there are no speeds: `no_tools` (the model can't call tools), `no_pictures` (it can't see pictures), `window`, `load`, `failed`, or `short`
+	Reason *string `json:"reason,omitempty"`
+
+	// TokPerSec What the answers were written at
+	TokPerSec float32 `json:"tok_per_sec"`
+
+	// WaitMs The wait for the first answer's first word, with nothing of it read before
+	WaitMs float32 `json:"wait_ms"`
+
+	// With `plain`, `tools` (what a chat tells the model about Toskar's tools), or `picture`; empty when the model wasn't measured
+	With *string `json:"with,omitempty"`
+}
+
+// BenchmarkFingerprint The setup a speed was measured with (contract 1.167). Two results compare only when their ids are the same.
+type BenchmarkFingerprint struct {
+	Adapters        *[]string `json:"adapters,omitempty"`
+	Arch            *string   `json:"arch,omitempty"`
+	Backend         *string   `json:"backend,omitempty"`
+	Devices         *[]string `json:"devices,omitempty"`
+	Id              string    `json:"id"`
+	LayersOffloaded *int      `json:"layers_offloaded,omitempty"`
+	LayersTotal     *int      `json:"layers_total,omitempty"`
+	MemoryBytes     *int      `json:"memory_bytes,omitempty"`
+	ModelBytes      *int      `json:"model_bytes,omitempty"`
+	ModelId         string    `json:"model_id"`
+	ModelSha256     *string   `json:"model_sha256,omitempty"`
+	Os              *string   `json:"os,omitempty"`
+	Processor       *string   `json:"processor,omitempty"`
+	Quantization    *string   `json:"quantization,omitempty"`
+	Runtime         *string   `json:"runtime,omitempty"`
+	RuntimeVersion  *string   `json:"runtime_version,omitempty"`
+	Slots           *int      `json:"slots,omitempty"`
+
+	// Speculation `off` when the model doesn't guess ahead, `draft` or `mtp` when a second model or its own prediction head guesses, or empty when it guesses from the chat alone
+	Speculation   *string `json:"speculation,omitempty"`
+	ToskarVersion *string `json:"toskar_version,omitempty"`
+
+	// Window The chat window of each slot
+	Window *int `json:"window,omitempty"`
+}
+
+// BenchmarkGuess A model's speed at one kind of writing, with guessing ahead on or off (contract 1.181).
+type BenchmarkGuess struct {
+	// DraftAccepted Guessed tokens it kept
+	DraftAccepted *int `json:"draft_accepted,omitempty"`
+
+	// DraftTokens Tokens it guessed
+	DraftTokens *int    `json:"draft_tokens,omitempty"`
+	Error       *string `json:"error,omitempty"`
+
+	// Fingerprint The setup it was measured with, in the job's fingerprints
+	Fingerprint *string `json:"fingerprint,omitempty"`
+
+	// Guessing Whether it guessed ahead
+	Guessing bool   `json:"guessing"`
+	ModelId  string `json:"model_id"`
+
+	// Reason Why there is no speed: `no_guessing` (the model doesn't guess ahead here), `window`, `load`, `failed`, or `short`
+	Reason *string `json:"reason,omitempty"`
+
+	// Task `new_text`, `edit_text` (a pasted letter, corrected), or `edit_code` (pasted code, changed); empty when the model wasn't measured
+	Task *string `json:"task,omitempty"`
+
+	// TokPerSec What the answers were written at
+	TokPerSec float32 `json:"tok_per_sec"`
+
+	// With What it guessed with: `draft` (a small second model), `mtp` (the model's own prediction head), or `chat` (text already in the chat)
+	With *string `json:"with,omitempty"`
+}
+
 // BenchmarkJob defines model for BenchmarkJob.
-type BenchmarkJob map[string]interface{}
+type BenchmarkJob struct {
+	// Answers How many questions each model got right (contract 1.219)
+	Answers *[]BenchmarkAnswers `json:"answers,omitempty"`
+
+	// Extras The speeds with tools and pictures (contract 1.183)
+	Extras *[]BenchmarkExtra `json:"extras,omitempty"`
+
+	// Fingerprints The setups its points and samples were measured with, by id (contract 1.167)
+	Fingerprints *map[string]BenchmarkFingerprint `json:"fingerprints,omitempty"`
+
+	// Guesses The speeds with guessing ahead on and off (contract 1.181)
+	Guesses *[]BenchmarkGuess `json:"guesses,omitempty"`
+
+	// Offloads The speeds with less and less of a model on the graphics card, most first (contract 1.182)
+	Offloads *[]BenchmarkOffload `json:"offloads,omitempty"`
+
+	// Points The sweep's results (contract 1.167)
+	Points *[]BenchmarkPoint `json:"points,omitempty"`
+
+	// Together The speeds of each computer alone, and of all together (contract 1.185)
+	Together *[]BenchmarkTogether `json:"together,omitempty"`
+
+	// Turns The long chat's results, in order (contract 1.180). A chat that would pass the model's window has fewer than asked for.
+	Turns                *[]BenchmarkTurn       `json:"turns,omitempty"`
+	AdditionalProperties map[string]interface{} `json:"-"`
+}
+
+// BenchmarkOffload A model's speed with part of it on the graphics card and the rest on the processor (contract 1.182).
+type BenchmarkOffload struct {
+	Error *string `json:"error,omitempty"`
+
+	// Fingerprint The setup it was measured with, in the job's fingerprints
+	Fingerprint *string `json:"fingerprint,omitempty"`
+
+	// GpuMemoryBytes What it takes on the card, when the runtime says
+	GpuMemoryBytes *int64 `json:"gpu_memory_bytes,omitempty"`
+
+	// Layers Layers on the card: as many as fit in the first result, none in the last
+	Layers int `json:"layers"`
+
+	// LayersTotal Layers the model has
+	LayersTotal *int   `json:"layers_total,omitempty"`
+	ModelId     string `json:"model_id"`
+
+	// PromptTokPerSec What prompts were read at
+	PromptTokPerSec float32 `json:"prompt_tok_per_sec"`
+
+	// Reason Why there are no speeds: `no_card` (the model doesn't run on a graphics card here, or can't be split), `window`, `load`, `failed`, or `short`
+	Reason *string `json:"reason,omitempty"`
+
+	// TokPerSec What answers were written at
+	TokPerSec float32 `json:"tok_per_sec"`
+
+	// WaitMs The wait for the first word
+	WaitMs float32 `json:"wait_ms"`
+}
+
+// BenchmarkPoint A model's speed with a number of requests at once and a prompt length (contract 1.167). Only the time when as many requests as the model takes at once are being written counts.
+type BenchmarkPoint struct {
+	// CardJoulesPerToken The energy the graphics cards took for each token written, reading the prompts included (contract 1.184)
+	CardJoulesPerToken *float32 `json:"card_joules_per_token,omitempty"`
+
+	// CardWatts What the graphics cards drew on average, idle draw included (contract 1.184); left out when none says
+	CardWatts   *float32 `json:"card_watts,omitempty"`
+	Concurrency int      `json:"concurrency"`
+	Error       *string  `json:"error,omitempty"`
+
+	// Fingerprint The setup it was measured with, in the job's fingerprints. Points with different ones aren't comparable.
+	Fingerprint *string `json:"fingerprint,omitempty"`
+
+	// MeasuredPromptTokens The length the model counted
+	MeasuredPromptTokens *int `json:"measured_prompt_tokens,omitempty"`
+
+	// MemoryBytes All the memory the model took, on the graphics card and beside it, when its runtime says (contract 1.197)
+	MemoryBytes *int64 `json:"memory_bytes,omitempty"`
+	ModelId     string `json:"model_id"`
+
+	// PromptTokPerSec What all prompts together were read at
+	PromptTokPerSec float32 `json:"prompt_tok_per_sec"`
+
+	// PromptTokens The length asked for
+	PromptTokens int `json:"prompt_tokens"`
+
+	// Reason Why there are no speeds: `window` (longer than the model's window), `load` (it didn't start with room for this), `failed` (a request failed), or `short` (the answers didn't overlap).
+	Reason   *string `json:"reason,omitempty"`
+	Requests *int    `json:"requests,omitempty"`
+
+	// Slots Requests the model took at once; more wait their turn
+	Slots *int `json:"slots,omitempty"`
+
+	// TokPerSec What all requests together were written at
+	TokPerSec float32 `json:"tok_per_sec"`
+
+	// UserTokPerSec What each request was written at
+	UserTokPerSec float32 `json:"user_tok_per_sec"`
+
+	// WaitMs The usual wait for the first word
+	WaitMs float32 `json:"wait_ms"`
+}
 
 // BenchmarkRequest defines model for BenchmarkRequest.
-type BenchmarkRequest map[string]interface{}
+type BenchmarkRequest struct {
+	// Answers Also count how many questions with one right answer each model gets right (contract 1.219). As with a sweep, no workload_ids means none.
+	Answers *bool `json:"answers,omitempty"`
+
+	// Extras Also measure what Toskar's tools, and a picture, add to a question (contract 1.183). As with a sweep, no workload_ids means none.
+	Extras *bool `json:"extras,omitempty"`
+
+	// Guessing Also measure each model with guessing ahead (speculative decoding) on and off (contract 1.181). As with a sweep, no workload_ids means none.
+	Guessing *bool `json:"guessing,omitempty"`
+
+	// Offload Also measure each model with less and less of it on the graphics card (contract 1.182). As with a sweep, no workload_ids means none.
+	Offload *bool `json:"offload,omitempty"`
+
+	// Session Also measure each model through one long chat (contract 1.180). As with a sweep, no workload_ids means none.
+	Session *BenchmarkSession `json:"session,omitempty"`
+
+	// Sweep Also measure each model answering several requests at once (contract 1.167). With a sweep, no workload_ids means none, not all.
+	Sweep *BenchmarkSweep `json:"sweep,omitempty"`
+
+	// Together Also measure this computer and the paired ones that have the model, each alone and all together (contract 1.185). As with a sweep, no workload_ids means none.
+	Together             *bool                  `json:"together,omitempty"`
+	AdditionalProperties map[string]interface{} `json:"-"`
+}
+
+// BenchmarkSends Exactly what sharing one model's benchmark sends, besides a random rating ID: numbers and fixed words, never what was asked or answered (contract 1.194, #964).
+type BenchmarkSends struct {
+	AppVersion  *string `json:"app_version,omitempty"`
+	Destination string  `json:"destination"`
+
+	// FileSha256 The model file's public checksum
+	FileSha256 *string `json:"file_sha256,omitempty"`
+
+	// Hardware A computer's class: never a name, serial, or address.
+	Hardware struct {
+		Architecture   string `json:"architecture"`
+		Family         string `json:"family"`
+		MemoryBucketGb string `json:"memory_bucket_gb"`
+		MemoryType     string `json:"memory_type"`
+		Platform       string `json:"platform"`
+		Vendor         string `json:"vendor"`
+	} `json:"hardware"`
+
+	// Model Which model a rating is about. Ratings of different formats, quantizations, runtimes, or backends are never combined.
+	Model struct {
+		Backend string `json:"backend"`
+		Format  string `json:"format"`
+
+		// Id The base model as a lower-case slug, the same whoever converted it
+		Id           string `json:"id"`
+		Quantization string `json:"quantization"`
+		Runtime      string `json:"runtime"`
+	} `json:"model"`
+	Results []struct {
+		Failures *int `json:"failures,omitempty"`
+
+		// MemoryMb The most memory the model took, in MiB (contract 1.197)
+		MemoryMb *int `json:"memory_mb,omitempty"`
+
+		// Offload How much of it was on the graphics card: all, some, or none
+		Offload string `json:"offload"`
+
+		// PromptBand How much the model read: 0-8k, 8-32k, 32-128k, or 128k+
+		PromptBand            string   `json:"prompt_band"`
+		PromptTokensPerSecond *float32 `json:"prompt_tokens_per_second,omitempty"`
+		Runs                  int      `json:"runs"`
+
+		// Speculation How it guessed ahead: none, draft, mtp, or chat
+		Speculation     string  `json:"speculation"`
+		TokensPerSecond float32 `json:"tokens_per_second"`
+		TtftMs          *int    `json:"ttft_ms,omitempty"`
+		WindowBand      *string `json:"window_band,omitempty"`
+
+		// Workload coding, writing, chat, reasoning, summarization, quick, long_prompt, or long_chat
+		Workload string `json:"workload"`
+	} `json:"results"`
+	RuntimeVersion *string `json:"runtime_version,omitempty"`
+}
+
+// BenchmarkSession One conversation that grows message by message (contract 1.180).
+type BenchmarkSession struct {
+	// Turns Messages the person sends; 24 when left out
+	Turns *int `json:"turns,omitempty"`
+}
+
+// BenchmarkShare What sharing a benchmark would send for one of its models, and whether that was done (contract 1.194).
+type BenchmarkShare struct {
+	ModelId   string  `json:"model_id"`
+	ModelName string  `json:"model_name"`
+	Reason    *string `json:"reason,omitempty"`
+
+	// Sends Exactly what sharing one model's benchmark sends, besides a random rating ID: numbers and fixed words, never what was asked or answered (contract 1.194, #964).
+	Sends *BenchmarkSends `json:"sends,omitempty"`
+
+	// Shareable False when its speeds can't be compared with others'; reason says why
+	Shareable bool `json:"shareable"`
+
+	// SharedAt When exactly these results were shared
+	SharedAt *time.Time `json:"shared_at,omitempty"`
+}
+
+// BenchmarkSweep Measures every number of requests at once with every prompt length (contract 1.167).
+type BenchmarkSweep struct {
+	// Concurrency Requests at once: 1, 2, 4, and 8 when empty.
+	Concurrency *[]int `json:"concurrency,omitempty"`
+
+	// PromptTokens About how long each prompt is: 512, 4096, and 16384 when empty.
+	PromptTokens *[]int `json:"prompt_tokens,omitempty"`
+}
+
+// BenchmarkTogether How fast computers with the same model answer a pile of questions, each computer one at a time (contract 1.185). The questions are shared out; the model isn't split.
+type BenchmarkTogether struct {
+	Answers int `json:"answers"`
+
+	// Computers One computer on its own, or all that answered together; empty when the model wasn't measured
+	Computers *[]BenchmarkComputer `json:"computers,omitempty"`
+	Error     *string              `json:"error,omitempty"`
+
+	// Fingerprint This computer's setup, in the job's fingerprints. The paired ones ran the model with their own settings.
+	Fingerprint *string `json:"fingerprint,omitempty"`
+	ModelId     string  `json:"model_id"`
+
+	// Reason Why there are no speeds: `no_others` (no paired computer that is on has the model), `load`, or `failed`
+	Reason *string `json:"reason,omitempty"`
+
+	// Seconds How long all the answers took, reading the questions included
+	Seconds float32 `json:"seconds"`
+
+	// TokPerSec All the answers' tokens over that time
+	TokPerSec float32 `json:"tok_per_sec"`
+}
+
+// BenchmarkTurn One message of a long chat (contract 1.180).
+type BenchmarkTurn struct {
+	// CachedTokens How many of them the model remembered instead of reading again, when the runtime says
+	CachedTokens *int    `json:"cached_tokens,omitempty"`
+	Error        *string `json:"error,omitempty"`
+
+	// Fingerprint The setup it was measured with, in the job's fingerprints
+	Fingerprint *string `json:"fingerprint,omitempty"`
+	ModelId     string  `json:"model_id"`
+
+	// PromptTokens The whole chat so far
+	PromptTokens int `json:"prompt_tokens"`
+
+	// Reason Why there are no speeds: `window`, `load`, `failed`, or `short`
+	Reason *string `json:"reason,omitempty"`
+
+	// TokPerSec What the answer was written at
+	TokPerSec float32 `json:"tok_per_sec"`
+
+	// Turn The message's place in the chat, from 1
+	Turn int `json:"turn"`
+
+	// WaitMs The wait for its first word
+	WaitMs float32 `json:"wait_ms"`
+}
 
 // BenchmarkWorkload defines model for BenchmarkWorkload.
 type BenchmarkWorkload map[string]interface{}
 
-// BrowseModel A Hugging Face browse-all hit (GGUF filtered).
+// BenchmarkWrongAnswer A question a model got wrong (contract 1.219).
+type BenchmarkWrongAnswer struct {
+	// Answer Its final answer; empty when it never got to one
+	Answer   string `json:"answer"`
+	Question string `json:"question"`
+
+	// Solution The right answer
+	Solution string `json:"solution"`
+}
+
+// BrowseModel A Hugging Face browse-all hit, a GGUF file or, on a Mac that runs them, a model in Apple's MLX format (#1709).
 type BrowseModel struct {
-	DisplayName string    `json:"display_name"`
-	Downloads   *int      `json:"downloads,omitempty"`
-	Filename    string    `json:"filename"`
-	Id          string    `json:"id"`
-	Parameters  *string   `json:"parameters,omitempty"`
-	RepoId      string    `json:"repo_id"`
-	SizeBytes   *int64    `json:"size_bytes,omitempty"`
-	SourceUrl   string    `json:"source_url"`
-	Summary     *string   `json:"summary,omitempty"`
-	Tags        *[]string `json:"tags,omitempty"`
-	Variant     *string   `json:"variant,omitempty"`
+	DisplayName string `json:"display_name"`
+	Downloads   *int   `json:"downloads,omitempty"`
+	Filename    string `json:"filename"`
+
+	// Format Mlx for a model in Apple's MLX format, whose SourceURL is its repository's page (#1709, contract 1.201); empty for a GGUF file.
+	Format     *string   `json:"format,omitempty"`
+	Id         string    `json:"id"`
+	Parameters *string   `json:"parameters,omitempty"`
+	RepoId     string    `json:"repo_id"`
+	SizeBytes  *int64    `json:"size_bytes,omitempty"`
+	SourceUrl  string    `json:"source_url"`
+	Summary    *string   `json:"summary,omitempty"`
+	Tags       *[]string `json:"tags,omitempty"`
+	Variant    *string   `json:"variant,omitempty"`
+}
+
+// BrowserInput One thing a person did on a page they took over (contract 1.177).
+type BrowserInput struct {
+	// Button Known values: `left`, `middle`, `right`; others may be added.
+	Button  *string  `json:"button,omitempty"`
+	Clicks  *int64   `json:"clicks,omitempty"`
+	Code    *string  `json:"code,omitempty"`
+	Dx      *float32 `json:"dx,omitempty"`
+	Dy      *float32 `json:"dy,omitempty"`
+	Key     *string  `json:"key,omitempty"`
+	KeyCode *int64   `json:"key_code,omitempty"`
+
+	// Modifiers Alt 1, Ctrl 2, Meta 4, and Shift 8, added up
+	Modifiers *int64 `json:"modifiers,omitempty"`
+
+	// Text What a key types
+	Text *string `json:"text,omitempty"`
+
+	// Type Known values: `move`, `down`, `up`, `wheel`, `keydown`, `keyup`, `text`, `back`, `reload`; others may be added.
+	Type string   `json:"type"`
+	X    *float32 `json:"x,omitempty"`
+	Y    *float32 `json:"y,omitempty"`
+}
+
+// BrowserInputRequest defines model for BrowserInputRequest.
+type BrowserInputRequest struct {
+	Events []BrowserInput `json:"events"`
+}
+
+// BrowserView What a chat's browser shows (contract 1.177,
+type BrowserView struct {
+	// Asked What Toskar asks the person to take over for
+	Asked *string `json:"asked,omitempty"`
+
+	// Doing What Toskar is doing there; left out between steps Known values: `opening`, `clicking`, `typing`, `reading`; others may be added.
+	Doing *string `json:"doing,omitempty"`
+
+	// Frame A JPEG picture of the page, when it's newer than after
+	Frame  *[]byte  `json:"frame,omitempty"`
+	Height *float32 `json:"height,omitempty"`
+	Open   bool     `json:"open"`
+
+	// TakenOver The person has the page and Toskar waits
+	TakenOver bool `json:"taken_over"`
+
+	// Target What it does it to: a site, or a button's text
+	Target *string `json:"target,omitempty"`
+	Title  *string `json:"title,omitempty"`
+	Url    *string `json:"url,omitempty"`
+
+	// Version Grows with each change
+	Version int64 `json:"version"`
+
+	// Width The page's width, which clicks are measured in
+	Width *float32 `json:"width,omitempty"`
 }
 
 // CacheInfo A cache's policy and stats, for listing.
@@ -761,6 +1325,54 @@ type CacheInfo struct {
 	Scope string `json:"scope"`
 	Ttl   string `json:"ttl"`
 	TtlNs int64  `json:"ttl_ns"`
+}
+
+// CameraMotion A camera that turns, and how it can (#1476, contract 1.166).
+type CameraMotion struct {
+	CanSave bool `json:"can_save"`
+
+	// Device Such as camera@4
+	Device string `json:"device"`
+
+	// Follows Whether it turns by itself after a person, animal or vehicle; missing for a camera that can't.
+	Follows *bool  `json:"follows,omitempty"`
+	Name    string `json:"name"`
+
+	// Pan Turns left and right
+	Pan bool `json:"pan"`
+
+	// Positions Those saved in the camera, by Toskar or the Reolink app
+	Positions []struct {
+		Id   int    `json:"id"`
+		Name string `json:"name"`
+	} `json:"positions"`
+
+	// Tilt Turns up and down
+	Tilt bool `json:"tilt"`
+	Zoom bool `json:"zoom"`
+}
+
+// CameraMotions defines model for CameraMotions.
+type CameraMotions struct {
+	Cameras []CameraMotion `json:"cameras"`
+}
+
+// CameraMoveInput One thing for a camera to do: send one of step, position, save, forget and follow (#1476, contract 1.166).
+type CameraMoveInput struct {
+	Device string `json:"device"`
+	Follow *bool  `json:"follow,omitempty"`
+
+	// Forget The saved position to remove
+	Forget *int `json:"forget,omitempty"`
+
+	// Position The saved position to turn to
+	Position *int `json:"position,omitempty"`
+
+	// Save The name to save where it points now as
+	Save *string `json:"save,omitempty"`
+
+	// Step Known values: `left`, `right`, `up`, `down`, `closer`, `wider`; others may be added.
+	Step *string `json:"step,omitempty"`
 }
 
 // Capabilities What someone may use (#589): each capability, on or off, so an app hides what they can't.
@@ -1037,6 +1649,9 @@ type ChatMatch struct {
 type ChatShare struct {
 	CreatedAt *time.Time `json:"created_at,omitempty"`
 
+	// ExpiresAt When the link stops by itself (contract 1.221); missing on one that lasts until it's switched off
+	ExpiresAt *time.Time `json:"expires_at,omitempty"`
+
 	// Path Where it opens on this computer, such as /s/<token>
 	Path *string `json:"path,omitempty"`
 
@@ -1194,6 +1809,9 @@ type ComfyWorkflow struct {
 	Inputs      ComfyWorkflowInputs `json:"inputs"`
 	Name        string              `json:"name"`
 	Nodes       int                 `json:"nodes"`
+
+	// UseFor What new ones are made with it; absent when it runs only by name Known values: `pictures`, `clips`; others may be added.
+	UseFor *string `json:"use_for,omitempty"`
 }
 
 // ComfyWorkflowInput defines model for ComfyWorkflowInput.
@@ -1250,7 +1868,17 @@ type CommunityRatings struct {
 
 // ConnectorStatus What may be shown about a service: never a secret value.
 type ConnectorStatus struct {
-	Account     *string    `json:"account,omitempty"`
+	Account *string `json:"account,omitempty"`
+
+	// Cameras Reolink cameras with an address of their own beside this connection's (#1476).
+	Cameras *[]struct {
+		Account string  `json:"account"`
+		Error   *string `json:"error,omitempty"`
+
+		// Id What its devices have after the @, such as c1 in camera@c1.
+		Id     string            `json:"id"`
+		Values map[string]string `json:"values"`
+	} `json:"cameras,omitempty"`
 	CheckedAt   *time.Time `json:"checked_at,omitempty"`
 	Connected   bool       `json:"connected"`
 	ConnectedAt *time.Time `json:"connected_at,omitempty"`
@@ -1273,7 +1901,7 @@ type ConnectorStatus struct {
 	Helper *struct {
 		CanInstall bool `json:"can_install"`
 
-		// Gateway Running, stopped (Toskar starts it when a visit needs it), or remote (another computer's, left to whoever runs it).
+		// Gateway Running, stopped (Toskar starts it when a visit needs it), remote (another computer's, left to whoever runs it), or unreachable (another computer's, and nothing answers there).
 		Gateway *string `json:"gateway,omitempty"`
 
 		// Latest The version Install puts in.
@@ -1416,6 +2044,85 @@ type CreatedDestination struct {
 	Secret      *string                 `json:"secret,omitempty"`
 }
 
+// Dashboard What Toskar did over a range of days (#344, contract 1.187).
+type Dashboard struct {
+	Apps []DashboardApp `json:"apps"`
+
+	// Automations Everyone's automation runs in the range, and the asking person's own automations that run next or whose last run failed.
+	Automations DashboardAutomations `json:"automations"`
+
+	// Before Counts over some days. online are the requests that sent something off the person's own computers, and external those a server outside Toskar answered. The averages are absent when nothing was measured.
+	Before *DashboardTotals   `json:"before,omitempty"`
+	Days   []DashboardDay     `json:"days"`
+	From   openapi_types.Date `json:"from"`
+	Models []DashboardModel   `json:"models"`
+
+	// Range Known values: `today`, `7d`, `30d`, `90d`; others may be added.
+	Range string             `json:"range"`
+	To    openapi_types.Date `json:"to"`
+
+	// Totals Counts over some days. online are the requests that sent something off the person's own computers, and external those a server outside Toskar answered. The averages are absent when nothing was measured.
+	Totals DashboardTotals `json:"totals"`
+}
+
+// DashboardApp How much an API key asked. name is absent for a key that is gone.
+type DashboardApp struct {
+	Id       string  `json:"id"`
+	Name     *string `json:"name,omitempty"`
+	Requests int     `json:"requests"`
+}
+
+// DashboardAutomation One automation, with why its last run failed.
+type DashboardAutomation struct {
+	Error        *string                 `json:"error,omitempty"`
+	ErrorCode    *string                 `json:"error_code,omitempty"`
+	ErrorDetails *map[string]interface{} `json:"error_details,omitempty"`
+	Id           string                  `json:"id"`
+	LastRunAt    *time.Time              `json:"last_run_at,omitempty"`
+	Name         string                  `json:"name"`
+	NextRunAt    *time.Time              `json:"next_run_at,omitempty"`
+}
+
+// DashboardAutomations Everyone's automation runs in the range, and the asking person's own automations that run next or whose last run failed.
+type DashboardAutomations struct {
+	Failed  int                   `json:"failed"`
+	Failing []DashboardAutomation `json:"failing"`
+	Next    []DashboardAutomation `json:"next"`
+	Runs    int                   `json:"runs"`
+}
+
+// DashboardDay One day's requests, by where they came from.
+type DashboardDay struct {
+	Apps             int                `json:"apps"`
+	Automations      int                `json:"automations"`
+	Chat             int                `json:"chat"`
+	CompletionTokens int                `json:"completion_tokens"`
+	Day              openapi_types.Date `json:"day"`
+	FirstTokenMs     *float32           `json:"first_token_ms,omitempty"`
+	Portals          int                `json:"portals"`
+	TokPerSec        *float32           `json:"tok_per_sec,omitempty"`
+}
+
+// DashboardModel How much a model was used.
+type DashboardModel struct {
+	CompletionTokens int      `json:"completion_tokens"`
+	Id               string   `json:"id"`
+	Name             string   `json:"name"`
+	Requests         int      `json:"requests"`
+	TokPerSec        *float32 `json:"tok_per_sec,omitempty"`
+}
+
+// DashboardTotals Counts over some days. online are the requests that sent something off the person's own computers, and external those a server outside Toskar answered. The averages are absent when nothing was measured.
+type DashboardTotals struct {
+	CompletionTokens int      `json:"completion_tokens"`
+	External         int      `json:"external"`
+	Failed           int      `json:"failed"`
+	FirstTokenMs     *float32 `json:"first_token_ms,omitempty"`
+	Online           int      `json:"online"`
+	Requests         int      `json:"requests"`
+	TokPerSec        *float32 `json:"tok_per_sec,omitempty"`
+}
+
 // DataMeaning What a word, column or code means in a data source.
 type DataMeaning struct {
 	CreatedAt time.Time `json:"created_at"`
@@ -1547,6 +2254,30 @@ type DiagnosticsReport struct {
 	Version  string    `json:"version"`
 }
 
+// DirectoryPlugin A plugin of the Official MCP Registry (#587, contract 1.217).
+type DirectoryPlugin struct {
+	Description string `json:"description"`
+
+	// Downloads How often its files were downloaded from GitHub, when known
+	Downloads *int `json:"downloads,omitempty"`
+
+	// Installed This version is installed here
+	Installed *bool `json:"installed,omitempty"`
+
+	// Name Its name in the registry, which checked who owns the part before the slash
+	Name string `json:"name"`
+
+	// Published The day this version was listed, such as 2026-12-23
+	Published  *string `json:"published,omitempty"`
+	Repository *string `json:"repository,omitempty"`
+
+	// Reviewed Toskar's makers looked at this version
+	Reviewed *bool   `json:"reviewed,omitempty"`
+	Title    string  `json:"title"`
+	Version  string  `json:"version"`
+	Website  *string `json:"website,omitempty"`
+}
+
 // EgressRecord One time data left this computer.
 type EgressRecord struct {
 	At             time.Time `json:"at"`
@@ -1608,13 +2339,16 @@ type Evaluation struct {
 // Event A structured Heimdall event.
 type Event struct {
 	// Contract The client contract the event is written in (§68).
-	Contract  string                  `json:"contract"`
-	Id        string                  `json:"id"`
-	NodeId    *string                 `json:"node_id,omitempty"`
-	Payload   *map[string]interface{} `json:"payload,omitempty"`
-	TaskId    *string                 `json:"task_id,omitempty"`
-	Timestamp time.Time               `json:"timestamp"`
-	Type      string                  `json:"type"`
+	Contract string                  `json:"contract"`
+	Id       string                  `json:"id"`
+	NodeId   *string                 `json:"node_id,omitempty"`
+	Payload  *map[string]interface{} `json:"payload,omitempty"`
+
+	// RequestId The HTTP request the event came from: the same as that answer's X-Request-Id header and request_id in daemon.log (contract 1.199)
+	RequestId *string   `json:"request_id,omitempty"`
+	TaskId    *string   `json:"task_id,omitempty"`
+	Timestamp time.Time `json:"timestamp"`
+	Type      string    `json:"type"`
 }
 
 // ExportStatus defines model for ExportStatus.
@@ -1736,11 +2470,14 @@ type FolderList struct {
 	Path   string  `json:"path"`
 }
 
-// FoundModel A GGUF model another local AI app already downloaded on this computer, which can be added without downloading it again (#467).
+// FoundModel A model another local AI app already downloaded on this computer, which can be added without downloading it again (#467).
 type FoundModel struct {
-	// App Lmstudio, ollama, llamacpp, or gpt4all; toskar is a file put in Toskar's own models folder by hand (#763).
+	// App Lmstudio, ollama, llamacpp, gpt4all, or huggingface, whose cache mlx-lm downloads to; toskar is a file put in Toskar's own models folder by hand (#763).
 	App          string  `json:"app"`
 	Architecture *string `json:"architecture,omitempty"`
+
+	// Format Gguf, or mlx for a model in Apple's format (#72, contract 1.169).
+	Format string `json:"format"`
 
 	// ModelId Set when the file is already a model here.
 	ModelId *string `json:"model_id,omitempty"`
@@ -1749,13 +2486,16 @@ type FoundModel struct {
 	Name       string  `json:"name"`
 	Parameters *string `json:"parameters,omitempty"`
 
-	// Path The file; an Ollama model is its blob, named by digest.
+	// Path The file, or an MLX model's folder; an Ollama model is its blob, named by digest.
 	Path string `json:"path"`
 
 	// Projector Its vision projector, when the app keeps one with it.
 	Projector    *string `json:"projector,omitempty"`
 	Quantization *string `json:"quantization,omitempty"`
 	SizeBytes    int64   `json:"size_bytes"`
+
+	// Unsupported Why the model can't run on this computer, as an error code: MLX_NEEDS_MAC, MLX_ARCHITECTURE, or MLX_SANDBOXED (contract 1.169). Missing when it can.
+	Unsupported *string `json:"unsupported,omitempty"`
 }
 
 // FoundModels Model files other apps on this computer have (#467).
@@ -2086,6 +2826,31 @@ type KnowledgeSource struct {
 	UpdatedAt time.Time `json:"updated_at"`
 }
 
+// LastStop Whether Toskar stopped unexpectedly before this start.
+type LastStop struct {
+	// Stop One unexpected stop. All its text is scrubbed.
+	Stop *UnexpectedStop `json:"stop,omitempty"`
+}
+
+// LearnedService A connected service and the words in the person's messages that go with it (#192). Their messages aren't kept for this.
+type LearnedService struct {
+	Name string `json:"name"`
+
+	// Service The service's id, the start of its tools' ids
+	Service string    `json:"service"`
+	UsedAt  time.Time `json:"used_at"`
+	Words   []struct {
+		// InUse It has gone with the service often enough that a message with it is offered the service's tools
+		InUse bool   `json:"in_use"`
+		Word  string `json:"word"`
+	} `json:"words"`
+}
+
+// LearnedServices defines model for LearnedServices.
+type LearnedServices struct {
+	Services []LearnedService `json:"services"`
+}
+
 // LeaveResult Says which computers were told this one left.
 type LeaveResult struct {
 	Left        []string `json:"left"`
@@ -2157,6 +2922,89 @@ type LogFile struct {
 	SizeBytes  int64     `json:"size_bytes"`
 }
 
+// MCPBundle What an MCP bundle's file says about itself, before anything of it runs (#587, contract 1.210).
+type MCPBundle struct {
+	Author *string `json:"author,omitempty"`
+
+	// Blocked The rules here don't let it be added: listed is one that isn't on the list. Its id is the fingerprint to list (contract 1.215). Known values: `off`, `listed`; others may be added.
+	Blocked     *string `json:"blocked,omitempty"`
+	Description *string `json:"description,omitempty"`
+
+	// Fields The settings it asks for, in the form's order.
+	Fields []struct {
+		Default *string `json:"default,omitempty"`
+		Help    *string `json:"help,omitempty"`
+
+		// Kept A secret the installed version has. Left blank it stays (contract 1.213).
+		Kept *bool  `json:"kept,omitempty"`
+		Key  string `json:"key"`
+
+		// Kind text, folder, file, folders (one per line), number, or switch ("true" when on).
+		Kind        *string `json:"kind,omitempty"`
+		Label       string  `json:"label"`
+		Optional    *bool   `json:"optional,omitempty"`
+		Placeholder *string `json:"placeholder,omitempty"`
+		Secret      *bool   `json:"secret,omitempty"`
+	} `json:"fields"`
+
+	// Folders The folder and file settings it may use, by label (contract 1.211).
+	Folders []struct {
+		Label string `json:"label"`
+
+		// New One the installed version didn't use, or only read (contract 1.213).
+		New   *bool `json:"new,omitempty"`
+		Write bool  `json:"write"`
+	} `json:"folders"`
+	Homepage *string `json:"homepage,omitempty"`
+
+	// Id The file's SHA-256. Give it as bundle to add the file.
+	Id string `json:"id"`
+
+	// Installed The version of it that is already here. Its settings are the fields' defaults (contract 1.213).
+	Installed *string `json:"installed,omitempty"`
+
+	// InstalledAuthor Who made that one, when it is someone else (contract 1.213).
+	InstalledAuthor *string `json:"installed_author,omitempty"`
+
+	// InstalledPublisher Who signed the installed version, when this file isn't signed by them (contract 1.214).
+	InstalledPublisher *string `json:"installed_publisher,omitempty"`
+
+	// Issuer The authority that vouches for publisher (contract 1.214).
+	Issuer *string `json:"issuer,omitempty"`
+
+	// Missing A program it needs that is not installed, such as Node.js.
+	Missing *string `json:"missing,omitempty"`
+	Name    string  `json:"name"`
+
+	// Network What it asks to reach: hosts, * for any site, or a setting's label in braces. Left out when the file doesn't say (contract 1.211).
+	Network *[]string `json:"network,omitempty"`
+
+	// NewNetwork What of network the installed version didn't ask for (contract 1.213).
+	NewNetwork *[]string `json:"new_network,omitempty"`
+
+	// Publisher Who signed it, when signature is signed or expired (contract 1.214).
+	Publisher *string `json:"publisher,omitempty"`
+
+	// Reaches What the installed version may reach, when the file doesn't say what it needs (contract 1.213).
+	Reaches *[]string `json:"reaches,omitempty"`
+
+	// Sandbox Whether it will run in a sandbox: missing is a computer that could and lacks bubblewrap (contract 1.211). Known values: `on`, `missing`, `off`; others may be added.
+	Sandbox string `json:"sandbox"`
+
+	// Signature What its signature amounts to: unknown is one nobody this computer trusts vouches for, and expired one whose certificate has ended since (contract 1.214). Known values: `none`, `unknown`, `signed`, `expired`; others may be added.
+	Signature string `json:"signature"`
+	Tools     []struct {
+		Description *string `json:"description,omitempty"`
+		Name        string  `json:"name"`
+	} `json:"tools"`
+	Version string `json:"version"`
+}
+
+// MCPResourceResult What an MCP resource holds, as the Model Context Protocol has it.
+type MCPResourceResult struct {
+	Contents []map[string]interface{} `json:"contents"`
+}
+
 // MCPServer What may be shown about a source: never a secret value.
 type MCPServer struct {
 	AddedAt       time.Time  `json:"added_at"`
@@ -2172,9 +3020,15 @@ type MCPServer struct {
 		Secret bool   `json:"secret"`
 		Value  string `json:"value"`
 	} `json:"env"`
-	Error        *string `json:"error,omitempty"`
-	HasPrompts   bool    `json:"has_prompts"`
-	HasResources bool    `json:"has_resources"`
+	Error *string `json:"error,omitempty"`
+
+	// Events What it can say happened, which an automation can wait for (#587, contract 1.212).
+	Events *[]struct {
+		Description *string `json:"description,omitempty"`
+		Name        string  `json:"name"`
+	} `json:"events,omitempty"`
+	HasPrompts   bool `json:"has_prompts"`
+	HasResources bool `json:"has_resources"`
 	Headers      []struct {
 		Key    string `json:"key"`
 		Secret bool   `json:"secret"`
@@ -2186,8 +3040,32 @@ type MCPServer struct {
 	LastUsed     *time.Time `json:"last_used,omitempty"`
 
 	// Missing `missing` names a program this source needs that is not installed, such as Node.js.
-	Missing       *string `json:"missing,omitempty"`
-	Name          string  `json:"name"`
+	Missing *string `json:"missing,omitempty"`
+	Name    string  `json:"name"`
+
+	// Plugin Set for a source installed from an MCP bundle (contract 1.210).
+	Plugin *struct {
+		Author *string `json:"author,omitempty"`
+
+		// Blocked The rules here don't let it run: listed is one that isn't on the list (contract 1.215). Known values: `off`, `listed`; others may be added.
+		Blocked *string `json:"blocked,omitempty"`
+
+		// Listed Its name in the directory, when it's there (contract 1.218).
+		Listed *string `json:"listed,omitempty"`
+
+		// Network All it may reach in the sandbox (contract 1.211).
+		Network []string `json:"network"`
+
+		// Newer The version the directory has, when it's later than this one. Download it with POST /api/v1/mcp/directory/bundle (contract 1.218).
+		Newer *string `json:"newer,omitempty"`
+
+		// Publisher Who signed it, when an authority this computer trusts vouches for the name (contract 1.214).
+		Publisher *string `json:"publisher,omitempty"`
+
+		// Sandboxed It runs in a sandbox (contract 1.211).
+		Sandboxed bool   `json:"sandboxed"`
+		Version   string `json:"version"`
+	} `json:"plugin,omitempty"`
 	Preset        *string `json:"preset,omitempty"`
 	Protocol      *string `json:"protocol,omitempty"`
 	Running       bool    `json:"running"`
@@ -2207,6 +3085,9 @@ type MCPServer struct {
 		Id          string `json:"id"`
 		Name        string `json:"name"`
 
+		// PageOnly A tool only the source's own page uses, and never the model (#587, contract 1.216).
+		PageOnly *bool `json:"page_only,omitempty"`
+
 		// Policy Allow or ask; Changed is true when the person set it.
 		Policy     string `json:"policy"`
 		RemoteName string `json:"remote_name"`
@@ -2216,6 +3097,14 @@ type MCPServer struct {
 
 	// Where "local" for a program on this computer, "remote" for a web address.
 	Where string `json:"where"`
+}
+
+// MCPToolResult What an MCP tool answered, as the Model Context Protocol has it.
+type MCPToolResult struct {
+	Content              *[]map[string]interface{} `json:"content,omitempty"`
+	IsError              *bool                     `json:"isError,omitempty"`
+	StructuredContent    *map[string]interface{}   `json:"structuredContent,omitempty"`
+	AdditionalProperties map[string]interface{}    `json:"-"`
 }
 
 // Me Who the request is from (#206): a Principal, with the profiles and capabilities they have.
@@ -2241,7 +3130,10 @@ type Memory struct {
 	Content   string    `json:"content"`
 	CreatedAt time.Time `json:"created_at"`
 	Enabled   bool      `json:"enabled"`
-	Id        string    `json:"id"`
+
+	// Everyone A memory for everyone, which Admins write and every Member's chats use (#1364, contract 1.173).
+	Everyone *bool  `json:"everyone,omitempty"`
+	Id       string `json:"id"`
 
 	// Language The language the memory is written in, as a BCP 47 tag detected on this computer (multilingual spec §18), or "" when it is too short to tell. A memory is found in any language; this says which one its text is in.
 	Language *string `json:"language,omitempty"`
@@ -2284,7 +3176,10 @@ type MemoryLearning struct {
 // MemoryList What the assistant remembers, and the categories there are.
 type MemoryList struct {
 	Categories []string `json:"categories"`
-	Memories   []Memory `json:"memories"`
+
+	// Everyone The memory for everyone, which only Admins change (#1364, contract 1.173).
+	Everyone []Memory `json:"everyone"`
+	Memories []Memory `json:"memories"`
 }
 
 // MemoryRestored defines model for MemoryRestored.
@@ -2422,6 +3317,26 @@ type MessageMeta struct {
 
 	// Notice `notice` tells the user something changed that may affect the answer, such as a smaller model answering after the chosen one failed.
 	Notice *string `json:"notice,omitempty"`
+
+	// Pages What plugins and tool sources show for their tools' answers, to open with GET /api/v1/conversations/{id}/pages/{page} (#587, contract 1.216).
+	Pages *[]struct {
+		Id string `json:"id"`
+
+		// Source Who the page is from.
+		Source string `json:"source"`
+
+		// Title The tool's name, for people.
+		Title string `json:"title"`
+	} `json:"pages,omitempty"`
+
+	// Private Marks a question and answer about the person's private notes (#453, contract 1.188). A chat keeps which they were, never what they say; the question's words aren't kept either.
+	Private *struct {
+		// Delete A request to delete them, which the person confirms.
+		Delete *bool `json:"delete,omitempty"`
+
+		// Ids The items to show, read from `/api/v1/private/items` while they're unlocked. A question has none.
+		Ids *[]string `json:"ids,omitempty"`
+	} `json:"private,omitempty"`
 
 	// Reasoning How long a reasoning model thought before it answered, and what it thought (#701, contract 1.43).
 	Reasoning *struct {
@@ -2645,8 +3560,11 @@ type ModelFit struct {
 	// Short What a model is short of when that holds it back: "shared" on Apple silicon, where the graphics may use only part of memory, with NeedBytes what it needs and HaveBytes what the graphics may use (contract 1.46, #751); "graphics" when it needs more than the graphics card has, with HaveBytes the card's memory (#932).
 	Short             *string `json:"short,omitempty"`
 	TokPerSecMeasured *bool   `json:"tok_per_sec_measured,omitempty"`
-	TotalMemoryBytes  *int64  `json:"total_memory_bytes,omitempty"`
-	WeightBytes       *int64  `json:"weight_bytes,omitempty"`
+
+	// TokPerSecPeople How many people with similar hardware shared the speed `est_tok_per_sec` is the median of; left out when it is from elsewhere (contract 1.200, #964).
+	TokPerSecPeople  *int   `json:"tok_per_sec_people,omitempty"`
+	TotalMemoryBytes *int64 `json:"total_memory_bytes,omitempty"`
+	WeightBytes      *int64 `json:"weight_bytes,omitempty"`
 }
 
 // ModelInstall A model's download started, or already installed; its progress comes as events.
@@ -2804,6 +3722,73 @@ type ModelsFit struct {
 	Winners     []CategoryWinner `json:"winners"`
 }
 
+// MoveAnswer defines model for MoveAnswer.
+type MoveAnswer struct {
+	Allow  bool   `json:"allow"`
+	NodeId string `json:"node_id"`
+}
+
+// MoveComputer defines model for MoveComputer.
+type MoveComputer struct {
+	Name   string `json:"name"`
+	NodeId string `json:"node_id"`
+}
+
+// MoveInput defines model for MoveInput.
+type MoveInput struct {
+	// From The paired computer's node ID
+	From string `json:"from"`
+
+	// SkipModels Leave the models to be downloaded again
+	SkipModels *bool `json:"skip_models,omitempty"`
+}
+
+// MoveStatus defines model for MoveStatus.
+type MoveStatus struct {
+	// Away A paired computer that asked for what this one has
+	Away *struct {
+		Allowed bool      `json:"allowed"`
+		AskedAt time.Time `json:"asked_at"`
+
+		// Handing It is copying the chats, settings and the rest now, so nothing here can change (contract 1.176)
+		Handing *bool        `json:"handing,omitempty"`
+		To      MoveComputer `json:"to"`
+	} `json:"away,omitempty"`
+
+	// Computers The paired computers a move could come from
+	Computers []MoveComputer `json:"computers"`
+
+	// Here The last move to this computer since Toskar started
+	Here *struct {
+		// BytesDone Of the models
+		BytesDone  int `json:"bytes_done"`
+		BytesTotal int `json:"bytes_total"`
+
+		// Current The file being copied
+		Current *string      `json:"current,omitempty"`
+		Error   *string      `json:"error,omitempty"`
+		From    MoveComputer `json:"from"`
+
+		// Status Known values: `asking`, `models`, `data`, `restarting`, `refused`, `stopped`, `failed`; others may be added.
+		Status string `json:"status"`
+	} `json:"here,omitempty"`
+
+	// Moved Where this computer's Toskar went, after it moved
+	Moved *struct {
+		At time.Time `json:"at"`
+
+		// Folder Where its data is kept on this computer
+		Folder string `json:"folder"`
+
+		// ModelsBytes The size of the models it copied that are still here and not in use (contract 1.176)
+		ModelsBytes *int   `json:"models_bytes,omitempty"`
+		To          string `json:"to"`
+	} `json:"moved,omitempty"`
+
+	// Restarting Toskar is about to start again
+	Restarting *bool `json:"restarting,omitempty"`
+}
+
 // MyDevice One of your connected devices, and whether it takes pushes from the Toskar app (#460).
 type MyDevice struct {
 	CreatedAt time.Time `json:"created_at"`
@@ -2901,10 +3886,16 @@ type News struct {
 		} `json:"source"`
 		Summary string `json:"summary"`
 		Title   string `json:"title"`
+
+		// Translated Set when title and summary are this computer's translation (contract 1.196).
+		Translated *bool `json:"translated,omitempty"`
 	} `json:"items"`
 
 	// Stale Set when the news couldn't be read just now and the copy kept from before is shown.
 	Stale *bool `json:"stale,omitempty"`
+
+	// Translation How translating into `language` goes: working, ask again for more; failed, the rest stays in English for now; done. Left out for English (contract 1.196). Known values: `working`, `failed`, `done`; others may be added.
+	Translation *string `json:"translation,omitempty"`
 
 	// Updated When toskar.ai last wrote the news.
 	Updated *string `json:"updated,omitempty"`
@@ -3187,6 +4178,29 @@ type OpenAIChatCompletion struct {
 	Yggdrasil *ToskarExtension `json:"yggdrasil,omitempty"`
 }
 
+// OpenAICompletion An OpenAI text completion.
+type OpenAICompletion struct {
+	Choices []struct {
+		// FinishReason stop, or length at max_tokens
+		FinishReason *string `json:"finish_reason,omitempty"`
+		Index        int     `json:"index"`
+		Text         string  `json:"text"`
+	} `json:"choices"`
+	Created int    `json:"created"`
+	Id      string `json:"id"`
+
+	// Model raw:<model id>, as asked
+	Model string `json:"model"`
+
+	// Object Known values: `text_completion`; others may be added.
+	Object string `json:"object"`
+	Usage  *struct {
+		CompletionTokens *int `json:"completion_tokens,omitempty"`
+		PromptTokens     *int `json:"prompt_tokens,omitempty"`
+		TotalTokens      *int `json:"total_tokens,omitempty"`
+	} `json:"usage,omitempty"`
+}
+
 // OpenAIError An error from the OpenAI-compatible routes, in OpenAI's shape (contract 1.58): code is Toskar's stable code
 type OpenAIError struct {
 	Error struct {
@@ -3203,6 +4217,9 @@ type OpenAIError struct {
 
 // OpenAIModel A model as OpenAI clients list them: auto (Toskar picks), profile:<id>, or a specialized AI.
 type OpenAIModel struct {
+	// FillInTheMiddle true for a raw:<model> that takes a suffix on /v1/completions, for an editor's autocomplete (#1119, contract 1.172); left out otherwise
+	FillInTheMiddle *bool `json:"fill_in_the_middle,omitempty"`
+
 	// Id Example: profile:default
 	Id string `json:"id"`
 
@@ -3351,11 +4368,41 @@ type PersonalStyle struct {
 	// Location Where the person is, such as a town. Used only for questions about nearby places, weather, and directions, and as the start of the places tools when no place is named.
 	Location *string `json:"location,omitempty"`
 
-	// Tone Known values: `friendly`, `neutral`, `direct`; others may be added.
+	// Tone unhinged is crude, for an adult's own chats. It needs the crude_tone capability, and an API key or paired device can't turn it on (403 CAPABILITY_OFF, 400 TONE_BROWSER_ONLY; contract 1.178, Known values: `friendly`, `neutral`, `direct`, `unhinged`; others may be added.
 	Tone *string `json:"tone,omitempty"`
 
 	// Units Known values: `metric`, `imperial`; others may be added.
 	Units *string `json:"units,omitempty"`
+}
+
+// PluginDirectory One page of a search in the plugin directory (#587, contract 1.217).
+type PluginDirectory struct {
+	Plugins []DirectoryPlugin `json:"plugins"`
+
+	// Stale The list couldn't be read just now; this is the kept copy
+	Stale *bool `json:"stale,omitempty"`
+
+	// Total How many match and run on this kind of computer
+	Total int `json:"total"`
+
+	// Updated When toskar.ai last wrote the list
+	Updated *string `json:"updated,omitempty"`
+}
+
+// PluginRules Which plugins, sources installed from an MCP bundle, may run on this computer. They bind Admins too (contract 1.215).
+type PluginRules struct {
+	// Allowed What may run while mode is listed: publishers of signed plugins, by name, and files, by their SHA-256.
+	Allowed []string   `json:"allowed"`
+	At      *time.Time `json:"at,omitempty"`
+
+	// By Who changed it last.
+	By *string `json:"by,omitempty"`
+
+	// Fixed Set where Toskar is deployed, with TOSKAR_PLUGINS, so it can't be changed.
+	Fixed *bool `json:"fixed,omitempty"`
+
+	// Mode Known values: `any`, `listed`, `off`; others may be added.
+	Mode string `json:"mode"`
 }
 
 // Portal One chat portal.
@@ -3460,13 +4507,75 @@ type Principal struct {
 	Via string `json:"via"`
 }
 
+// PrivateDeleted How many private items were deleted.
+type PrivateDeleted struct {
+	Deleted int `json:"deleted"`
+}
+
+// PrivateEntry One line of a private checklist.
+type PrivateEntry struct {
+	Done bool   `json:"done"`
+	Text string `json:"text"`
+}
+
+// PrivateItem One of a person's own encrypted notes, checklists, or tables (#453, contract 1.188).
+type PrivateItem struct {
+	CreatedAt time.Time      `json:"created_at"`
+	Entries   []PrivateEntry `json:"entries"`
+	Id        string         `json:"id"`
+
+	// Kind Known values: `note`, `checklist`, `table`; others may be added.
+	Kind   string `json:"kind"`
+	Pinned bool   `json:"pinned"`
+
+	// Rows A table's rows, all as long as the first, which names the columns (contract 1.204).
+	Rows *[][]string `json:"rows,omitempty"`
+
+	// Tags The words its person sorts it by (contract 1.203).
+	Tags      []string  `json:"tags"`
+	Text      *string   `json:"text,omitempty"`
+	Title     string    `json:"title"`
+	UpdatedAt time.Time `json:"updated_at"`
+}
+
+// PrivateItemInput A private item to keep, or what one becomes.
+type PrivateItemInput struct {
+	Entries *[]PrivateEntry `json:"entries,omitempty"`
+
+	// Kind Known values: `note`, `checklist`, `table`; others may be added.
+	Kind   string `json:"kind"`
+	Pinned *bool  `json:"pinned,omitempty"`
+
+	// Rows A table's rows, the first naming the columns: up to 200, of up to 12 cells of up to 200 characters. Empty rows and columns are dropped. Left out, a changed table keeps its own (contract 1.204).
+	Rows *[][]string `json:"rows,omitempty"`
+
+	// Tags Up to 10, of up to 40 characters each. Left out, a changed item keeps its own (contract 1.203).
+	Tags  *[]string `json:"tags,omitempty"`
+	Text  *string   `json:"text,omitempty"`
+	Title *string   `json:"title,omitempty"`
+}
+
+// PrivateRecovery The code that opens the items when the passphrase is lost. It is shown once.
+type PrivateRecovery struct {
+	RecoveryCode string `json:"recovery_code"`
+}
+
+// PrivateStatus Whether a passphrase locks a person's private items, and whether they are locked now.
+type PrivateStatus struct {
+	Locked     bool `json:"locked"`
+	Passphrase bool `json:"passphrase"`
+}
+
 // ProfilePins The profiles each role is pinned to (#345); a role pinned to none may use any.
 type ProfilePins struct {
 	Roles map[string][]string `json:"roles"`
 }
 
-// Project Related chats kept together with what they share: instructions, files, a folder on the Toskar computer, a default profile and model, and a memory of their own (contract 1.87, #1136). It belongs to the person who made it.
+// Project Related chats kept together with what they share: instructions, files, a folder on the Toskar computer, a default profile and model, and a memory of their own (contract 1.87, #1136). It belongs to the person who made it, who may share it (#1364).
 type Project struct {
+	// Access What someone else's project is shared with the caller for; left out for their own (contract 1.174, #1364). Known values: `view`, `chat`; others may be added.
+	Access *string `json:"access,omitempty"`
+
 	// ChatCount How many chats are in the project.
 	ChatCount int       `json:"chat_count"`
 	CreatedAt time.Time `json:"created_at"`
@@ -3484,14 +4593,39 @@ type Project struct {
 	// Knowledge The ids of knowledge sources linked to the project, which its chats search as well as its files.
 	Knowledge []string `json:"knowledge"`
 
+	// Members Who the project is shared with. Everyone in a shared project reads all its chats.
+	Members *[]ProjectMember `json:"members,omitempty"`
+
 	// MemoryOff `memory_off` keeps the project's chats from saving or reading the project's own memory. The person's memory follows each chat's Memory control.
 	MemoryOff bool    `json:"memory_off"`
 	ModelId   *string `json:"model_id,omitempty"`
 	Name      string  `json:"name"`
+
+	// OwnerName Who made a project shared with the caller.
+	OwnerName *string `json:"owner_name,omitempty"`
 	ProfileId *string `json:"profile_id,omitempty"`
 
 	// UpdatedAt The project's last activity: a change to it, or to one of its chats.
 	UpdatedAt time.Time `json:"updated_at"`
+}
+
+// ProjectChat One chat in a project, whoever's it is (contract 1.174).
+type ProjectChat struct {
+	Id string `json:"id"`
+
+	// Mine The caller's own chat
+	Mine       bool      `json:"mine"`
+	PersonName string    `json:"person_name"`
+	Title      string    `json:"title"`
+	UpdatedAt  time.Time `json:"updated_at"`
+}
+
+// ProjectChatView A chat in a project, to read (contract 1.174).
+type ProjectChatView struct {
+	Messages   []SharedMessage `json:"messages"`
+	Mine       bool            `json:"mine"`
+	PersonName string          `json:"person_name"`
+	Title      string          `json:"title"`
 }
 
 // ProjectFile One file in a project's knowledge.
@@ -3512,6 +4646,14 @@ type ProjectInput struct {
 	ModelId   *string   `json:"model_id,omitempty"`
 	Name      *string   `json:"name,omitempty"`
 	ProfileId *string   `json:"profile_id,omitempty"`
+}
+
+// ProjectMember One person a project is shared with (contract 1.174,
+type ProjectMember struct {
+	// Access `view`, or `chat` for viewing and chatting; empty for someone it could be shared with and isn't.
+	Access   string `json:"access"`
+	Name     string `json:"name"`
+	PersonId string `json:"person_id"`
 }
 
 // PromptCache How much of each chat turn's prompt the models on this computer read from their prompt cache instead of processing again (#838), over chats' later turns.
@@ -3549,6 +4691,11 @@ type PushStatus struct {
 
 // QualityResult defines model for QualityResult.
 type QualityResult struct {
+	// Areas How many cases it passed of each thing the Quality and Reasoning sets ask for: lookup, direct, memory, making, honest, math, logic, multihop, and trick. Rows from before have none (contract 1.220)
+	Areas *map[string]struct {
+		Of     int `json:"of"`
+		Passed int `json:"passed"`
+	} `json:"areas,omitempty"`
 	Date     string `json:"date"`
 	Hardware string `json:"hardware"`
 
@@ -4007,10 +5154,69 @@ type SetupOffer struct {
 	Verdict *string `json:"verdict,omitempty"`
 }
 
+// SharedBenchmark A benchmark the community has from this computer (contract 1.194).
+type SharedBenchmark struct {
+	ModelId   string `json:"model_id"`
+	ModelName string `json:"model_name"`
+
+	// Sent Exactly what sharing one model's benchmark sends, besides a random rating ID: numbers and fixed words, never what was asked or answered (contract 1.194, #964).
+	Sent     BenchmarkSends `json:"sent"`
+	SharedAt time.Time      `json:"shared_at"`
+}
+
 // SharedChat What a share link shows.
 type SharedChat struct {
 	Messages []SharedMessage `json:"messages"`
 	Title    string          `json:"title"`
+}
+
+// SharedChatLink A chat that is shared now (#1824, contract 1.221).
+type SharedChatLink struct {
+	ConversationId string     `json:"conversation_id"`
+	CreatedAt      *time.Time `json:"created_at,omitempty"`
+
+	// ExpiresAt When the link stops by itself (contract 1.221); missing on one that lasts until it's switched off
+	ExpiresAt *time.Time `json:"expires_at,omitempty"`
+
+	// Path Where it opens on this computer, such as /s/<token>
+	Path *string `json:"path,omitempty"`
+
+	// Reachable False while this computer answers only itself, so the link opens nowhere else yet
+	Reachable *bool   `json:"reachable,omitempty"`
+	Title     string  `json:"title"`
+	Token     *string `json:"token,omitempty"`
+
+	// Url The link others on the network open, such as http://192.168.1.20:7331/s/<token>
+	Url *string `json:"url,omitempty"`
+}
+
+// SharedList A list every Member can read and change (contract 1.175, #1364).
+type SharedList struct {
+	// CanDelete True for the person who made it, and for an Admin.
+	CanDelete bool      `json:"can_delete"`
+	CreatedAt time.Time `json:"created_at"`
+	Id        string    `json:"id"`
+
+	// Items Items still to do first, then what was checked off.
+	Items []SharedListItem `json:"items"`
+	Name  string           `json:"name"`
+
+	// Shopping The built-in shopping list, which clients name in the App language and which can't be deleted.
+	Shopping bool `json:"shopping"`
+}
+
+// SharedListItem One thing on a shared list.
+type SharedListItem struct {
+	// AddedBy The person's name, empty for someone who is no longer on this Toskar.
+	AddedBy   string    `json:"added_by"`
+	CreatedAt time.Time `json:"created_at"`
+	Done      bool      `json:"done"`
+
+	// DoneBy Who checked it off.
+	DoneBy    string    `json:"done_by"`
+	Id        string    `json:"id"`
+	Text      string    `json:"text"`
+	UpdatedAt time.Time `json:"updated_at"`
 }
 
 // SharedMessage defines model for SharedMessage.
@@ -4080,9 +5286,12 @@ type StoreModel struct {
 	Filename    string  `json:"filename"`
 
 	// Fit Describes how well a model fits a node's hardware.
-	Fit       *ModelFit `json:"fit,omitempty"`
-	Id        string    `json:"id"`
-	Installed *bool     `json:"installed,omitempty"`
+	Fit *ModelFit `json:"fit,omitempty"`
+
+	// Format Mlx for a model in Apple's MLX format, whose SourceURL is its repository's page (#1709, contract 1.201); empty for a GGUF file.
+	Format    *string `json:"format,omitempty"`
+	Id        string  `json:"id"`
+	Installed *bool   `json:"installed,omitempty"`
 
 	// License The license Hugging Face lists, such as apache-2.0, or the catalog's license name for a tested model
 	License *string `json:"license,omitempty"`
@@ -4286,7 +5495,7 @@ type ToolAccessInput struct {
 	People   *[]string `json:"people,omitempty"`
 	Profiles *[]string `json:"profiles,omitempty"`
 
-	// Source webapi:<id> or mcp:<id>
+	// Source webapi:<id>, mcp:<id> or knowledge:<id>
 	Source string `json:"source"`
 
 	// Who Known values: `everyone`, `admins`, `chosen`; others may be added.
@@ -4362,6 +5571,25 @@ type ToolDescriptor struct {
 type ToolEnabled struct {
 	Enabled bool   `json:"enabled"`
 	Id      string `json:"id"`
+}
+
+// ToolPage A page a tool answered with, to show in a frame (#587, contract 1.216).
+type ToolPage struct {
+	// Args The tool's arguments.
+	Args map[string]interface{} `json:"args"`
+
+	// Border Whether the page asks for a border; left out when it doesn't say.
+	Border *bool `json:"border,omitempty"`
+
+	// Frame The page's address, good for ten minutes. It holds code from the source, so show it only in a frame with sandbox="allow-scripts allow-forms".
+	Frame string `json:"frame"`
+	Id    string `json:"id"`
+
+	// Result Its answer, an MCP tool result.
+	Result map[string]interface{} `json:"result"`
+	Source string                 `json:"source"`
+	Title  string                 `json:"title"`
+	Tool   string                 `json:"tool"`
 }
 
 // ToolResult What the tool answered. Each tool's result is its own: see the tool's description in GET /api/v1/tools.
@@ -4688,6 +5916,9 @@ type URLPreview struct {
 	Elsewhere *[]FoundModel `json:"elsewhere,omitempty"`
 	Filename  string        `json:"filename"`
 
+	// Format Gguf, or mlx for a model in Apple's MLX format, whose Filename is its repository's name (#1709, contract 1.201).
+	Format string `json:"format"`
+
 	// FreeBytes The space left where models are kept; 0 when unknown.
 	FreeBytes *int64 `json:"free_bytes,omitempty"`
 
@@ -4699,6 +5930,27 @@ type URLPreview struct {
 
 	// SizeBytes The model file's size, and ProjectorBytes its vision projector's, both from the repository; 0 when it didn't say.
 	SizeBytes *int64 `json:"size_bytes,omitempty"`
+}
+
+// UnexpectedStop One unexpected stop. All its text is scrubbed.
+type UnexpectedStop struct {
+	// At When it stopped, or the last the log heard of it.
+	At time.Time `json:"at"`
+
+	// Kind crashed is an error in Toskar itself; killed is a stop from outside. Known values: `crashed`, `killed`; others may be added.
+	Kind string `json:"kind"`
+
+	// Log The last lines before it stopped, at every level.
+	Log *[]string `json:"log,omitempty"`
+
+	// Reason A crash's first line.
+	Reason *string `json:"reason,omitempty"`
+
+	// Trace Where in Toskar it crashed.
+	Trace *[]string `json:"trace,omitempty"`
+
+	// Version The Toskar that stopped.
+	Version *string `json:"version,omitempty"`
 }
 
 // UpdateStatus What the app shows: whether a newer version is out.
@@ -5044,6 +6296,26 @@ type WebAPISpec struct {
 	Title      string            `json:"title"`
 }
 
+// GetAccessRecordParams defines parameters for GetAccessRecord.
+type GetAccessRecordParams struct {
+	Action   *string `form:"action,omitempty" json:"action,omitempty"`
+	PersonId *string `form:"person_id,omitempty" json:"person_id,omitempty"`
+	Before   *int    `form:"before,omitempty" json:"before,omitempty"`
+
+	// Limit Up to 500; 50 when it's left out
+	Limit *int `form:"limit,omitempty" json:"limit,omitempty"`
+
+	// Format csv answers with the whole record as a file
+	Format *string `form:"format,omitempty" json:"format,omitempty"`
+}
+
+// SetAccessRecordJSONBody defines parameters for SetAccessRecord.
+type SetAccessRecordJSONBody struct {
+	// KeepDays 30 to 3650, or 0 to keep it all
+	KeepDays int  `json:"keep_days"`
+	On       bool `json:"on"`
+}
+
 // CreateAPIKeyJSONBody defines parameters for CreateAPIKey.
 type CreateAPIKeyJSONBody struct {
 	Name *string `json:"name,omitempty"`
@@ -5121,6 +6393,17 @@ type SetBackupJSONBody struct {
 	Schedule string `json:"schedule"`
 }
 
+// ShareBenchmarkJSONBody defines parameters for ShareBenchmark.
+type ShareBenchmarkJSONBody struct {
+	// ModelIds Empty for every model whose speeds can be compared.
+	ModelIds *[]string `json:"model_ids,omitempty"`
+}
+
+// GetCameraPictureParams defines parameters for GetCameraPicture.
+type GetCameraPictureParams struct {
+	Device string `form:"device" json:"device"`
+}
+
 // GetCapabilitiesParams defines parameters for GetCapabilities.
 type GetCapabilitiesParams struct {
 	// Ask A question such as "Can you generate an image?"; returns the abilities that answer it
@@ -5159,7 +6442,8 @@ type ChatJSONBody struct {
 	Effort *string `json:"effort,omitempty"`
 
 	// Execution Where the turn runs, such as local
-	Execution *string `json:"execution,omitempty"`
+	Execution        *string  `json:"execution,omitempty"`
+	FrequencyPenalty *float32 `json:"frequency_penalty,omitempty"`
 
 	// Live With stream, send the answer as it's written, with a replace event when what was shown changes (#1006, contract 1.77). Without it, the answer comes whole when it's ready. Some turns stay whole anyway: topic-enforcing profiles, portals, Deliberate, Team, and answers that must be JSON.
 	Live *bool `json:"live,omitempty"`
@@ -5173,8 +6457,12 @@ type ChatJSONBody struct {
 	ModelId *string `json:"model_id,omitempty"`
 
 	// ParentId Answer from this message in the chat, as a new version of the point after it (#447)
-	ParentId  *string `json:"parent_id,omitempty"`
-	ProfileId *string `json:"profile_id,omitempty"`
+	ParentId        *string  `json:"parent_id,omitempty"`
+	PresencePenalty *float32 `json:"presence_penalty,omitempty"`
+
+	// PrivateCards The app shows the private items an answer names in meta.private, read from /api/v1/private/items (contract 1.202, #453). Without it, an answer to a phone, car, watch or TV says they're in Toskar on the computer.
+	PrivateCards *bool   `json:"private_cards,omitempty"`
+	ProfileId    *string `json:"profile_id,omitempty"`
 
 	// ProjectId One of the caller's projects for the turn (contract 1.87, #1136): a chat not yet in a project joins it, and without conversation_id the turn uses it without saving a chat. A chat already in a project stays in its own.
 	ProjectId *string `json:"project_id,omitempty"`
@@ -5208,6 +6496,9 @@ type ChatJSONBody struct {
 	TimeZone *string  `json:"time_zone,omitempty"`
 	TopK     *int     `json:"top_k,omitempty"`
 	TopP     *float32 `json:"top_p,omitempty"`
+
+	// WaitForModel Keep the turn to model_id (contract 1.180). When it can't answer now, such as while other answers hold the graphics card, the turn waits, up to an hour, and tries it again instead of answering with another model; chat.waiting_for_model events say so. In a saved chat it goes on when the connection closes, until POST /api/v1/chat/stop. Ignored with auto.
+	WaitForModel *bool `json:"wait_for_model,omitempty"`
 }
 
 // ChatParams defines parameters for Chat.
@@ -5234,11 +6525,30 @@ type SaveComfyWorkflowJSONBody struct {
 	Graph       map[string]interface{} `json:"graph"`
 	Inputs      *ComfyWorkflowInputs   `json:"inputs,omitempty"`
 	Name        string                 `json:"name"`
+
+	// UseFor Left out or empty Known values: ``, `pictures`, `clips`; others may be added.
+	UseFor *string `json:"use_for,omitempty"`
 }
 
 // DetectComfyWorkflowJSONBody defines parameters for DetectComfyWorkflow.
 type DetectComfyWorkflowJSONBody struct {
 	Graph map[string]interface{} `json:"graph"`
+}
+
+// UseComfyWorkflowJSONBody defines parameters for UseComfyWorkflow.
+type UseComfyWorkflowJSONBody struct {
+	// UseFor Known values: ``, `pictures`, `clips`; others may be added.
+	UseFor string `json:"use_for"`
+}
+
+// AddReolinkCameraJSONBody defines parameters for AddReolinkCamera.
+type AddReolinkCameraJSONBody struct {
+	Values *map[string]string `json:"values,omitempty"`
+}
+
+// UpdateReolinkCameraJSONBody defines parameters for UpdateReolinkCamera.
+type UpdateReolinkCameraJSONBody struct {
+	Values *map[string]string `json:"values,omitempty"`
 }
 
 // ConnectServiceJSONBody defines parameters for ConnectService.
@@ -5291,9 +6601,45 @@ type UpdateConversationJSONBody struct {
 	Title     *string `json:"title,omitempty"`
 }
 
+// GetChatBrowserParams defines parameters for GetChatBrowser.
+type GetChatBrowserParams struct {
+	After *int64 `form:"after,omitempty" json:"after,omitempty"`
+}
+
+// HandBackChatBrowserJSONBody defines parameters for HandBackChatBrowser.
+type HandBackChatBrowserJSONBody struct {
+	// Done False when the person didn't do what Toskar asked
+	Done *bool `json:"done,omitempty"`
+}
+
+// CallPageToolJSONBody defines parameters for CallPageTool.
+type CallPageToolJSONBody struct {
+	Arguments *map[string]interface{} `json:"arguments,omitempty"`
+
+	// Name The tool's name at its source.
+	Name string `json:"name"`
+}
+
+// ReadPageResourceJSONBody defines parameters for ReadPageResource.
+type ReadPageResourceJSONBody struct {
+	Uri string `json:"uri"`
+}
+
+// ShareChatJSONBody defines parameters for ShareChat.
+type ShareChatJSONBody struct {
+	// Days How many days from now the link lasts, also one the chat already has; 0 is until it's switched off (contract 1.221). Without it, a new link has no end and an existing one keeps its own.
+	Days *int `json:"days,omitempty"`
+}
+
 // EditConversationSummaryJSONBody defines parameters for EditConversationSummary.
 type EditConversationSummaryJSONBody struct {
 	Summary *string `json:"summary,omitempty"`
+}
+
+// GetDashboardParams defines parameters for GetDashboard.
+type GetDashboardParams struct {
+	// Range How many days, today included; 30d when absent
+	Range *string `form:"range,omitempty" json:"range,omitempty"`
 }
 
 // ListDevicesParams defines parameters for ListDevices.
@@ -5339,6 +6685,12 @@ type GetFirstAnswersParams struct {
 type GetPromptCacheParams struct {
 	// Days How many days back to look; 7 by default, 90 at most.
 	Days *int `form:"days,omitempty" json:"days,omitempty"`
+}
+
+// GetReportParams defines parameters for GetReport.
+type GetReportParams struct {
+	// LastStop true for the log from before Toskar last stopped unexpectedly, with a crash's trace, in place of the latest warnings and errors (#1661, contract 1.171). Admins only.
+	LastStop *bool `form:"last_stop,omitempty" json:"last_stop,omitempty"`
 }
 
 // ListEgressParams defines parameters for ListEgress.
@@ -5511,9 +6863,61 @@ type PutLicenseParams struct {
 	XToskarShell string `json:"X-Toskar-Shell"`
 }
 
+// CreateSharedListJSONBody defines parameters for CreateSharedList.
+type CreateSharedListJSONBody struct {
+	// Name Up to 60 characters. Packing and Packing list are the same name.
+	Name string `json:"name"`
+}
+
+// AddSharedListItemJSONBody defines parameters for AddSharedListItem.
+type AddSharedListItemJSONBody struct {
+	// Text Up to 200 characters.
+	Text string `json:"text"`
+}
+
+// UpdateSharedListItemJSONBody defines parameters for UpdateSharedListItem.
+type UpdateSharedListItemJSONBody struct {
+	// Done True checks it off.
+	Done *bool `json:"done,omitempty"`
+
+	// Text Up to 200 characters.
+	Text *string `json:"text,omitempty"`
+}
+
 // GetLogParams defines parameters for GetLog.
 type GetLogParams struct {
 	TailBytes *int `form:"tail_bytes,omitempty" json:"tail_bytes,omitempty"`
+}
+
+// ReadMCPBundleParams defines parameters for ReadMCPBundle.
+type ReadMCPBundleParams struct {
+	// Lang The language to describe it in, such as pt-BR, when the file has a translation near it (contract 1.222)
+	Lang *string `form:"lang,omitempty" json:"lang,omitempty"`
+}
+
+// SearchPluginDirectoryParams defines parameters for SearchPluginDirectory.
+type SearchPluginDirectoryParams struct {
+	// Q Words that must all be in its name, title, or description
+	Q      *string `form:"q,omitempty" json:"q,omitempty"`
+	Offset *int    `form:"offset,omitempty" json:"offset,omitempty"`
+}
+
+// ReadListedPluginJSONBody defines parameters for ReadListedPlugin.
+type ReadListedPluginJSONBody struct {
+	// Name Its name in the registry, such as io.github.ana/weather
+	Name string `json:"name"`
+}
+
+// ReadListedPluginParams defines parameters for ReadListedPlugin.
+type ReadListedPluginParams struct {
+	// Lang The language to describe it in, such as pt-BR, when the file has a translation near it (contract 1.222)
+	Lang *string `form:"lang,omitempty" json:"lang,omitempty"`
+}
+
+// McpGalleryParams defines parameters for McpGallery.
+type McpGalleryParams struct {
+	// RedirectBase The address the browser reaches Toskar at, for the redirect_uri of an entry whose sign-in needs an app of your own (contract 1.168)
+	RedirectBase *string `form:"redirect_base,omitempty" json:"redirect_base,omitempty"`
 }
 
 // ParseMCPJSONBody defines parameters for ParseMCP.
@@ -5521,16 +6925,32 @@ type ParseMCPJSONBody struct {
 	Text *string `json:"text,omitempty"`
 }
 
+// SetPluginRulesJSONBody defines parameters for SetPluginRules.
+type SetPluginRulesJSONBody struct {
+	Allowed *[]string `json:"allowed,omitempty"`
+
+	// Mode Known values: `any`, `listed`, `off`; others may be added.
+	Mode string `json:"mode"`
+}
+
 // AddMCPServerJSONBody defines parameters for AddMCPServer.
 type AddMCPServerJSONBody struct {
+	// Bundle The id POST /api/v1/mcp/bundles gave a file (contract 1.210)
+	Bundle *string `json:"bundle,omitempty"`
 	Import *struct {
 		App  *string `json:"app,omitempty"`
 		Name *string `json:"name,omitempty"`
 	} `json:"import,omitempty"`
+
+	// Network For a bundle in a sandbox that doesn't say what it needs to reach, what it may: hosts, * for any site on the internet, or none (contract 1.211)
+	Network      *[]string               `json:"network,omitempty"`
 	Preset       *string                 `json:"preset,omitempty"`
 	RedirectBase *string                 `json:"redirect_base,omitempty"`
 	Spec         *map[string]interface{} `json:"spec,omitempty"`
-	Values       *map[string]string      `json:"values,omitempty"`
+
+	// Update Lets the bundle replace the version of it that is installed, keeping its settings, policies, and data. The old version stays when the new one can't start (contract 1.213)
+	Update *bool              `json:"update,omitempty"`
+	Values *map[string]string `json:"values,omitempty"`
 }
 
 // UpdateMCPServerJSONBody defines parameters for UpdateMCPServer.
@@ -5550,6 +6970,11 @@ type GetMCPPromptJSONBody struct {
 // SignInMCPServerJSONBody defines parameters for SignInMCPServer.
 type SignInMCPServerJSONBody struct {
 	RedirectBase *string `json:"redirect_base,omitempty"`
+}
+
+// FinishMCPSignInJSONBody defines parameters for FinishMCPSignIn.
+type FinishMCPSignInJSONBody struct {
+	Address string `json:"address"`
 }
 
 // AddCompanionDeviceJSONBody defines parameters for AddCompanionDevice.
@@ -5599,6 +7024,9 @@ type RegisterPushJSONBody struct {
 type AddMemoryJSONBody struct {
 	Category *string `json:"category,omitempty"`
 	Content  string  `json:"content"`
+
+	// Everyone Save it for everyone; Admins only (contract 1.173,
+	Everyone *bool `json:"everyone,omitempty"`
 }
 
 // SetMemoryLearningJSONBody defines parameters for SetMemoryLearning.
@@ -5613,10 +7041,13 @@ type RestoreMemoryJSONBody struct {
 
 // UpdateMemoryJSONBody defines parameters for UpdateMemory.
 type UpdateMemoryJSONBody struct {
-	Category  *string `json:"category,omitempty"`
-	Content   *string `json:"content,omitempty"`
-	Enabled   *bool   `json:"enabled,omitempty"`
-	LocalOnly *bool   `json:"local_only,omitempty"`
+	Category *string `json:"category,omitempty"`
+	Content  *string `json:"content,omitempty"`
+	Enabled  *bool   `json:"enabled,omitempty"`
+
+	// Everyone True shares the memory with everyone, and false makes it the Admin's own (contract 1.173, #1364). One already there is kept instead, and that one is returned. Admins only, as is any change to a memory for everyone.
+	Everyone  *bool `json:"everyone,omitempty"`
+	LocalOnly *bool `json:"local_only,omitempty"`
 
 	// ProjectId Empty moves a project's memory to the person's own (contract 1.87, #1136). One the person already has is kept instead, and that one is returned. A memory can't be moved into a project.
 	ProjectId *string `json:"project_id,omitempty"`
@@ -5634,7 +7065,7 @@ type ImportModelJSONBody struct {
 	Id          *string `json:"id,omitempty"`
 	InPlace     *bool   `json:"in_place,omitempty"`
 
-	// Path An absolute path to a .gguf file on this computer
+	// Path An absolute path to a .gguf file on this computer, or to an MLX model's folder, which is always used in place (#72)
 	Path string    `json:"path"`
 	Tags *[]string `json:"tags,omitempty"`
 }
@@ -5761,6 +7192,12 @@ type JoinNetworkJSONBody struct {
 	Token  string `json:"token"`
 }
 
+// GetNewsParams defines parameters for GetNews.
+type GetNewsParams struct {
+	// Language The App language to show the news in, such as fr (contract 1.196). The main model on this computer translates the newest 30 items in the background; ask again while `translation` is working. A language the app doesn't have is English.
+	Language *string `form:"language,omitempty" json:"language,omitempty"`
+}
+
 // PairNodeJSONBody defines parameters for PairNode.
 type PairNodeJSONBody struct {
 	NodeId string `json:"node_id"`
@@ -5770,6 +7207,11 @@ type PairNodeJSONBody struct {
 type ClaimPairingJSONBody struct {
 	Code   string  `json:"code"`
 	NodeId *string `json:"node_id,omitempty"`
+}
+
+// UpdateNodeJSONBody defines parameters for UpdateNode.
+type UpdateNodeJSONBody struct {
+	WakeWhenNeeded *bool `json:"wake_when_needed,omitempty"`
 }
 
 // ApprovePairingJSONBody defines parameters for ApprovePairing.
@@ -5903,6 +7345,27 @@ type SetRunRetentionJSONBody struct {
 	RetentionDays *int `json:"retention_days,omitempty"`
 }
 
+// SetNothingLeavesJSONBody defines parameters for SetNothingLeaves.
+type SetNothingLeavesJSONBody struct {
+	Allowed *[]string `json:"allowed,omitempty"`
+	On      bool      `json:"on"`
+}
+
+// DeletePrivateItemsJSONBody defines parameters for DeletePrivateItems.
+type DeletePrivateItemsJSONBody struct {
+	Ids []string `json:"ids"`
+}
+
+// SetPrivatePassphraseJSONBody defines parameters for SetPrivatePassphrase.
+type SetPrivatePassphraseJSONBody struct {
+	Passphrase string `json:"passphrase"`
+}
+
+// UnlockPrivateJSONBody defines parameters for UnlockPrivate.
+type UnlockPrivateJSONBody struct {
+	Passphrase string `json:"passphrase"`
+}
+
 // SetRoleProfilesJSONBody defines parameters for SetRoleProfiles.
 type SetRoleProfilesJSONBody struct {
 	Profiles *[]string `json:"profiles,omitempty"`
@@ -5935,6 +7398,15 @@ type AddProjectFileJSONBody struct {
 
 	// Text A text file's content
 	Text *string `json:"text,omitempty"`
+}
+
+// ShareProjectJSONBody defines parameters for ShareProject.
+type ShareProjectJSONBody struct {
+	Members []struct {
+		// Access Known values: `view`, `chat`; others may be added.
+		Access   string `json:"access"`
+		PersonId string `json:"person_id"`
+	} `json:"members"`
 }
 
 // SetRoleCapabilitiesJSONBody defines parameters for SetRoleCapabilities.
@@ -6042,7 +7514,7 @@ type CreateTaskJSONBody struct {
 type DecideToolJSONBody struct {
 	Allow *bool `json:"allow,omitempty"`
 
-	// AllowSession Allow for the rest of the session
+	// AllowSession Allow for the rest of the chat; a click or typing in Toskar's browser, for its site alone (#1370)
 	AllowSession *bool  `json:"allow_session,omitempty"`
 	RequestId    string `json:"request_id"`
 }
@@ -6186,6 +7658,12 @@ type PickVoicePersonaJSONBody struct {
 	Id *string `json:"id,omitempty"`
 }
 
+// VoiceRealtimeParams defines parameters for VoiceRealtime.
+type VoiceRealtimeParams struct {
+	// MouthShapes 1 adds mouth to each response.audio.delta: [{at_ms, shape}], where shape is closed, open, wide, round or teeth (contract 1.198)
+	MouthShapes *string `form:"mouth_shapes,omitempty" json:"mouth_shapes,omitempty"`
+}
+
 // VoiceTurnParams defines parameters for VoiceTurn.
 type VoiceTurnParams struct {
 	// ConversationId The chat to go on in, from the last turn's done; empty starts one
@@ -6237,6 +7715,9 @@ type OpenaiTranscriptionsMultipartBody struct {
 
 // OpenaiChatCompletionsJSONBody defines parameters for OpenaiChatCompletions.
 type OpenaiChatCompletionsJSONBody struct {
+	// FrequencyPenalty Makes a word less likely each time the answer has used it; 0 or left out, the model's own (#454, contract 1.205)
+	FrequencyPenalty *float32 `json:"frequency_penalty,omitempty"`
+
 	// IncludeReasoning A reasoning model's thinking as reasoning_content, on the message or as stream deltas before the answer (#701, contract 1.43). Off by default.
 	IncludeReasoning *bool `json:"include_reasoning,omitempty"`
 
@@ -6255,6 +7736,9 @@ type OpenaiChatCompletionsJSONBody struct {
 
 	// Model auto, profile:<id>, sai:<slug>, a model id, raw:<model id> to drive a model on this computer directly, with the request's own tools (#843, contract 1.71), or swarm:<profile> (#1135, contract 1.88): a request with tools is spread to the least busy of the profile's swarm models and computers and forwarded as raw, and one without runs a full swarm, its progress as reasoning_content and its coordinator chat as toskar.conversation_id
 	Model string `json:"model"`
+
+	// PresencePenalty Makes a word less likely once the answer has used it; 0 or left out, the model's own (#454, contract 1.205)
+	PresencePenalty *float32 `json:"presence_penalty,omitempty"`
 
 	// ReasoningEffort Effort: minimal and low give Fast, medium Balanced, and high Thorough. none answers at Fast, and a reasoning model answers without thinking first (#840, contract 1.60). Any other value asks a model that answers first by default, such as Qwen 3.5, to think (#593). Known values: `none`, `minimal`, `low`, `medium`, `high`; others may be added.
 	ReasoningEffort *string `json:"reasoning_effort,omitempty"`
@@ -6291,6 +7775,51 @@ type OpenaiChatCompletionsJSONBody struct {
 
 	// Yggdrasil The assistant's own controls for an OpenAI-compatible request, sent as toskar (or yggdrasil, its name from before the rename)
 	Yggdrasil *AssistantOptions `json:"yggdrasil,omitempty"`
+}
+
+// OpenaiCompletionsJSONBody defines parameters for OpenaiCompletions.
+type OpenaiCompletionsJSONBody struct {
+	MaxTokens *int `json:"max_tokens,omitempty"`
+
+	// Model raw:<model id>
+	//
+	// Example: raw:qwen2.5-coder-1.5b-q4
+	Model string `json:"model"`
+
+	// Prompt The text to go on from; a list may hold only one.
+	Prompt        OpenaiCompletionsJSONBody_Prompt `json:"prompt"`
+	Stop          *OpenaiCompletionsJSONBody_Stop  `json:"stop,omitempty"`
+	Stream        *bool                            `json:"stream,omitempty"`
+	StreamOptions *struct {
+		IncludeUsage *bool `json:"include_usage,omitempty"`
+	} `json:"stream_options,omitempty"`
+
+	// Suffix The text after the gap
+	Suffix      *string  `json:"suffix,omitempty"`
+	Temperature *float32 `json:"temperature,omitempty"`
+	TopP        *float32 `json:"top_p,omitempty"`
+}
+
+// OpenaiCompletionsJSONBodyPrompt0 defines parameters for OpenaiCompletions.
+type OpenaiCompletionsJSONBodyPrompt0 = string
+
+// OpenaiCompletionsJSONBodyPrompt1 defines parameters for OpenaiCompletions.
+type OpenaiCompletionsJSONBodyPrompt1 = []string
+
+// OpenaiCompletionsJSONBody_Prompt defines parameters for OpenaiCompletions.
+type OpenaiCompletionsJSONBody_Prompt struct {
+	union json.RawMessage
+}
+
+// OpenaiCompletionsJSONBodyStop0 defines parameters for OpenaiCompletions.
+type OpenaiCompletionsJSONBodyStop0 = string
+
+// OpenaiCompletionsJSONBodyStop1 defines parameters for OpenaiCompletions.
+type OpenaiCompletionsJSONBodyStop1 = []string
+
+// OpenaiCompletionsJSONBody_Stop defines parameters for OpenaiCompletions.
+type OpenaiCompletionsJSONBody_Stop struct {
+	union json.RawMessage
 }
 
 // OpenaiEmbeddingsJSONBody defines parameters for OpenaiEmbeddings.
@@ -6361,6 +7890,12 @@ type OpenaiResponsesJSONBody struct {
 	TopP *float32 `json:"top_p,omitempty"`
 }
 
+// SetAccessRecordJSONRequestBody defines body for SetAccessRecord for application/json ContentType.
+type SetAccessRecordJSONRequestBody SetAccessRecordJSONBody
+
+// SetAnimalAlertJSONRequestBody defines body for SetAnimalAlert for application/json ContentType.
+type SetAnimalAlertJSONRequestBody = AnimalAlertSet
+
 // CreateAPIKeyJSONRequestBody defines body for CreateAPIKey for application/json ContentType.
 type CreateAPIKeyJSONRequestBody CreateAPIKeyJSONBody
 
@@ -6391,6 +7926,12 @@ type RestoreBackupJSONRequestBody = RestoreInput
 // StartBenchmarkJSONRequestBody defines body for StartBenchmark for application/json ContentType.
 type StartBenchmarkJSONRequestBody = BenchmarkRequest
 
+// ShareBenchmarkJSONRequestBody defines body for ShareBenchmark for application/json ContentType.
+type ShareBenchmarkJSONRequestBody ShareBenchmarkJSONBody
+
+// MoveCameraJSONRequestBody defines body for MoveCamera for application/json ContentType.
+type MoveCameraJSONRequestBody = CameraMoveInput
+
 // ChatJSONRequestBody defines body for Chat for application/json ContentType.
 type ChatJSONRequestBody ChatJSONBody
 
@@ -6409,6 +7950,15 @@ type SaveComfyWorkflowJSONRequestBody SaveComfyWorkflowJSONBody
 // DetectComfyWorkflowJSONRequestBody defines body for DetectComfyWorkflow for application/json ContentType.
 type DetectComfyWorkflowJSONRequestBody DetectComfyWorkflowJSONBody
 
+// UseComfyWorkflowJSONRequestBody defines body for UseComfyWorkflow for application/json ContentType.
+type UseComfyWorkflowJSONRequestBody UseComfyWorkflowJSONBody
+
+// AddReolinkCameraJSONRequestBody defines body for AddReolinkCamera for application/json ContentType.
+type AddReolinkCameraJSONRequestBody AddReolinkCameraJSONBody
+
+// UpdateReolinkCameraJSONRequestBody defines body for UpdateReolinkCamera for application/json ContentType.
+type UpdateReolinkCameraJSONRequestBody UpdateReolinkCameraJSONBody
+
 // ConnectServiceJSONRequestBody defines body for ConnectService for application/json ContentType.
 type ConnectServiceJSONRequestBody ConnectServiceJSONBody
 
@@ -6420,6 +7970,21 @@ type DeleteConversationsJSONRequestBody DeleteConversationsJSONBody
 
 // UpdateConversationJSONRequestBody defines body for UpdateConversation for application/json ContentType.
 type UpdateConversationJSONRequestBody UpdateConversationJSONBody
+
+// HandBackChatBrowserJSONRequestBody defines body for HandBackChatBrowser for application/json ContentType.
+type HandBackChatBrowserJSONRequestBody HandBackChatBrowserJSONBody
+
+// SendChatBrowserInputJSONRequestBody defines body for SendChatBrowserInput for application/json ContentType.
+type SendChatBrowserInputJSONRequestBody = BrowserInputRequest
+
+// CallPageToolJSONRequestBody defines body for CallPageTool for application/json ContentType.
+type CallPageToolJSONRequestBody CallPageToolJSONBody
+
+// ReadPageResourceJSONRequestBody defines body for ReadPageResource for application/json ContentType.
+type ReadPageResourceJSONRequestBody ReadPageResourceJSONBody
+
+// ShareChatJSONRequestBody defines body for ShareChat for application/json ContentType.
+type ShareChatJSONRequestBody ShareChatJSONBody
 
 // EditConversationSummaryJSONRequestBody defines body for EditConversationSummary for application/json ContentType.
 type EditConversationSummaryJSONRequestBody EditConversationSummaryJSONBody
@@ -6466,8 +8031,23 @@ type PutDataMeaningJSONRequestBody = DataMeaningInput
 // PutLicenseJSONRequestBody defines body for PutLicense for application/json ContentType.
 type PutLicenseJSONRequestBody PutLicenseJSONBody
 
+// CreateSharedListJSONRequestBody defines body for CreateSharedList for application/json ContentType.
+type CreateSharedListJSONRequestBody CreateSharedListJSONBody
+
+// AddSharedListItemJSONRequestBody defines body for AddSharedListItem for application/json ContentType.
+type AddSharedListItemJSONRequestBody AddSharedListItemJSONBody
+
+// UpdateSharedListItemJSONRequestBody defines body for UpdateSharedListItem for application/json ContentType.
+type UpdateSharedListItemJSONRequestBody UpdateSharedListItemJSONBody
+
+// ReadListedPluginJSONRequestBody defines body for ReadListedPlugin for application/json ContentType.
+type ReadListedPluginJSONRequestBody ReadListedPluginJSONBody
+
 // ParseMCPJSONRequestBody defines body for ParseMCP for application/json ContentType.
 type ParseMCPJSONRequestBody ParseMCPJSONBody
+
+// SetPluginRulesJSONRequestBody defines body for SetPluginRules for application/json ContentType.
+type SetPluginRulesJSONRequestBody SetPluginRulesJSONBody
 
 // AddMCPServerJSONRequestBody defines body for AddMCPServer for application/json ContentType.
 type AddMCPServerJSONRequestBody AddMCPServerJSONBody
@@ -6483,6 +8063,9 @@ type GetMCPPromptJSONRequestBody GetMCPPromptJSONBody
 
 // SignInMCPServerJSONRequestBody defines body for SignInMCPServer for application/json ContentType.
 type SignInMCPServerJSONRequestBody SignInMCPServerJSONBody
+
+// FinishMCPSignInJSONRequestBody defines body for FinishMCPSignIn for application/json ContentType.
+type FinishMCPSignInJSONRequestBody FinishMCPSignInJSONBody
 
 // AddCompanionDeviceJSONRequestBody defines body for AddCompanionDevice for application/json ContentType.
 type AddCompanionDeviceJSONRequestBody AddCompanionDeviceJSONBody
@@ -6553,6 +8136,12 @@ type StartModelJSONRequestBody StartModelJSONBody
 // StopModelJSONRequestBody defines body for StopModel for application/json ContentType.
 type StopModelJSONRequestBody StopModelJSONBody
 
+// StartMoveJSONRequestBody defines body for StartMove for application/json ContentType.
+type StartMoveJSONRequestBody = MoveInput
+
+// AnswerMoveJSONRequestBody defines body for AnswerMove for application/json ContentType.
+type AnswerMoveJSONRequestBody = MoveAnswer
+
 // JoinNetworkJSONRequestBody defines body for JoinNetwork for application/json ContentType.
 type JoinNetworkJSONRequestBody JoinNetworkJSONBody
 
@@ -6564,6 +8153,9 @@ type ClaimPairingJSONRequestBody ClaimPairingJSONBody
 
 // ReceivePairingOfferJSONRequestBody defines body for ReceivePairingOffer for application/json ContentType.
 type ReceivePairingOfferJSONRequestBody = PairingOffer
+
+// UpdateNodeJSONRequestBody defines body for UpdateNode for application/json ContentType.
+type UpdateNodeJSONRequestBody UpdateNodeJSONBody
 
 // ApprovePairingJSONRequestBody defines body for ApprovePairing for application/json ContentType.
 type ApprovePairingJSONRequestBody ApprovePairingJSONBody
@@ -6610,6 +8202,24 @@ type InvitePortalVisitorJSONRequestBody InvitePortalVisitorJSONBody
 // SetRunRetentionJSONRequestBody defines body for SetRunRetention for application/json ContentType.
 type SetRunRetentionJSONRequestBody SetRunRetentionJSONBody
 
+// SetNothingLeavesJSONRequestBody defines body for SetNothingLeaves for application/json ContentType.
+type SetNothingLeavesJSONRequestBody SetNothingLeavesJSONBody
+
+// CreatePrivateItemJSONRequestBody defines body for CreatePrivateItem for application/json ContentType.
+type CreatePrivateItemJSONRequestBody = PrivateItemInput
+
+// DeletePrivateItemsJSONRequestBody defines body for DeletePrivateItems for application/json ContentType.
+type DeletePrivateItemsJSONRequestBody DeletePrivateItemsJSONBody
+
+// UpdatePrivateItemJSONRequestBody defines body for UpdatePrivateItem for application/json ContentType.
+type UpdatePrivateItemJSONRequestBody = PrivateItemInput
+
+// SetPrivatePassphraseJSONRequestBody defines body for SetPrivatePassphrase for application/json ContentType.
+type SetPrivatePassphraseJSONRequestBody SetPrivatePassphraseJSONBody
+
+// UnlockPrivateJSONRequestBody defines body for UnlockPrivate for application/json ContentType.
+type UnlockPrivateJSONRequestBody UnlockPrivateJSONBody
+
 // SetRoleProfilesJSONRequestBody defines body for SetRoleProfiles for application/json ContentType.
 type SetRoleProfilesJSONRequestBody SetRoleProfilesJSONBody
 
@@ -6630,6 +8240,9 @@ type UpdateProjectJSONRequestBody = ProjectInput
 
 // AddProjectFileJSONRequestBody defines body for AddProjectFile for application/json ContentType.
 type AddProjectFileJSONRequestBody AddProjectFileJSONBody
+
+// ShareProjectJSONRequestBody defines body for ShareProject for application/json ContentType.
+type ShareProjectJSONRequestBody ShareProjectJSONBody
 
 // SetRoleCapabilitiesJSONRequestBody defines body for SetRoleCapabilities for application/json ContentType.
 type SetRoleCapabilitiesJSONRequestBody SetRoleCapabilitiesJSONBody
@@ -6742,6 +8355,9 @@ type OpenaiTranscriptionsMultipartRequestBody OpenaiTranscriptionsMultipartBody
 // OpenaiChatCompletionsJSONRequestBody defines body for OpenaiChatCompletions for application/json ContentType.
 type OpenaiChatCompletionsJSONRequestBody OpenaiChatCompletionsJSONBody
 
+// OpenaiCompletionsJSONRequestBody defines body for OpenaiCompletions for application/json ContentType.
+type OpenaiCompletionsJSONRequestBody OpenaiCompletionsJSONBody
+
 // OpenaiEmbeddingsJSONRequestBody defines body for OpenaiEmbeddings for application/json ContentType.
 type OpenaiEmbeddingsJSONRequestBody OpenaiEmbeddingsJSONBody
 
@@ -6750,6 +8366,337 @@ type AnthropicMessagesJSONRequestBody AnthropicMessagesJSONBody
 
 // OpenaiResponsesJSONRequestBody defines body for OpenaiResponses for application/json ContentType.
 type OpenaiResponsesJSONRequestBody OpenaiResponsesJSONBody
+
+// Getter for additional properties for BenchmarkJob. Returns the specified
+// element and whether it was found
+func (a BenchmarkJob) Get(fieldName string) (value interface{}, found bool) {
+	if a.AdditionalProperties != nil {
+		value, found = a.AdditionalProperties[fieldName]
+	}
+	return
+}
+
+// Setter for additional properties for BenchmarkJob
+func (a *BenchmarkJob) Set(fieldName string, value interface{}) {
+	if a.AdditionalProperties == nil {
+		a.AdditionalProperties = make(map[string]interface{})
+	}
+	a.AdditionalProperties[fieldName] = value
+}
+
+// Override default JSON handling for BenchmarkJob to handle AdditionalProperties
+func (a *BenchmarkJob) UnmarshalJSON(b []byte) error {
+	object := make(map[string]json.RawMessage)
+	err := json.Unmarshal(b, &object)
+	if err != nil {
+		return err
+	}
+
+	if raw, found := object["answers"]; found {
+		err = json.Unmarshal(raw, &a.Answers)
+		if err != nil {
+			return fmt.Errorf("error reading 'answers': %w", err)
+		}
+		delete(object, "answers")
+	}
+
+	if raw, found := object["extras"]; found {
+		err = json.Unmarshal(raw, &a.Extras)
+		if err != nil {
+			return fmt.Errorf("error reading 'extras': %w", err)
+		}
+		delete(object, "extras")
+	}
+
+	if raw, found := object["fingerprints"]; found {
+		err = json.Unmarshal(raw, &a.Fingerprints)
+		if err != nil {
+			return fmt.Errorf("error reading 'fingerprints': %w", err)
+		}
+		delete(object, "fingerprints")
+	}
+
+	if raw, found := object["guesses"]; found {
+		err = json.Unmarshal(raw, &a.Guesses)
+		if err != nil {
+			return fmt.Errorf("error reading 'guesses': %w", err)
+		}
+		delete(object, "guesses")
+	}
+
+	if raw, found := object["offloads"]; found {
+		err = json.Unmarshal(raw, &a.Offloads)
+		if err != nil {
+			return fmt.Errorf("error reading 'offloads': %w", err)
+		}
+		delete(object, "offloads")
+	}
+
+	if raw, found := object["points"]; found {
+		err = json.Unmarshal(raw, &a.Points)
+		if err != nil {
+			return fmt.Errorf("error reading 'points': %w", err)
+		}
+		delete(object, "points")
+	}
+
+	if raw, found := object["together"]; found {
+		err = json.Unmarshal(raw, &a.Together)
+		if err != nil {
+			return fmt.Errorf("error reading 'together': %w", err)
+		}
+		delete(object, "together")
+	}
+
+	if raw, found := object["turns"]; found {
+		err = json.Unmarshal(raw, &a.Turns)
+		if err != nil {
+			return fmt.Errorf("error reading 'turns': %w", err)
+		}
+		delete(object, "turns")
+	}
+
+	if len(object) != 0 {
+		a.AdditionalProperties = make(map[string]interface{})
+		for fieldName, fieldBuf := range object {
+			var fieldVal interface{}
+			err := json.Unmarshal(fieldBuf, &fieldVal)
+			if err != nil {
+				return fmt.Errorf("error unmarshaling field %s: %w", fieldName, err)
+			}
+			a.AdditionalProperties[fieldName] = fieldVal
+		}
+	}
+	return nil
+}
+
+// Override default JSON handling for BenchmarkJob to handle AdditionalProperties
+func (a BenchmarkJob) MarshalJSON() ([]byte, error) {
+	var err error
+	object := make(map[string]json.RawMessage)
+
+	if a.Answers != nil {
+		object["answers"], err = json.Marshal(a.Answers)
+		if err != nil {
+			return nil, fmt.Errorf("error marshaling 'answers': %w", err)
+		}
+	}
+
+	if a.Extras != nil {
+		object["extras"], err = json.Marshal(a.Extras)
+		if err != nil {
+			return nil, fmt.Errorf("error marshaling 'extras': %w", err)
+		}
+	}
+
+	if a.Fingerprints != nil {
+		object["fingerprints"], err = json.Marshal(a.Fingerprints)
+		if err != nil {
+			return nil, fmt.Errorf("error marshaling 'fingerprints': %w", err)
+		}
+	}
+
+	if a.Guesses != nil {
+		object["guesses"], err = json.Marshal(a.Guesses)
+		if err != nil {
+			return nil, fmt.Errorf("error marshaling 'guesses': %w", err)
+		}
+	}
+
+	if a.Offloads != nil {
+		object["offloads"], err = json.Marshal(a.Offloads)
+		if err != nil {
+			return nil, fmt.Errorf("error marshaling 'offloads': %w", err)
+		}
+	}
+
+	if a.Points != nil {
+		object["points"], err = json.Marshal(a.Points)
+		if err != nil {
+			return nil, fmt.Errorf("error marshaling 'points': %w", err)
+		}
+	}
+
+	if a.Together != nil {
+		object["together"], err = json.Marshal(a.Together)
+		if err != nil {
+			return nil, fmt.Errorf("error marshaling 'together': %w", err)
+		}
+	}
+
+	if a.Turns != nil {
+		object["turns"], err = json.Marshal(a.Turns)
+		if err != nil {
+			return nil, fmt.Errorf("error marshaling 'turns': %w", err)
+		}
+	}
+
+	for fieldName, field := range a.AdditionalProperties {
+		object[fieldName], err = json.Marshal(field)
+		if err != nil {
+			return nil, fmt.Errorf("error marshaling '%s': %w", fieldName, err)
+		}
+	}
+	return json.Marshal(object)
+}
+
+// Getter for additional properties for BenchmarkRequest. Returns the specified
+// element and whether it was found
+func (a BenchmarkRequest) Get(fieldName string) (value interface{}, found bool) {
+	if a.AdditionalProperties != nil {
+		value, found = a.AdditionalProperties[fieldName]
+	}
+	return
+}
+
+// Setter for additional properties for BenchmarkRequest
+func (a *BenchmarkRequest) Set(fieldName string, value interface{}) {
+	if a.AdditionalProperties == nil {
+		a.AdditionalProperties = make(map[string]interface{})
+	}
+	a.AdditionalProperties[fieldName] = value
+}
+
+// Override default JSON handling for BenchmarkRequest to handle AdditionalProperties
+func (a *BenchmarkRequest) UnmarshalJSON(b []byte) error {
+	object := make(map[string]json.RawMessage)
+	err := json.Unmarshal(b, &object)
+	if err != nil {
+		return err
+	}
+
+	if raw, found := object["answers"]; found {
+		err = json.Unmarshal(raw, &a.Answers)
+		if err != nil {
+			return fmt.Errorf("error reading 'answers': %w", err)
+		}
+		delete(object, "answers")
+	}
+
+	if raw, found := object["extras"]; found {
+		err = json.Unmarshal(raw, &a.Extras)
+		if err != nil {
+			return fmt.Errorf("error reading 'extras': %w", err)
+		}
+		delete(object, "extras")
+	}
+
+	if raw, found := object["guessing"]; found {
+		err = json.Unmarshal(raw, &a.Guessing)
+		if err != nil {
+			return fmt.Errorf("error reading 'guessing': %w", err)
+		}
+		delete(object, "guessing")
+	}
+
+	if raw, found := object["offload"]; found {
+		err = json.Unmarshal(raw, &a.Offload)
+		if err != nil {
+			return fmt.Errorf("error reading 'offload': %w", err)
+		}
+		delete(object, "offload")
+	}
+
+	if raw, found := object["session"]; found {
+		err = json.Unmarshal(raw, &a.Session)
+		if err != nil {
+			return fmt.Errorf("error reading 'session': %w", err)
+		}
+		delete(object, "session")
+	}
+
+	if raw, found := object["sweep"]; found {
+		err = json.Unmarshal(raw, &a.Sweep)
+		if err != nil {
+			return fmt.Errorf("error reading 'sweep': %w", err)
+		}
+		delete(object, "sweep")
+	}
+
+	if raw, found := object["together"]; found {
+		err = json.Unmarshal(raw, &a.Together)
+		if err != nil {
+			return fmt.Errorf("error reading 'together': %w", err)
+		}
+		delete(object, "together")
+	}
+
+	if len(object) != 0 {
+		a.AdditionalProperties = make(map[string]interface{})
+		for fieldName, fieldBuf := range object {
+			var fieldVal interface{}
+			err := json.Unmarshal(fieldBuf, &fieldVal)
+			if err != nil {
+				return fmt.Errorf("error unmarshaling field %s: %w", fieldName, err)
+			}
+			a.AdditionalProperties[fieldName] = fieldVal
+		}
+	}
+	return nil
+}
+
+// Override default JSON handling for BenchmarkRequest to handle AdditionalProperties
+func (a BenchmarkRequest) MarshalJSON() ([]byte, error) {
+	var err error
+	object := make(map[string]json.RawMessage)
+
+	if a.Answers != nil {
+		object["answers"], err = json.Marshal(a.Answers)
+		if err != nil {
+			return nil, fmt.Errorf("error marshaling 'answers': %w", err)
+		}
+	}
+
+	if a.Extras != nil {
+		object["extras"], err = json.Marshal(a.Extras)
+		if err != nil {
+			return nil, fmt.Errorf("error marshaling 'extras': %w", err)
+		}
+	}
+
+	if a.Guessing != nil {
+		object["guessing"], err = json.Marshal(a.Guessing)
+		if err != nil {
+			return nil, fmt.Errorf("error marshaling 'guessing': %w", err)
+		}
+	}
+
+	if a.Offload != nil {
+		object["offload"], err = json.Marshal(a.Offload)
+		if err != nil {
+			return nil, fmt.Errorf("error marshaling 'offload': %w", err)
+		}
+	}
+
+	if a.Session != nil {
+		object["session"], err = json.Marshal(a.Session)
+		if err != nil {
+			return nil, fmt.Errorf("error marshaling 'session': %w", err)
+		}
+	}
+
+	if a.Sweep != nil {
+		object["sweep"], err = json.Marshal(a.Sweep)
+		if err != nil {
+			return nil, fmt.Errorf("error marshaling 'sweep': %w", err)
+		}
+	}
+
+	if a.Together != nil {
+		object["together"], err = json.Marshal(a.Together)
+		if err != nil {
+			return nil, fmt.Errorf("error marshaling 'together': %w", err)
+		}
+	}
+
+	for fieldName, field := range a.AdditionalProperties {
+		object[fieldName], err = json.Marshal(field)
+		if err != nil {
+			return nil, fmt.Errorf("error marshaling '%s': %w", fieldName, err)
+		}
+	}
+	return json.Marshal(object)
+}
 
 // Getter for additional properties for ExportStatus. Returns the specified
 // element and whether it was found
@@ -6912,6 +8859,104 @@ func (a ExportStatus) MarshalJSON() ([]byte, error) {
 		object["state"], err = json.Marshal(a.State)
 		if err != nil {
 			return nil, fmt.Errorf("error marshaling 'state': %w", err)
+		}
+	}
+
+	for fieldName, field := range a.AdditionalProperties {
+		object[fieldName], err = json.Marshal(field)
+		if err != nil {
+			return nil, fmt.Errorf("error marshaling '%s': %w", fieldName, err)
+		}
+	}
+	return json.Marshal(object)
+}
+
+// Getter for additional properties for MCPToolResult. Returns the specified
+// element and whether it was found
+func (a MCPToolResult) Get(fieldName string) (value interface{}, found bool) {
+	if a.AdditionalProperties != nil {
+		value, found = a.AdditionalProperties[fieldName]
+	}
+	return
+}
+
+// Setter for additional properties for MCPToolResult
+func (a *MCPToolResult) Set(fieldName string, value interface{}) {
+	if a.AdditionalProperties == nil {
+		a.AdditionalProperties = make(map[string]interface{})
+	}
+	a.AdditionalProperties[fieldName] = value
+}
+
+// Override default JSON handling for MCPToolResult to handle AdditionalProperties
+func (a *MCPToolResult) UnmarshalJSON(b []byte) error {
+	object := make(map[string]json.RawMessage)
+	err := json.Unmarshal(b, &object)
+	if err != nil {
+		return err
+	}
+
+	if raw, found := object["content"]; found {
+		err = json.Unmarshal(raw, &a.Content)
+		if err != nil {
+			return fmt.Errorf("error reading 'content': %w", err)
+		}
+		delete(object, "content")
+	}
+
+	if raw, found := object["isError"]; found {
+		err = json.Unmarshal(raw, &a.IsError)
+		if err != nil {
+			return fmt.Errorf("error reading 'isError': %w", err)
+		}
+		delete(object, "isError")
+	}
+
+	if raw, found := object["structuredContent"]; found {
+		err = json.Unmarshal(raw, &a.StructuredContent)
+		if err != nil {
+			return fmt.Errorf("error reading 'structuredContent': %w", err)
+		}
+		delete(object, "structuredContent")
+	}
+
+	if len(object) != 0 {
+		a.AdditionalProperties = make(map[string]interface{})
+		for fieldName, fieldBuf := range object {
+			var fieldVal interface{}
+			err := json.Unmarshal(fieldBuf, &fieldVal)
+			if err != nil {
+				return fmt.Errorf("error unmarshaling field %s: %w", fieldName, err)
+			}
+			a.AdditionalProperties[fieldName] = fieldVal
+		}
+	}
+	return nil
+}
+
+// Override default JSON handling for MCPToolResult to handle AdditionalProperties
+func (a MCPToolResult) MarshalJSON() ([]byte, error) {
+	var err error
+	object := make(map[string]json.RawMessage)
+
+	if a.Content != nil {
+		object["content"], err = json.Marshal(a.Content)
+		if err != nil {
+			return nil, fmt.Errorf("error marshaling 'content': %w", err)
+		}
+	}
+
+	if a.IsError != nil {
+		object["isError"], err = json.Marshal(a.IsError)
+		if err != nil {
+			return nil, fmt.Errorf("error marshaling 'isError': %w", err)
+		}
+	}
+
+	if a.StructuredContent != nil {
+		object["structuredContent"], err = json.Marshal(a.StructuredContent)
+		if err != nil {
+			return nil, fmt.Errorf("error marshaling 'structuredContent': %w", err)
 		}
 	}
 
@@ -7424,6 +9469,130 @@ func (t *ImportChats200JSONResponseBody) UnmarshalJSON(b []byte) error {
 	return err
 }
 
+// AsOpenaiCompletionsJSONBodyPrompt0 returns the union data inside the OpenaiCompletionsJSONBody_Prompt as a OpenaiCompletionsJSONBodyPrompt0
+func (t OpenaiCompletionsJSONBody_Prompt) AsOpenaiCompletionsJSONBodyPrompt0() (OpenaiCompletionsJSONBodyPrompt0, error) {
+	var body OpenaiCompletionsJSONBodyPrompt0
+	err := json.Unmarshal(t.union, &body)
+	return body, err
+}
+
+// FromOpenaiCompletionsJSONBodyPrompt0 overwrites any union data inside the OpenaiCompletionsJSONBody_Prompt as the provided OpenaiCompletionsJSONBodyPrompt0
+func (t *OpenaiCompletionsJSONBody_Prompt) FromOpenaiCompletionsJSONBodyPrompt0(v OpenaiCompletionsJSONBodyPrompt0) error {
+	b, err := json.Marshal(v)
+	t.union = b
+	return err
+}
+
+// MergeOpenaiCompletionsJSONBodyPrompt0 performs a merge with any union data inside the OpenaiCompletionsJSONBody_Prompt, using the provided OpenaiCompletionsJSONBodyPrompt0
+func (t *OpenaiCompletionsJSONBody_Prompt) MergeOpenaiCompletionsJSONBodyPrompt0(v OpenaiCompletionsJSONBodyPrompt0) error {
+	b, err := json.Marshal(v)
+	if err != nil {
+		return err
+	}
+
+	merged, err := runtime.JSONMerge(t.union, b)
+	t.union = merged
+	return err
+}
+
+// AsOpenaiCompletionsJSONBodyPrompt1 returns the union data inside the OpenaiCompletionsJSONBody_Prompt as a OpenaiCompletionsJSONBodyPrompt1
+func (t OpenaiCompletionsJSONBody_Prompt) AsOpenaiCompletionsJSONBodyPrompt1() (OpenaiCompletionsJSONBodyPrompt1, error) {
+	var body OpenaiCompletionsJSONBodyPrompt1
+	err := json.Unmarshal(t.union, &body)
+	return body, err
+}
+
+// FromOpenaiCompletionsJSONBodyPrompt1 overwrites any union data inside the OpenaiCompletionsJSONBody_Prompt as the provided OpenaiCompletionsJSONBodyPrompt1
+func (t *OpenaiCompletionsJSONBody_Prompt) FromOpenaiCompletionsJSONBodyPrompt1(v OpenaiCompletionsJSONBodyPrompt1) error {
+	b, err := json.Marshal(v)
+	t.union = b
+	return err
+}
+
+// MergeOpenaiCompletionsJSONBodyPrompt1 performs a merge with any union data inside the OpenaiCompletionsJSONBody_Prompt, using the provided OpenaiCompletionsJSONBodyPrompt1
+func (t *OpenaiCompletionsJSONBody_Prompt) MergeOpenaiCompletionsJSONBodyPrompt1(v OpenaiCompletionsJSONBodyPrompt1) error {
+	b, err := json.Marshal(v)
+	if err != nil {
+		return err
+	}
+
+	merged, err := runtime.JSONMerge(t.union, b)
+	t.union = merged
+	return err
+}
+
+func (t OpenaiCompletionsJSONBody_Prompt) MarshalJSON() ([]byte, error) {
+	b, err := t.union.MarshalJSON()
+	return b, err
+}
+
+func (t *OpenaiCompletionsJSONBody_Prompt) UnmarshalJSON(b []byte) error {
+	err := t.union.UnmarshalJSON(b)
+	return err
+}
+
+// AsOpenaiCompletionsJSONBodyStop0 returns the union data inside the OpenaiCompletionsJSONBody_Stop as a OpenaiCompletionsJSONBodyStop0
+func (t OpenaiCompletionsJSONBody_Stop) AsOpenaiCompletionsJSONBodyStop0() (OpenaiCompletionsJSONBodyStop0, error) {
+	var body OpenaiCompletionsJSONBodyStop0
+	err := json.Unmarshal(t.union, &body)
+	return body, err
+}
+
+// FromOpenaiCompletionsJSONBodyStop0 overwrites any union data inside the OpenaiCompletionsJSONBody_Stop as the provided OpenaiCompletionsJSONBodyStop0
+func (t *OpenaiCompletionsJSONBody_Stop) FromOpenaiCompletionsJSONBodyStop0(v OpenaiCompletionsJSONBodyStop0) error {
+	b, err := json.Marshal(v)
+	t.union = b
+	return err
+}
+
+// MergeOpenaiCompletionsJSONBodyStop0 performs a merge with any union data inside the OpenaiCompletionsJSONBody_Stop, using the provided OpenaiCompletionsJSONBodyStop0
+func (t *OpenaiCompletionsJSONBody_Stop) MergeOpenaiCompletionsJSONBodyStop0(v OpenaiCompletionsJSONBodyStop0) error {
+	b, err := json.Marshal(v)
+	if err != nil {
+		return err
+	}
+
+	merged, err := runtime.JSONMerge(t.union, b)
+	t.union = merged
+	return err
+}
+
+// AsOpenaiCompletionsJSONBodyStop1 returns the union data inside the OpenaiCompletionsJSONBody_Stop as a OpenaiCompletionsJSONBodyStop1
+func (t OpenaiCompletionsJSONBody_Stop) AsOpenaiCompletionsJSONBodyStop1() (OpenaiCompletionsJSONBodyStop1, error) {
+	var body OpenaiCompletionsJSONBodyStop1
+	err := json.Unmarshal(t.union, &body)
+	return body, err
+}
+
+// FromOpenaiCompletionsJSONBodyStop1 overwrites any union data inside the OpenaiCompletionsJSONBody_Stop as the provided OpenaiCompletionsJSONBodyStop1
+func (t *OpenaiCompletionsJSONBody_Stop) FromOpenaiCompletionsJSONBodyStop1(v OpenaiCompletionsJSONBodyStop1) error {
+	b, err := json.Marshal(v)
+	t.union = b
+	return err
+}
+
+// MergeOpenaiCompletionsJSONBodyStop1 performs a merge with any union data inside the OpenaiCompletionsJSONBody_Stop, using the provided OpenaiCompletionsJSONBodyStop1
+func (t *OpenaiCompletionsJSONBody_Stop) MergeOpenaiCompletionsJSONBodyStop1(v OpenaiCompletionsJSONBodyStop1) error {
+	b, err := json.Marshal(v)
+	if err != nil {
+		return err
+	}
+
+	merged, err := runtime.JSONMerge(t.union, b)
+	t.union = merged
+	return err
+}
+
+func (t OpenaiCompletionsJSONBody_Stop) MarshalJSON() ([]byte, error) {
+	b, err := t.union.MarshalJSON()
+	return b, err
+}
+
+func (t *OpenaiCompletionsJSONBody_Stop) UnmarshalJSON(b []byte) error {
+	err := t.union.UnmarshalJSON(b)
+	return err
+}
+
 // RequestEditorFn is the function signature for the RequestEditor callback function
 type RequestEditorFn func(ctx context.Context, req *http.Request) error
 
@@ -7561,7 +9730,7 @@ type ClientInterface interface {
 
 	// OllamaPull Ollama model management
 	//
-	// Ollama's API, for apps that offer only Ollama (#1356, contract 1.120). Keys and permissions are as on /v1/chat/completions, and errors are Ollama's {"error": message}. pull, push, create, copy, and delete answer 403: Toskar manages its models on its Models page.
+	// Ollama's API, for apps that offer only Ollama (#1356, contract 1.120). Keys and permissions are as on /v1/chat/completions, and errors are Ollama's {"error": message}. Downloads nothing: a name /api/tags lists answers status success, and any other answers 404, with the names to pick from in its error (#1463).
 	//
 	// Corresponds with POST /api/pull (the `OllamaPull` operationId).
 	OllamaPull(ctx context.Context, reqEditors ...RequestEditorFn) (*http.Response, error)
@@ -7586,6 +9755,52 @@ type ClientInterface interface {
 	//
 	// Corresponds with GET /api/tags (the `OllamaTags` operationId).
 	OllamaTags(ctx context.Context, reqEditors ...RequestEditorFn) (*http.Response, error)
+
+	// GetAccessRecord Who signed in, opened, changed, or deleted what, newest first (#232, contract 1.190)
+	//
+	// For Admins. on and keep_days are the record's settings, entries is a page of it, and next is the before that lists the entries after these. An entry has names and IDs, never what a chat or file says. Reading the record is an entry too.
+	//
+	// Corresponds with GET /api/v1/access-record (the `GetAccessRecord` operationId).
+	GetAccessRecord(ctx context.Context, params *GetAccessRecordParams, reqEditors ...RequestEditorFn) (*http.Response, error)
+
+	// SetAccessRecordWithBody Turn the access record on or off, and set how long it's kept (contract 1.190)
+	//
+	// Takes any type of body and a specified content type.
+	//
+	// Corresponds with PUT /api/v1/access-record (the `SetAccessRecord` operationId).
+	SetAccessRecordWithBody(ctx context.Context, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*http.Response, error)
+
+	// SetAccessRecord Turn the access record on or off, and set how long it's kept (contract 1.190)
+	//
+	// Takes a body of the `application/json` content type.
+	//
+	// Corresponds with PUT /api/v1/access-record (the `SetAccessRecord` operationId).
+	SetAccessRecord(ctx context.Context, body SetAccessRecordJSONRequestBody, reqEditors ...RequestEditorFn) (*http.Response, error)
+
+	// ListAnimalAlerts The cameras that can tell about animals, and each one's alert (#1508)
+	//
+	// The connected cameras that say when they notice motion. An alert is an automation with an alert; model is the one that looks at the pictures. Admins only (contract 1.165).
+	//
+	// Corresponds with GET /api/v1/animal-alerts (the `ListAnimalAlerts` operationId).
+	ListAnimalAlerts(ctx context.Context, reqEditors ...RequestEditorFn) (*http.Response, error)
+
+	// SetAnimalAlertWithBody Turn a camera's animal alert on or off, and set its animals (#1508)
+	//
+	// Turning one on also starts downloading a model that can see pictures when none is installed and one fits. Turning it off keeps the automation, paused. Admins only (contract 1.165).
+	//
+	// Takes any type of body and a specified content type.
+	//
+	// Corresponds with PUT /api/v1/animal-alerts (the `SetAnimalAlert` operationId).
+	SetAnimalAlertWithBody(ctx context.Context, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*http.Response, error)
+
+	// SetAnimalAlert Turn a camera's animal alert on or off, and set its animals (#1508)
+	//
+	// Turning one on also starts downloading a model that can see pictures when none is installed and one fits. Turning it off keeps the automation, paused. Admins only (contract 1.165).
+	//
+	// Takes a body of the `application/json` content type.
+	//
+	// Corresponds with PUT /api/v1/animal-alerts (the `SetAnimalAlert` operationId).
+	SetAnimalAlert(ctx context.Context, body SetAnimalAlertJSONRequestBody, reqEditors ...RequestEditorFn) (*http.Response, error)
 
 	// ListAPIKeys API keys, without their secrets
 	//
@@ -7864,6 +10079,20 @@ type ClientInterface interface {
 	// Corresponds with POST /api/v1/benchmarks (the `StartBenchmark` operationId).
 	StartBenchmark(ctx context.Context, body StartBenchmarkJSONRequestBody, reqEditors ...RequestEditorFn) (*http.Response, error)
 
+	// ListSharedBenchmarks The benchmarks shared with the community from this computer
+	//
+	// Newest first, each with exactly what was sent (contract 1.194, #964). Admins only.
+	//
+	// Corresponds with GET /api/v1/benchmarks/shared (the `ListSharedBenchmarks` operationId).
+	ListSharedBenchmarks(ctx context.Context, reqEditors ...RequestEditorFn) (*http.Response, error)
+
+	// WithdrawSharedBenchmarks Take back every shared benchmark of a model
+	//
+	// The ratings service deletes them (contract 1.194). Admins only.
+	//
+	// Corresponds with DELETE /api/v1/benchmarks/shared/{model} (the `WithdrawSharedBenchmarks` operationId).
+	WithdrawSharedBenchmarks(ctx context.Context, model string, reqEditors ...RequestEditorFn) (*http.Response, error)
+
 	// ListBenchmarkWorkloads List benchmark workload categories
 	//
 	// Corresponds with GET /api/v1/benchmarks/workloads (the `ListBenchmarkWorkloads` operationId).
@@ -7879,6 +10108,31 @@ type ClientInterface interface {
 	// Corresponds with POST /api/v1/benchmarks/{id}/cancel (the `CancelBenchmark` operationId).
 	CancelBenchmark(ctx context.Context, id string, reqEditors ...RequestEditorFn) (*http.Response, error)
 
+	// PreviewBenchmarkShare What sharing a finished benchmark would send, model by model
+	//
+	// Sends nothing (contract 1.194, #964). Admins only.
+	//
+	// Corresponds with GET /api/v1/benchmarks/{id}/share (the `PreviewBenchmarkShare` operationId).
+	PreviewBenchmarkShare(ctx context.Context, id string, reqEditors ...RequestEditorFn) (*http.Response, error)
+
+	// ShareBenchmarkWithBody Share a finished benchmark's speeds with the community
+	//
+	// Sends exactly what the preview says and a random rating ID to the ratings service, and answers as the preview does. Sharing the same model and setup again replaces what was shared. The share_benchmarks setting does this for every benchmark that finishes. Admins only (contract 1.194, #964).
+	//
+	// Takes any type of body and a specified content type.
+	//
+	// Corresponds with POST /api/v1/benchmarks/{id}/share (the `ShareBenchmark` operationId).
+	ShareBenchmarkWithBody(ctx context.Context, id string, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*http.Response, error)
+
+	// ShareBenchmark Share a finished benchmark's speeds with the community
+	//
+	// Sends exactly what the preview says and a random rating ID to the ratings service, and answers as the preview does. Sharing the same model and setup again replaces what was shared. The share_benchmarks setting does this for every benchmark that finishes. Admins only (contract 1.194, #964).
+	//
+	// Takes a body of the `application/json` content type.
+	//
+	// Corresponds with POST /api/v1/benchmarks/{id}/share (the `ShareBenchmark` operationId).
+	ShareBenchmark(ctx context.Context, id string, body ShareBenchmarkJSONRequestBody, reqEditors ...RequestEditorFn) (*http.Response, error)
+
 	// ListCaches Caches with their declared policies and sizes
 	//
 	// Corresponds with GET /api/v1/caches (the `ListCaches` operationId).
@@ -7888,6 +10142,38 @@ type ClientInterface interface {
 	//
 	// Corresponds with POST /api/v1/caches/{name}/clear (the `ClearCache` operationId).
 	ClearCache(ctx context.Context, name string, reqEditors ...RequestEditorFn) (*http.Response, error)
+
+	// ListCameraMotions The connected cameras that turn, and how (#1476)
+	//
+	// Admins only (contract 1.166). A camera that doesn't answer is left out.
+	//
+	// Corresponds with GET /api/v1/cameras/motion (the `ListCameraMotions` operationId).
+	ListCameraMotions(ctx context.Context, reqEditors ...RequestEditorFn) (*http.Response, error)
+
+	// MoveCameraWithBody Turn a camera a step or to a saved position, save or remove a position, or have it follow what it sees (#1476)
+	//
+	// Admins only (contract 1.166). A step turns the camera for half a second, and always stops it.
+	//
+	// Takes any type of body and a specified content type.
+	//
+	// Corresponds with POST /api/v1/cameras/move (the `MoveCamera` operationId).
+	MoveCameraWithBody(ctx context.Context, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*http.Response, error)
+
+	// MoveCamera Turn a camera a step or to a saved position, save or remove a position, or have it follow what it sees (#1476)
+	//
+	// Admins only (contract 1.166). A step turns the camera for half a second, and always stops it.
+	//
+	// Takes a body of the `application/json` content type.
+	//
+	// Corresponds with POST /api/v1/cameras/move (the `MoveCamera` operationId).
+	MoveCamera(ctx context.Context, body MoveCameraJSONRequestBody, reqEditors ...RequestEditorFn) (*http.Response, error)
+
+	// GetCameraPicture What a Reolink camera sees now (#1476)
+	//
+	// Admins only (contract 1.166). The picture isn't kept.
+	//
+	// Corresponds with GET /api/v1/cameras/picture (the `GetCameraPicture` operationId).
+	GetCameraPicture(ctx context.Context, params *GetCameraPictureParams, reqEditors ...RequestEditorFn) (*http.Response, error)
 
 	// GetCapabilities Capability inventory: what Toskar can do right now
 	//
@@ -8016,10 +10302,65 @@ type ClientInterface interface {
 	// Corresponds with DELETE /api/v1/comfyui/workflows/{name} (the `DeleteComfyWorkflow` operationId).
 	DeleteComfyWorkflow(ctx context.Context, name string, reqEditors ...RequestEditorFn) (*http.Response, error)
 
+	// UseComfyWorkflowWithBody Use a ComfyUI workflow for new pictures or clips (Admin)
+	//
+	// The workflow then makes image.generate's pictures or video.generate's clips in place of the built-in engine, unless a profile chooses otherwise. Another workflow with that use loses it. Empty runs it only by name. The workflow must take a prompt.
+	//
+	// Takes any type of body and a specified content type.
+	//
+	// Corresponds with PATCH /api/v1/comfyui/workflows/{name} (the `UseComfyWorkflow` operationId).
+	UseComfyWorkflowWithBody(ctx context.Context, name string, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*http.Response, error)
+
+	// UseComfyWorkflow Use a ComfyUI workflow for new pictures or clips (Admin)
+	//
+	// The workflow then makes image.generate's pictures or video.generate's clips in place of the built-in engine, unless a profile chooses otherwise. Another workflow with that use loses it. Empty runs it only by name. The workflow must take a prompt.
+	//
+	// Takes a body of the `application/json` content type.
+	//
+	// Corresponds with PATCH /api/v1/comfyui/workflows/{name} (the `UseComfyWorkflow` operationId).
+	UseComfyWorkflow(ctx context.Context, name string, body UseComfyWorkflowJSONRequestBody, reqEditors ...RequestEditorFn) (*http.Response, error)
+
 	// ListConnectors List connected services and their status. Secret values are never returned.
 	//
 	// Corresponds with GET /api/v1/connectors (the `ListConnectors` operationId).
 	ListConnectors(ctx context.Context, reqEditors ...RequestEditorFn) (*http.Response, error)
+
+	// AddReolinkCameraWithBody Connect a Reolink camera with an address of its own beside the connection's (#1476)
+	//
+	// Takes the same values as the connection. Its devices have its ID after the @, such as person@c1, or person@c1.4 for channel 4 when it's a hub. Admins only (contract 1.166).
+	//
+	// Takes any type of body and a specified content type.
+	//
+	// Corresponds with POST /api/v1/connectors/reolink/cameras (the `AddReolinkCamera` operationId).
+	AddReolinkCameraWithBody(ctx context.Context, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*http.Response, error)
+
+	// AddReolinkCamera Connect a Reolink camera with an address of its own beside the connection's (#1476)
+	//
+	// Takes the same values as the connection. Its devices have its ID after the @, such as person@c1, or person@c1.4 for channel 4 when it's a hub. Admins only (contract 1.166).
+	//
+	// Takes a body of the `application/json` content type.
+	//
+	// Corresponds with POST /api/v1/connectors/reolink/cameras (the `AddReolinkCamera` operationId).
+	AddReolinkCamera(ctx context.Context, body AddReolinkCameraJSONRequestBody, reqEditors ...RequestEditorFn) (*http.Response, error)
+
+	// RemoveReolinkCamera Remove a camera beside the connection's (#1476)
+	//
+	// Corresponds with DELETE /api/v1/connectors/reolink/cameras/{camera} (the `RemoveReolinkCamera` operationId).
+	RemoveReolinkCamera(ctx context.Context, camera string, reqEditors ...RequestEditorFn) (*http.Response, error)
+
+	// UpdateReolinkCameraWithBody Change a camera beside the connection's; a blank password keeps the stored one (#1476)
+	//
+	// Takes any type of body and a specified content type.
+	//
+	// Corresponds with PUT /api/v1/connectors/reolink/cameras/{camera} (the `UpdateReolinkCamera` operationId).
+	UpdateReolinkCameraWithBody(ctx context.Context, camera string, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*http.Response, error)
+
+	// UpdateReolinkCamera Change a camera beside the connection's; a blank password keeps the stored one (#1476)
+	//
+	// Takes a body of the `application/json` content type.
+	//
+	// Corresponds with PUT /api/v1/connectors/reolink/cameras/{camera} (the `UpdateReolinkCamera` operationId).
+	UpdateReolinkCamera(ctx context.Context, camera string, body UpdateReolinkCameraJSONRequestBody, reqEditors ...RequestEditorFn) (*http.Response, error)
 
 	// DisconnectService Delete the stored credential and remove the service's tools
 	//
@@ -8120,6 +10461,70 @@ type ClientInterface interface {
 	// Corresponds with GET /api/v1/conversations/{id}/artifacts (the `ListConversationArtifacts` operationId).
 	ListConversationArtifacts(ctx context.Context, id string, reqEditors ...RequestEditorFn) (*http.Response, error)
 
+	// CreateDraftedAutomation Create the automation an answer drafted, as it was drafted
+	//
+	// For the card under an answer with meta.automation (contract 1.185). The request can't change the draft, so a phone's key may make it. Creating it again returns the automation it already made.
+	//
+	// Corresponds with POST /api/v1/conversations/{id}/automation-drafts/{draft_id} (the `CreateDraftedAutomation` operationId).
+	CreateDraftedAutomation(ctx context.Context, id string, draftId string, reqEditors ...RequestEditorFn) (*http.Response, error)
+
+	// CloseChatBrowser Stop the turn and close the chat's browser
+	//
+	// Forgets the page and its sign-ins (contract 1.177).
+	//
+	// Corresponds with DELETE /api/v1/conversations/{id}/browser (the `CloseChatBrowser` operationId).
+	CloseChatBrowser(ctx context.Context, id string, reqEditors ...RequestEditorFn) (*http.Response, error)
+
+	// GetChatBrowser What the chat's browser shows, live
+	//
+	// For watching Toskar in its browser (contract 1.177, #1370). With after, the version last seen, it waits up to 20 seconds for something newer, so ask again and again to follow it. A picture comes only when it's newer than after.
+	//
+	// Corresponds with GET /api/v1/conversations/{id}/browser (the `GetChatBrowser` operationId).
+	GetChatBrowser(ctx context.Context, id string, params *GetChatBrowserParams, reqEditors ...RequestEditorFn) (*http.Response, error)
+
+	// HandBackChatBrowserWithBody Hand the page back to Toskar
+	//
+	// Toskar reads the page again and goes on. It also answers browser.handover, the tool Toskar asks for help with (contract 1.177).
+	//
+	// Takes any type of body and a specified content type.
+	//
+	// Corresponds with POST /api/v1/conversations/{id}/browser/hand-back (the `HandBackChatBrowser` operationId).
+	HandBackChatBrowserWithBody(ctx context.Context, id string, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*http.Response, error)
+
+	// HandBackChatBrowser Hand the page back to Toskar
+	//
+	// Toskar reads the page again and goes on. It also answers browser.handover, the tool Toskar asks for help with (contract 1.177).
+	//
+	// Takes a body of the `application/json` content type.
+	//
+	// Corresponds with POST /api/v1/conversations/{id}/browser/hand-back (the `HandBackChatBrowser` operationId).
+	HandBackChatBrowser(ctx context.Context, id string, body HandBackChatBrowserJSONRequestBody, reqEditors ...RequestEditorFn) (*http.Response, error)
+
+	// SendChatBrowserInputWithBody Click and type on a page taken over
+	//
+	// In order, on the page itself. What is typed is neither kept nor logged (contract 1.177).
+	//
+	// Takes any type of body and a specified content type.
+	//
+	// Corresponds with POST /api/v1/conversations/{id}/browser/input (the `SendChatBrowserInput` operationId).
+	SendChatBrowserInputWithBody(ctx context.Context, id string, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*http.Response, error)
+
+	// SendChatBrowserInput Click and type on a page taken over
+	//
+	// In order, on the page itself. What is typed is neither kept nor logged (contract 1.177).
+	//
+	// Takes a body of the `application/json` content type.
+	//
+	// Corresponds with POST /api/v1/conversations/{id}/browser/input (the `SendChatBrowserInput` operationId).
+	SendChatBrowserInput(ctx context.Context, id string, body SendChatBrowserInputJSONRequestBody, reqEditors ...RequestEditorFn) (*http.Response, error)
+
+	// TakeOverChatBrowser Take over the page
+	//
+	// Toskar finishes the step it is on, then waits until the page is handed back (contract 1.177).
+	//
+	// Corresponds with POST /api/v1/conversations/{id}/browser/take-over (the `TakeOverChatBrowser` operationId).
+	TakeOverChatBrowser(ctx context.Context, id string, reqEditors ...RequestEditorFn) (*http.Response, error)
+
 	// CompactConversation Compact a chat now (#342)
 	//
 	// Summarizes its older messages whatever its size, keeping the newest verbatim. NOTHING_TO_COMPACT for a chat too short.
@@ -8142,6 +10547,45 @@ type ClientInterface interface {
 	// Corresponds with PUT /api/v1/conversations/{id}/messages/{mid}/shown (the `ShowMessageVersion` operationId).
 	ShowMessageVersion(ctx context.Context, id string, mid string, reqEditors ...RequestEditorFn) (*http.Response, error)
 
+	// GetToolPage A page a tool answered with, to show in a frame
+	//
+	// One of a message's meta.pages (#587, contract 1.216). It holds the page's address and what its tool was asked and answered, which the page is told over MCP Apps (2026-01-26). The page is read from its source each time, so a source that's gone or can't start has none.
+	//
+	// Corresponds with GET /api/v1/conversations/{id}/pages/{page} (the `GetToolPage` operationId).
+	GetToolPage(ctx context.Context, id string, page string, reqEditors ...RequestEditorFn) (*http.Response, error)
+
+	// CallPageToolWithBody Run a tool for a page
+	//
+	// Only a tool of the page's own source, which the source lets its pages use (#587, contract 1.216). It has the permission it has in the chat, so this may wait for tool.requested to be answered; its events carry page, page_source and tool_name. Answers as the source did, an MCP tool result.
+	//
+	// Takes any type of body and a specified content type.
+	//
+	// Corresponds with POST /api/v1/conversations/{id}/pages/{page}/call (the `CallPageTool` operationId).
+	CallPageToolWithBody(ctx context.Context, id string, page string, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*http.Response, error)
+
+	// CallPageTool Run a tool for a page
+	//
+	// Only a tool of the page's own source, which the source lets its pages use (#587, contract 1.216). It has the permission it has in the chat, so this may wait for tool.requested to be answered; its events carry page, page_source and tool_name. Answers as the source did, an MCP tool result.
+	//
+	// Takes a body of the `application/json` content type.
+	//
+	// Corresponds with POST /api/v1/conversations/{id}/pages/{page}/call (the `CallPageTool` operationId).
+	CallPageTool(ctx context.Context, id string, page string, body CallPageToolJSONRequestBody, reqEditors ...RequestEditorFn) (*http.Response, error)
+
+	// ReadPageResourceWithBody Read a resource of a page's source for it
+	//
+	// Takes any type of body and a specified content type.
+	//
+	// Corresponds with POST /api/v1/conversations/{id}/pages/{page}/resource (the `ReadPageResource` operationId).
+	ReadPageResourceWithBody(ctx context.Context, id string, page string, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*http.Response, error)
+
+	// ReadPageResource Read a resource of a page's source for it
+	//
+	// Takes a body of the `application/json` content type.
+	//
+	// Corresponds with POST /api/v1/conversations/{id}/pages/{page}/resource (the `ReadPageResource` operationId).
+	ReadPageResource(ctx context.Context, id string, page string, body ReadPageResourceJSONRequestBody, reqEditors ...RequestEditorFn) (*http.Response, error)
+
 	// StopSharingChat Switch a chat's share link off
 	//
 	// Corresponds with DELETE /api/v1/conversations/{id}/share (the `StopSharingChat` operationId).
@@ -8152,12 +10596,23 @@ type ClientInterface interface {
 	// Corresponds with GET /api/v1/conversations/{id}/share (the `GetChatShare` operationId).
 	GetChatShare(ctx context.Context, id string, reqEditors ...RequestEditorFn) (*http.Response, error)
 
+	// ShareChatWithBody Share a chat as a read-only page on the network, or get the link it has (#1585)
+	//
+	// Members and Visitors need the share_chats capability, off until an Admin allows it.
+	//
+	// Takes any type of body and a specified content type.
+	//
+	// Corresponds with POST /api/v1/conversations/{id}/share (the `ShareChat` operationId).
+	ShareChatWithBody(ctx context.Context, id string, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*http.Response, error)
+
 	// ShareChat Share a chat as a read-only page on the network, or get the link it has (#1585)
 	//
 	// Members and Visitors need the share_chats capability, off until an Admin allows it.
 	//
+	// Takes a body of the `application/json` content type.
+	//
 	// Corresponds with POST /api/v1/conversations/{id}/share (the `ShareChat` operationId).
-	ShareChat(ctx context.Context, id string, reqEditors ...RequestEditorFn) (*http.Response, error)
+	ShareChat(ctx context.Context, id string, body ShareChatJSONRequestBody, reqEditors ...RequestEditorFn) (*http.Response, error)
 
 	// GetConversationSummary A chat's auto-compact summary (#342)
 	//
@@ -8188,6 +10643,13 @@ type ClientInterface interface {
 	//
 	// Corresponds with GET /api/v1/conversations/{id}/turn (the `GetChatTurn` operationId).
 	GetChatTurn(ctx context.Context, id string, reqEditors ...RequestEditorFn) (*http.Response, error)
+
+	// GetDashboard What Toskar did over a range of days (#344)
+	//
+	// Counts and speeds from the daily counts, never what was asked: requests by where they came from, how many stayed on the person's own computers, and the models, apps and automations behind them. Admins only (contract 1.187).
+	//
+	// Corresponds with GET /api/v1/dashboard (the `GetDashboard` operationId).
+	GetDashboard(ctx context.Context, params *GetDashboardParams, reqEditors ...RequestEditorFn) (*http.Response, error)
 
 	// GetDependencies The programs Toskar installs for features, and how each is kept up to date (#1564)
 	//
@@ -8297,6 +10759,20 @@ type ClientInterface interface {
 	// Corresponds with GET /api/v1/diagnostics/gpu (the `GetGPUSetup` operationId).
 	GetGPUSetup(ctx context.Context, reqEditors ...RequestEditorFn) (*http.Response, error)
 
+	// DismissLastStop Dismiss the last unexpected stop
+	//
+	// Forgets it, once it was reported or put away. Admins only (contract 1.171).
+	//
+	// Corresponds with DELETE /api/v1/diagnostics/last-stop (the `DismissLastStop` operationId).
+	DismissLastStop(ctx context.Context, reqEditors ...RequestEditorFn) (*http.Response, error)
+
+	// GetLastStop Whether Toskar stopped unexpectedly before this start (#1661)
+	//
+	// stop has what the log said last, scrubbed as a report is: after a crash with its trace, or after something else ended Toskar, such as the system running out of memory. It's left out after a stop that was asked for, and when the computer itself restarted. On Windows only a crash is noticed. It stays until it's dismissed. Admins only (contract 1.171).
+	//
+	// Corresponds with GET /api/v1/diagnostics/last-stop (the `GetLastStop` operationId).
+	GetLastStop(ctx context.Context, reqEditors ...RequestEditorFn) (*http.Response, error)
+
 	// GetPromptCache How much of chats' later turns each model read from its prompt cache
 	//
 	// Per model, the prompt and cached tokens of chat turns after a chat's first, where the model ran on this computer and was already running (#838). Automations are left out.
@@ -8309,11 +10785,11 @@ type ClientInterface interface {
 	// Versions and the kind of computer, and for an Admin Core's last 40 warnings and errors. Email addresses, keys, tokens, home folder names, the computer's name, and internet addresses are taken out first. Members and paired devices may call it.
 	//
 	// Corresponds with GET /api/v1/diagnostics/report (the `GetReport` operationId).
-	GetReport(ctx context.Context, reqEditors ...RequestEditorFn) (*http.Response, error)
+	GetReport(ctx context.Context, params *GetReportParams, reqEditors ...RequestEditorFn) (*http.Response, error)
 
 	// SendReport Send a problem report to Toskar (#588)
 	//
-	// Body {product (core, the default, or apps), app, where, code, error, note, email, details}. Core scrubs the error and note as it scrubs its own report, adds that report when details is true, and sends it to Toskar's report service (https://toskar.ai/api/report, or TOSKAR_REPORT_URL), which files it as an issue in a private repository, grouped with others for the same error and version. A reply address goes to the Toskar team by email, never into the issue. Answers {status: created or added, number}. Each one is listed in What left this computer as problem_report. Members and paired devices may send. 400 REPORT_INVALID; 403 REPORTS_OFF while problem_reports is off (the default); 429 REPORT_RATE_LIMITED; 502 REPORTS_UNAVAILABLE when the service can't be reached or isn't set up, for the client to send by email instead (contract 1.40).
+	// Body {product (core, the default, or apps), app, where, code, error, note, email, details, last_stop}. Core scrubs the error and note as it scrubs its own report, adds that report when details is true, and sends it to Toskar's report service (https://toskar.ai/api/report, or TOSKAR_REPORT_URL), which files it as an issue in a private repository, grouped with others for the same error and version. A reply address goes to the Toskar team by email, never into the issue. Answers {status: created or added, number}. Each one is listed in What left this computer as problem_report. Members and paired devices may send. 400 REPORT_INVALID; 403 REPORTS_OFF while problem_reports is off (the default); 429 REPORT_RATE_LIMITED; 502 REPORTS_UNAVAILABLE when the service can't be reached or isn't set up, for the client to send by email instead (contract 1.40).
 	//
 	// Corresponds with POST /api/v1/diagnostics/report (the `SendReport` operationId).
 	SendReport(ctx context.Context, reqEditors ...RequestEditorFn) (*http.Response, error)
@@ -8635,6 +11111,76 @@ type ClientInterface interface {
 	// Corresponds with PUT /api/v1/license (the `PutLicense` operationId).
 	PutLicense(ctx context.Context, params *PutLicenseParams, body PutLicenseJSONRequestBody, reqEditors ...RequestEditorFn) (*http.Response, error)
 
+	// ListSharedLists The shared lists
+	//
+	// Every list with its items, the shopping list first. Every Member and up reads and changes all of them (contract 1.175,
+	//
+	// Corresponds with GET /api/v1/lists (the `ListSharedLists` operationId).
+	ListSharedLists(ctx context.Context, reqEditors ...RequestEditorFn) (*http.Response, error)
+
+	// CreateSharedListWithBody Make a shared list
+	//
+	// Takes any type of body and a specified content type.
+	//
+	// Corresponds with POST /api/v1/lists (the `CreateSharedList` operationId).
+	CreateSharedListWithBody(ctx context.Context, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*http.Response, error)
+
+	// CreateSharedList Make a shared list
+	//
+	// Takes a body of the `application/json` content type.
+	//
+	// Corresponds with POST /api/v1/lists (the `CreateSharedList` operationId).
+	CreateSharedList(ctx context.Context, body CreateSharedListJSONRequestBody, reqEditors ...RequestEditorFn) (*http.Response, error)
+
+	// DeleteSharedList Delete a shared list and what is on it
+	//
+	// For the person who made it, and Admins.
+	//
+	// Corresponds with DELETE /api/v1/lists/{id} (the `DeleteSharedList` operationId).
+	DeleteSharedList(ctx context.Context, id string, reqEditors ...RequestEditorFn) (*http.Response, error)
+
+	// RemoveDoneSharedListItems Remove every checked-off item for good
+	//
+	// Corresponds with DELETE /api/v1/lists/{id}/done (the `RemoveDoneSharedListItems` operationId).
+	RemoveDoneSharedListItems(ctx context.Context, id string, reqEditors ...RequestEditorFn) (*http.Response, error)
+
+	// AddSharedListItemWithBody Add to a shared list
+	//
+	// What is already on the list is returned instead, and what was checked off is put back.
+	//
+	// Takes any type of body and a specified content type.
+	//
+	// Corresponds with POST /api/v1/lists/{id}/items (the `AddSharedListItem` operationId).
+	AddSharedListItemWithBody(ctx context.Context, id string, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*http.Response, error)
+
+	// AddSharedListItem Add to a shared list
+	//
+	// What is already on the list is returned instead, and what was checked off is put back.
+	//
+	// Takes a body of the `application/json` content type.
+	//
+	// Corresponds with POST /api/v1/lists/{id}/items (the `AddSharedListItem` operationId).
+	AddSharedListItem(ctx context.Context, id string, body AddSharedListItemJSONRequestBody, reqEditors ...RequestEditorFn) (*http.Response, error)
+
+	// RemoveSharedListItem Remove an item for good
+	//
+	// Corresponds with DELETE /api/v1/lists/{id}/items/{item} (the `RemoveSharedListItem` operationId).
+	RemoveSharedListItem(ctx context.Context, id string, item string, reqEditors ...RequestEditorFn) (*http.Response, error)
+
+	// UpdateSharedListItemWithBody Reword an item, check it off, or put it back
+	//
+	// Takes any type of body and a specified content type.
+	//
+	// Corresponds with PATCH /api/v1/lists/{id}/items/{item} (the `UpdateSharedListItem` operationId).
+	UpdateSharedListItemWithBody(ctx context.Context, id string, item string, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*http.Response, error)
+
+	// UpdateSharedListItem Reword an item, check it off, or put it back
+	//
+	// Takes a body of the `application/json` content type.
+	//
+	// Corresponds with PATCH /api/v1/lists/{id}/items/{item} (the `UpdateSharedListItem` operationId).
+	UpdateSharedListItem(ctx context.Context, id string, item string, body UpdateSharedListItemJSONRequestBody, reqEditors ...RequestEditorFn) (*http.Response, error)
+
 	// ListLogs List diagnostic log files
 	//
 	// Corresponds with GET /api/v1/logs (the `ListLogs` operationId).
@@ -8645,10 +11191,44 @@ type ClientInterface interface {
 	// Corresponds with GET /api/v1/logs/{name} (the `GetLog` operationId).
 	GetLog(ctx context.Context, name string, params *GetLogParams, reqEditors ...RequestEditorFn) (*http.Response, error)
 
+	// ReadMCPBundleWithBody Read an MCP bundle (.mcpb), without running it
+	//
+	// The body is the file, up to 512 MB. The answer says what it is, the settings to ask for, and the id to add it with, POST /api/v1/mcp/servers. It is kept for an hour. Admin (#587, contract 1.210).
+	//
+	// Takes any type of body and a specified content type.
+	//
+	// Corresponds with POST /api/v1/mcp/bundles (the `ReadMCPBundle` operationId).
+	ReadMCPBundleWithBody(ctx context.Context, params *ReadMCPBundleParams, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*http.Response, error)
+
+	// SearchPluginDirectory Search the plugins of the Official MCP Registry (#587, contract 1.217)
+	//
+	// From the list toskar.ai makes of the registry once a day, read when this is asked and the copy kept here is over 12 hours old. Only plugins with a file for this kind of computer, 30 at a time, reviewed and most downloaded first. Admin.
+	//
+	// Corresponds with GET /api/v1/mcp/directory (the `SearchPluginDirectory` operationId).
+	SearchPluginDirectory(ctx context.Context, params *SearchPluginDirectoryParams, reqEditors ...RequestEditorFn) (*http.Response, error)
+
+	// ReadListedPluginWithBody Download a plugin of the directory and read it, without running it
+	//
+	// The file comes from its maker's GitHub release, and is kept only with the SHA-256 the registry lists. The answer is what POST /api/v1/mcp/bundles gives for a file, and it is added the same way. Admin (#587, contract 1.217).
+	//
+	// Takes any type of body and a specified content type.
+	//
+	// Corresponds with POST /api/v1/mcp/directory/bundle (the `ReadListedPlugin` operationId).
+	ReadListedPluginWithBody(ctx context.Context, params *ReadListedPluginParams, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*http.Response, error)
+
+	// ReadListedPlugin Download a plugin of the directory and read it, without running it
+	//
+	// The file comes from its maker's GitHub release, and is kept only with the SHA-256 the registry lists. The answer is what POST /api/v1/mcp/bundles gives for a file, and it is added the same way. Admin (#587, contract 1.217).
+	//
+	// Takes a body of the `application/json` content type.
+	//
+	// Corresponds with POST /api/v1/mcp/directory/bundle (the `ReadListedPlugin` operationId).
+	ReadListedPlugin(ctx context.Context, params *ReadListedPluginParams, body ReadListedPluginJSONRequestBody, reqEditors ...RequestEditorFn) (*http.Response, error)
+
 	// McpGallery Gallery entries, with programs that are missing and sources already added
 	//
 	// Corresponds with GET /api/v1/mcp/gallery (the `McpGallery` operationId).
-	McpGallery(ctx context.Context, reqEditors ...RequestEditorFn) (*http.Response, error)
+	McpGallery(ctx context.Context, params *McpGalleryParams, reqEditors ...RequestEditorFn) (*http.Response, error)
 
 	// McpImportCandidates MCP servers set up in other apps on this computer, with secret values hidden
 	//
@@ -8669,6 +11249,29 @@ type ClientInterface interface {
 	// Corresponds with POST /api/v1/mcp/parse (the `ParseMCP` operationId).
 	ParseMCP(ctx context.Context, body ParseMCPJSONRequestBody, reqEditors ...RequestEditorFn) (*http.Response, error)
 
+	// GetPluginRules Which plugins may run on this computer (#587, contract 1.215)
+	//
+	// Corresponds with GET /api/v1/mcp/plugin-rules (the `GetPluginRules` operationId).
+	GetPluginRules(ctx context.Context, reqEditors ...RequestEditorFn) (*http.Response, error)
+
+	// SetPluginRulesWithBody Turn plugins off, or allow only listed ones (#587, contract 1.215)
+	//
+	// Installed plugins the rules don't allow stop at once and stay installed. Admin.
+	//
+	// Takes any type of body and a specified content type.
+	//
+	// Corresponds with PUT /api/v1/mcp/plugin-rules (the `SetPluginRules` operationId).
+	SetPluginRulesWithBody(ctx context.Context, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*http.Response, error)
+
+	// SetPluginRules Turn plugins off, or allow only listed ones (#587, contract 1.215)
+	//
+	// Installed plugins the rules don't allow stop at once and stay installed. Admin.
+	//
+	// Takes a body of the `application/json` content type.
+	//
+	// Corresponds with PUT /api/v1/mcp/plugin-rules (the `SetPluginRules` operationId).
+	SetPluginRules(ctx context.Context, body SetPluginRulesJSONRequestBody, reqEditors ...RequestEditorFn) (*http.Response, error)
+
 	// ListMCPServers List MCP tool sources with status, tools, and masked values. Secret values are never returned.
 	//
 	// Corresponds with GET /api/v1/mcp/servers (the `ListMCPServers` operationId).
@@ -8676,7 +11279,7 @@ type ClientInterface interface {
 
 	// AddMCPServerWithBody Check a tool source connects and list its tools, then store it and add the tools
 	//
-	// Send a gallery entry ({"preset", "values"}), a spec ({"spec", "values"}), or a server from another app ({"import": {"app", "name"}}). redirect_base is the address the browser uses, for a sign-in. When the service needs a sign-in, the source is stored and sign_in_url is returned.
+	// Send a gallery entry ({"preset", "values"}), a spec ({"spec", "values"}), or a server from another app ({"import": {"app", "name"}}), or a bundle file's id ({"bundle", "values"}, contract 1.210). redirect_base is the address the browser uses, for a sign-in. When the service needs a sign-in, the source is stored and sign_in_url is returned.
 	//
 	// Takes any type of body and a specified content type.
 	//
@@ -8685,7 +11288,7 @@ type ClientInterface interface {
 
 	// AddMCPServer Check a tool source connects and list its tools, then store it and add the tools
 	//
-	// Send a gallery entry ({"preset", "values"}), a spec ({"spec", "values"}), or a server from another app ({"import": {"app", "name"}}). redirect_base is the address the browser uses, for a sign-in. When the service needs a sign-in, the source is stored and sign_in_url is returned.
+	// Send a gallery entry ({"preset", "values"}), a spec ({"spec", "values"}), or a server from another app ({"import": {"app", "name"}}), or a bundle file's id ({"bundle", "values"}, contract 1.210). redirect_base is the address the browser uses, for a sign-in. When the service needs a sign-in, the source is stored and sign_in_url is returned.
 	//
 	// Takes a body of the `application/json` content type.
 	//
@@ -8787,6 +11390,20 @@ type ClientInterface interface {
 	//
 	// Corresponds with GET /api/v1/mcp/share (the `McpShare` operationId).
 	McpShare(ctx context.Context, reqEditors ...RequestEditorFn) (*http.Response, error)
+
+	// FinishMCPSignInWithBody Finish a sign-in with the address the browser ended on, from a browser on another computer (contract 1.168)
+	//
+	// Takes any type of body and a specified content type.
+	//
+	// Corresponds with POST /api/v1/mcp/sign-in/finish (the `FinishMCPSignIn` operationId).
+	FinishMCPSignInWithBody(ctx context.Context, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*http.Response, error)
+
+	// FinishMCPSignIn Finish a sign-in with the address the browser ended on, from a browser on another computer (contract 1.168)
+	//
+	// Takes a body of the `application/json` content type.
+	//
+	// Corresponds with POST /api/v1/mcp/sign-in/finish (the `FinishMCPSignIn` operationId).
+	FinishMCPSignIn(ctx context.Context, body FinishMCPSignInJSONRequestBody, reqEditors ...RequestEditorFn) (*http.Response, error)
 
 	// GetMe Who the request is from (#206)
 	//
@@ -9016,6 +11633,21 @@ type ClientInterface interface {
 	// Corresponds with POST /api/v1/memory/restore (the `RestoreMemory` operationId).
 	RestoreMemory(ctx context.Context, body RestoreMemoryJSONRequestBody, reqEditors ...RequestEditorFn) (*http.Response, error)
 
+	// ForgetLearnedServices Forget what was learned about every service
+	//
+	// Corresponds with DELETE /api/v1/memory/services (the `ForgetLearnedServices` operationId).
+	ForgetLearnedServices(ctx context.Context, reqEditors ...RequestEditorFn) (*http.Response, error)
+
+	// ListLearnedServices Which connected services the person uses for what, by their own words (#192, contract 1.195)
+	//
+	// Corresponds with GET /api/v1/memory/services (the `ListLearnedServices` operationId).
+	ListLearnedServices(ctx context.Context, reqEditors ...RequestEditorFn) (*http.Response, error)
+
+	// ForgetLearnedService Forget what was learned about one service
+	//
+	// Corresponds with DELETE /api/v1/memory/services/{service} (the `ForgetLearnedService` operationId).
+	ForgetLearnedService(ctx context.Context, service string, reqEditors ...RequestEditorFn) (*http.Response, error)
+
 	// DeleteMemory Delete a memory
 	//
 	// Corresponds with DELETE /api/v1/memory/{id} (the `DeleteMemory` operationId).
@@ -9070,19 +11702,19 @@ type ClientInterface interface {
 
 	// FindModelsInOtherApps Models other local AI apps keep on this computer
 	//
-	// GGUF models LM Studio, Ollama (through its manifests), llama.cpp, and GPT4All already downloaded, to add with POST /api/v1/models/import without downloading them again. Only headers and Ollama's manifests are read; incomplete files and vision projectors are left out (#467). GGUF files put in Toskar's own models folder by hand that aren't models yet come first, as app toskar; one is always added in place (#763).
+	// GGUF models LM Studio, Ollama (through its manifests), llama.cpp, and GPT4All already downloaded, to add with POST /api/v1/models/import without downloading them again. Only headers and Ollama's manifests are read; incomplete files and vision projectors are left out (#467). GGUF files put in Toskar's own models folder by hand that aren't models yet come first, as app toskar; one is always added in place (#763). Models in Apple's MLX format are listed too, from the same folders and Hugging Face's cache, with why one can't run here as unsupported (#72, contract 1.169).
 	//
 	// Corresponds with GET /api/v1/models/import/found (the `FindModelsInOtherApps` operationId).
 	FindModelsInOtherApps(ctx context.Context, reqEditors ...RequestEditorFn) (*http.Response, error)
 
-	// InstallModelFromURLWithBody Download a GGUF from a URL
+	// InstallModelFromURLWithBody Download a GGUF from a URL, or an MLX model from its Hugging Face repository
 	//
 	// Takes any type of body and a specified content type.
 	//
 	// Corresponds with POST /api/v1/models/install-from-url (the `InstallModelFromURL` operationId).
 	InstallModelFromURLWithBody(ctx context.Context, params *InstallModelFromURLParams, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*http.Response, error)
 
-	// InstallModelFromURL Download a GGUF from a URL
+	// InstallModelFromURL Download a GGUF from a URL, or an MLX model from its Hugging Face repository
 	//
 	// Takes a body of the `application/json` content type.
 	//
@@ -9353,6 +11985,66 @@ type ClientInterface interface {
 	// Corresponds with POST /api/v1/models/{id}/stop (the `StopModel` operationId).
 	StopModel(ctx context.Context, id string, body StopModelJSONRequestBody, reqEditors ...RequestEditorFn) (*http.Response, error)
 
+	// StopMove Stop a move to this computer, or take back the permission for one from it (Admin)
+	//
+	// Corresponds with DELETE /api/v1/move (the `StopMove` operationId).
+	StopMove(ctx context.Context, reqEditors ...RequestEditorFn) (*http.Response, error)
+
+	// GetMove This computer's part in moving Toskar to a new computer (Admin)
+	//
+	// Corresponds with GET /api/v1/move (the `GetMove` operationId).
+	GetMove(ctx context.Context, reqEditors ...RequestEditorFn) (*http.Response, error)
+
+	// StartMoveWithBody Move a paired computer's Toskar here (Admin)
+	//
+	// Asks the paired computer, where an Admin has to allow it. This one then copies its models and data, and starts again as that computer's Toskar. What was here goes to a pre-restore folder. The other one sets its data aside and starts fresh. GET /move shows how far it is. While its data is handed over, the other one refuses every change with 503 MOVING (contract 1.176,
+	//
+	// Takes any type of body and a specified content type.
+	//
+	// Corresponds with POST /api/v1/move (the `StartMove` operationId).
+	StartMoveWithBody(ctx context.Context, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*http.Response, error)
+
+	// StartMove Move a paired computer's Toskar here (Admin)
+	//
+	// Asks the paired computer, where an Admin has to allow it. This one then copies its models and data, and starts again as that computer's Toskar. What was here goes to a pre-restore folder. The other one sets its data aside and starts fresh. GET /move shows how far it is. While its data is handed over, the other one refuses every change with 503 MOVING (contract 1.176,
+	//
+	// Takes a body of the `application/json` content type.
+	//
+	// Corresponds with POST /api/v1/move (the `StartMove` operationId).
+	StartMove(ctx context.Context, body StartMoveJSONRequestBody, reqEditors ...RequestEditorFn) (*http.Response, error)
+
+	// AnswerMoveWithBody Allow or refuse the paired computer that asked to take over (Admin)
+	//
+	// Allowing gives that computer everything here, including every person's chats and the saved keys.
+	//
+	// Takes any type of body and a specified content type.
+	//
+	// Corresponds with POST /api/v1/move/answer (the `AnswerMove` operationId).
+	AnswerMoveWithBody(ctx context.Context, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*http.Response, error)
+
+	// AnswerMove Allow or refuse the paired computer that asked to take over (Admin)
+	//
+	// Allowing gives that computer everything here, including every person's chats and the saved keys.
+	//
+	// Takes a body of the `application/json` content type.
+	//
+	// Corresponds with POST /api/v1/move/answer (the `AnswerMove` operationId).
+	AnswerMove(ctx context.Context, body AnswerMoveJSONRequestBody, reqEditors ...RequestEditorFn) (*http.Response, error)
+
+	// DeleteMovedModels Delete the models left on the computer Toskar moved from (Admin)
+	//
+	// Deletes the model files the new computer copied, when they are still here as they were and no model installed here now uses them. Nothing else in the models folder is touched (contract 1.176,
+	//
+	// Corresponds with DELETE /api/v1/move/models (the `DeleteMovedModels` operationId).
+	DeleteMovedModels(ctx context.Context, reqEditors ...RequestEditorFn) (*http.Response, error)
+
+	// TakeBackMove Use this computer again after its Toskar moved (Admin)
+	//
+	// Puts the data that was set aside back and starts again with it. The computer it moved to keeps its copy.
+	//
+	// Corresponds with POST /api/v1/move/take-back (the `TakeBackMove` operationId).
+	TakeBackMove(ctx context.Context, reqEditors ...RequestEditorFn) (*http.Response, error)
+
 	// GetNetwork This computer's network, its Bifrost address and fingerprint, and the computers it trusts
 	//
 	// Corresponds with GET /api/v1/network (the `GetNetwork` operationId).
@@ -9388,7 +12080,7 @@ type ClientInterface interface {
 	// New open models, runtime releases, and AI labs' announcements, a few lines each, from https://toskar.ai/news.json (#750). Read when asked, at most every six hours, and kept in the data folder so it shows offline; each read is listed in What left this computer as `news`. With the `ai_news` setting off, nothing is read and `enabled` is false. Members and Admins.
 	//
 	// Corresponds with GET /api/v1/news (the `GetNews` operationId).
-	GetNews(ctx context.Context, reqEditors ...RequestEditorFn) (*http.Response, error)
+	GetNews(ctx context.Context, params *GetNewsParams, reqEditors ...RequestEditorFn) (*http.Response, error)
 
 	// ListNodes List local and discovered computers
 	//
@@ -9452,6 +12144,24 @@ type ClientInterface interface {
 	// Corresponds with POST /api/v1/nodes/refresh (the `RefreshNodes` operationId).
 	RefreshNodes(ctx context.Context, reqEditors ...RequestEditorFn) (*http.Response, error)
 
+	// UpdateNodeWithBody Change how a paired computer is used
+	//
+	// Sets whether Toskar wakes the computer over the network when it sleeps and only it has the model a chat needs (#1362, contract 1.164).
+	//
+	// Takes any type of body and a specified content type.
+	//
+	// Corresponds with PATCH /api/v1/nodes/{id} (the `UpdateNode` operationId).
+	UpdateNodeWithBody(ctx context.Context, id string, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*http.Response, error)
+
+	// UpdateNode Change how a paired computer is used
+	//
+	// Sets whether Toskar wakes the computer over the network when it sleeps and only it has the model a chat needs (#1362, contract 1.164).
+	//
+	// Takes a body of the `application/json` content type.
+	//
+	// Corresponds with PATCH /api/v1/nodes/{id} (the `UpdateNode` operationId).
+	UpdateNode(ctx context.Context, id string, body UpdateNodeJSONRequestBody, reqEditors ...RequestEditorFn) (*http.Response, error)
+
 	// ApprovePairingWithBody Approve a pairing offer
 	//
 	// Takes any type of body and a specified content type.
@@ -9470,6 +12180,13 @@ type ClientInterface interface {
 	//
 	// Corresponds with POST /api/v1/nodes/{id}/revoke (the `RevokeNode` operationId).
 	RevokeNode(ctx context.Context, id string, reqEditors ...RequestEditorFn) (*http.Response, error)
+
+	// WakeNode Wake a sleeping paired computer
+	//
+	// Sends a Wake-on-LAN packet for up to 90 seconds, until the computer answers; listNodes says when it's online. Admins may wake any computer, others one with wake_when_needed (#1362, contract 1.164).
+	//
+	// Corresponds with POST /api/v1/nodes/{id}/wake (the `WakeNode` operationId).
+	WakeNode(ctx context.Context, id string, reqEditors ...RequestEditorFn) (*http.Response, error)
 
 	// ListNotifications List notifications that were not dismissed, newest first
 	//
@@ -9590,6 +12307,13 @@ type ClientInterface interface {
 	//
 	// Corresponds with GET /api/v1/oidc/start (the `StartOIDC` operationId).
 	StartOIDC(ctx context.Context, params *StartOIDCParams, reqEditors ...RequestEditorFn) (*http.Response, error)
+
+	// GetPageFrame What a page's frame loads
+	//
+	// The address in a ToolPage's frame, good for ten minutes (#587, contract 1.216). Needs no key, since a frame can't send one: the address is the proof. The page is its source's code. Its Content-Security-Policy gives it an origin of its own and lets it reach only the websites its source names, never Toskar.
+	//
+	// Corresponds with GET /api/v1/page-frames/{token} (the `GetPageFrame` operationId).
+	GetPageFrame(ctx context.Context, token string, reqEditors ...RequestEditorFn) (*http.Response, error)
 
 	// ListPeople Everyone who uses this Toskar (Admins and the Owner)
 	//
@@ -9904,6 +12628,131 @@ type ClientInterface interface {
 	// Corresponds with POST /api/v1/privacy/delete-runs (the `DeleteRunRecords` operationId).
 	DeleteRunRecords(ctx context.Context, reqEditors ...RequestEditorFn) (*http.Response, error)
 
+	// SetNothingLeavesWithBody Turn "Nothing leaves this computer" on or off, and set the addresses still allowed (#232, contract 1.189)
+	//
+	// While it's on, Toskar connects to no other computer but the allowed ones: names, IP addresses, and ranges such as 192.168.1.0/24. What was refused fails with NOTHING_LEAVES. GET /api/v1/privacy returns it as nothing_leaves, and GET /api/v1/settings whether it's on.
+	//
+	// Takes any type of body and a specified content type.
+	//
+	// Corresponds with PUT /api/v1/privacy/nothing-leaves (the `SetNothingLeaves` operationId).
+	SetNothingLeavesWithBody(ctx context.Context, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*http.Response, error)
+
+	// SetNothingLeaves Turn "Nothing leaves this computer" on or off, and set the addresses still allowed (#232, contract 1.189)
+	//
+	// While it's on, Toskar connects to no other computer but the allowed ones: names, IP addresses, and ranges such as 192.168.1.0/24. What was refused fails with NOTHING_LEAVES. GET /api/v1/privacy returns it as nothing_leaves, and GET /api/v1/settings whether it's on.
+	//
+	// Takes a body of the `application/json` content type.
+	//
+	// Corresponds with PUT /api/v1/privacy/nothing-leaves (the `SetNothingLeaves` operationId).
+	SetNothingLeaves(ctx context.Context, body SetNothingLeavesJSONRequestBody, reqEditors ...RequestEditorFn) (*http.Response, error)
+
+	// StartPrivateOver Delete all your private items and their key, for a lost passphrase (#453)
+	//
+	// Corresponds with DELETE /api/v1/private (the `StartPrivateOver` operationId).
+	StartPrivateOver(ctx context.Context, reqEditors ...RequestEditorFn) (*http.Response, error)
+
+	// GetPrivateStatus Whether your private items are locked (#453)
+	//
+	// Private items are encrypted, and only their own person reads them, whatever anyone's role. Members and up, from a browser or a phone; a key made in API Access is refused with KEY_NOT_PRIVATE (contract 1.188).
+	//
+	// Corresponds with GET /api/v1/private (the `GetPrivateStatus` operationId).
+	GetPrivateStatus(ctx context.Context, reqEditors ...RequestEditorFn) (*http.Response, error)
+
+	// ListPrivateItems Your private items, pinned first, then what changed last (#453)
+	//
+	// Corresponds with GET /api/v1/private/items (the `ListPrivateItems` operationId).
+	ListPrivateItems(ctx context.Context, reqEditors ...RequestEditorFn) (*http.Response, error)
+
+	// CreatePrivateItemWithBody Keep a private note, checklist, or table (#453)
+	//
+	// Takes any type of body and a specified content type.
+	//
+	// Corresponds with POST /api/v1/private/items (the `CreatePrivateItem` operationId).
+	CreatePrivateItemWithBody(ctx context.Context, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*http.Response, error)
+
+	// CreatePrivateItem Keep a private note, checklist, or table (#453)
+	//
+	// Takes a body of the `application/json` content type.
+	//
+	// Corresponds with POST /api/v1/private/items (the `CreatePrivateItem` operationId).
+	CreatePrivateItem(ctx context.Context, body CreatePrivateItemJSONRequestBody, reqEditors ...RequestEditorFn) (*http.Response, error)
+
+	// DeletePrivateItemsWithBody Delete several private items (#453)
+	//
+	// Takes any type of body and a specified content type.
+	//
+	// Corresponds with POST /api/v1/private/items/delete (the `DeletePrivateItems` operationId).
+	DeletePrivateItemsWithBody(ctx context.Context, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*http.Response, error)
+
+	// DeletePrivateItems Delete several private items (#453)
+	//
+	// Takes a body of the `application/json` content type.
+	//
+	// Corresponds with POST /api/v1/private/items/delete (the `DeletePrivateItems` operationId).
+	DeletePrivateItems(ctx context.Context, body DeletePrivateItemsJSONRequestBody, reqEditors ...RequestEditorFn) (*http.Response, error)
+
+	// DeletePrivateItem Delete a private item (#453)
+	//
+	// Corresponds with DELETE /api/v1/private/items/{id} (the `DeletePrivateItem` operationId).
+	DeletePrivateItem(ctx context.Context, id string, reqEditors ...RequestEditorFn) (*http.Response, error)
+
+	// GetPrivateItem One private item (#453)
+	//
+	// Corresponds with GET /api/v1/private/items/{id} (the `GetPrivateItem` operationId).
+	GetPrivateItem(ctx context.Context, id string, reqEditors ...RequestEditorFn) (*http.Response, error)
+
+	// UpdatePrivateItemWithBody Replace a private item's contents (#453)
+	//
+	// Takes any type of body and a specified content type.
+	//
+	// Corresponds with PUT /api/v1/private/items/{id} (the `UpdatePrivateItem` operationId).
+	UpdatePrivateItemWithBody(ctx context.Context, id string, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*http.Response, error)
+
+	// UpdatePrivateItem Replace a private item's contents (#453)
+	//
+	// Takes a body of the `application/json` content type.
+	//
+	// Corresponds with PUT /api/v1/private/items/{id} (the `UpdatePrivateItem` operationId).
+	UpdatePrivateItem(ctx context.Context, id string, body UpdatePrivateItemJSONRequestBody, reqEditors ...RequestEditorFn) (*http.Response, error)
+
+	// LockPrivate Lock your private items now, on every device (#453)
+	//
+	// Corresponds with POST /api/v1/private/lock (the `LockPrivate` operationId).
+	LockPrivate(ctx context.Context, reqEditors ...RequestEditorFn) (*http.Response, error)
+
+	// RemovePrivatePassphrase Keep your private items without a passphrase (#453)
+	//
+	// Corresponds with DELETE /api/v1/private/passphrase (the `RemovePrivatePassphrase` operationId).
+	RemovePrivatePassphrase(ctx context.Context, reqEditors ...RequestEditorFn) (*http.Response, error)
+
+	// SetPrivatePassphraseWithBody Lock your private items with a passphrase, or change it (#453)
+	//
+	// Takes any type of body and a specified content type.
+	//
+	// Corresponds with PUT /api/v1/private/passphrase (the `SetPrivatePassphrase` operationId).
+	SetPrivatePassphraseWithBody(ctx context.Context, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*http.Response, error)
+
+	// SetPrivatePassphrase Lock your private items with a passphrase, or change it (#453)
+	//
+	// Takes a body of the `application/json` content type.
+	//
+	// Corresponds with PUT /api/v1/private/passphrase (the `SetPrivatePassphrase` operationId).
+	SetPrivatePassphrase(ctx context.Context, body SetPrivatePassphraseJSONRequestBody, reqEditors ...RequestEditorFn) (*http.Response, error)
+
+	// UnlockPrivateWithBody Unlock your private items with the passphrase or the recovery code (#453)
+	//
+	// Takes any type of body and a specified content type.
+	//
+	// Corresponds with POST /api/v1/private/unlock (the `UnlockPrivate` operationId).
+	UnlockPrivateWithBody(ctx context.Context, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*http.Response, error)
+
+	// UnlockPrivate Unlock your private items with the passphrase or the recovery code (#453)
+	//
+	// Takes a body of the `application/json` content type.
+	//
+	// Corresponds with POST /api/v1/private/unlock (the `UnlockPrivate` operationId).
+	UnlockPrivate(ctx context.Context, body UnlockPrivateJSONRequestBody, reqEditors ...RequestEditorFn) (*http.Response, error)
+
 	// GetProfilePins The profiles each pinnable role is kept to (#345)
 	//
 	// Corresponds with GET /api/v1/profile-pins (the `GetProfilePins` operationId).
@@ -10054,6 +12903,20 @@ type ClientInterface interface {
 	// Corresponds with PATCH /api/v1/projects/{id} (the `UpdateProject` operationId).
 	UpdateProject(ctx context.Context, id string, body UpdateProjectJSONRequestBody, reqEditors ...RequestEditorFn) (*http.Response, error)
 
+	// ListProjectChats Every person's chats in a project
+	//
+	// Newest first, for anyone in the project (contract 1.174,
+	//
+	// Corresponds with GET /api/v1/projects/{id}/chats (the `ListProjectChats` operationId).
+	ListProjectChats(ctx context.Context, id string, reqEditors ...RequestEditorFn) (*http.Response, error)
+
+	// GetProjectChat Read a chat in a project
+	//
+	// Its title and what was said, without files or steps. Only its own person can go on with it.
+	//
+	// Corresponds with GET /api/v1/projects/{id}/chats/{chat} (the `GetProjectChat` operationId).
+	GetProjectChat(ctx context.Context, id string, chat string, reqEditors ...RequestEditorFn) (*http.Response, error)
+
 	// AddProjectFileWithBody Add a file to a project
 	//
 	// The file joins the project's knowledge, which its chats search. A file with the same name is replaced. One that can't be read is refused.
@@ -10076,6 +12939,38 @@ type ClientInterface interface {
 	//
 	// Corresponds with DELETE /api/v1/projects/{id}/files/{name} (the `RemoveProjectFile` operationId).
 	RemoveProjectFile(ctx context.Context, id string, name string, reqEditors ...RequestEditorFn) (*http.Response, error)
+
+	// ListProjectMembers Who a project can be shared with
+	//
+	// Every Member, Admin, and the Owner but the caller, with the access each has now, empty for none. For the person who made the project (contract 1.174,
+	//
+	// Corresponds with GET /api/v1/projects/{id}/members (the `ListProjectMembers` operationId).
+	ListProjectMembers(ctx context.Context, id string, reqEditors ...RequestEditorFn) (*http.Response, error)
+
+	// ShareProjectWithBody Share a project
+	//
+	// Replaces who the project is shared with, for `view` or `chat`. Everyone in it reads all its chats. The chats of someone left out move out of it and stay theirs.
+	//
+	// Takes any type of body and a specified content type.
+	//
+	// Corresponds with PUT /api/v1/projects/{id}/members (the `ShareProject` operationId).
+	ShareProjectWithBody(ctx context.Context, id string, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*http.Response, error)
+
+	// ShareProject Share a project
+	//
+	// Replaces who the project is shared with, for `view` or `chat`. Everyone in it reads all its chats. The chats of someone left out move out of it and stay theirs.
+	//
+	// Takes a body of the `application/json` content type.
+	//
+	// Corresponds with PUT /api/v1/projects/{id}/members (the `ShareProject` operationId).
+	ShareProject(ctx context.Context, id string, body ShareProjectJSONRequestBody, reqEditors ...RequestEditorFn) (*http.Response, error)
+
+	// LeaveProject Leave a project shared with the caller
+	//
+	// The caller's chats move out of it and stay theirs.
+	//
+	// Corresponds with DELETE /api/v1/projects/{id}/members/me (the `LeaveProject` operationId).
+	LeaveProject(ctx context.Context, id string, reqEditors ...RequestEditorFn) (*http.Response, error)
 
 	// GetCommunityRatings Everyone's ratings of the models here, from hardware like this computer's and overall
 	//
@@ -10265,6 +13160,11 @@ type ClientInterface interface {
 	//
 	// Corresponds with POST /api/v1/settings/reset (the `ResetApp` operationId).
 	ResetApp(ctx context.Context, params *ResetAppParams, body ResetAppJSONRequestBody, reqEditors ...RequestEditorFn) (*http.Response, error)
+
+	// ListSharedChats The caller's chats that are shared now, newest first (#1824, contract 1.221)
+	//
+	// Corresponds with GET /api/v1/shared (the `ListSharedChats` operationId).
+	ListSharedChats(ctx context.Context, reqEditors ...RequestEditorFn) (*http.Response, error)
 
 	// GetSharedChat A shared chat's page, for anyone on the network with the link (#1585)
 	//
@@ -10490,7 +13390,7 @@ type ClientInterface interface {
 
 	// GetToolAccess Who gets each connected source's tools (Admin)
 	//
-	// A source not listed is everyone's. Sources are webapi:<id> and mcp:<id>.
+	// A source not listed is everyone's. Sources are webapi:<id>, mcp:<id> and, for a knowledge source, knowledge:<id>.
 	//
 	// Corresponds with GET /api/v1/tools/access (the `GetToolAccess` operationId).
 	GetToolAccess(ctx context.Context, reqEditors ...RequestEditorFn) (*http.Response, error)
@@ -10940,10 +13840,10 @@ type ClientInterface interface {
 
 	// VoiceRealtime Live voice mode, over a WebSocket (#795)
 	//
-	// Upgrades to a WebSocket that speaks a subset of OpenAI's Realtime protocol, one JSON event per text message (docs/voice.md; subprotocol realtime). Audio is pcm16, mono, 24 kHz, base64 in input_audio_buffer.append and response.audio.delta. The server finds the end of each turn (server_vad), transcribes it with Whisper, answers it in a chat of the caller's, and speaks the answer with Piper a sentence at a time; talking over an answer stops it. response.done's metadata.toskar_latency has stt_ms, llm_first_token_ms, first_audio_ms, and end_to_end_ms. Visitors and paired devices may use it, with the voice capability (contract 1.100). 426 WEBSOCKET_REQUIRED without an upgrade; 503 SPEECH_UNAVAILABLE when speech isn't set up.
+	// Upgrades to a WebSocket that speaks a subset of OpenAI's Realtime protocol, one JSON event per text message (docs/voice.md; subprotocol realtime). Audio is pcm16, mono, 24 kHz, base64 in input_audio_buffer.append and response.audio.delta. The server finds the end of each turn (server_vad), transcribes it with Whisper, answers it in a chat of the caller's, and speaks the answer with Piper a sentence at a time; talking over an answer stops it. response.done's metadata.toskar_latency has stt_ms, llm_first_token_ms, first_audio_ms, and end_to_end_ms. With mouth_shapes=1 in the query, or mouth_shapes true in session.update, each response.audio.delta has mouth, the shapes a voice avatar's mouth takes through its audio (contract 1.198). Visitors and paired devices may use it, with the voice capability (contract 1.100). 426 WEBSOCKET_REQUIRED without an upgrade; 503 SPEECH_UNAVAILABLE when speech isn't set up.
 	//
 	// Corresponds with GET /api/v1/voice/realtime (the `VoiceRealtime` operationId).
-	VoiceRealtime(ctx context.Context, reqEditors ...RequestEditorFn) (*http.Response, error)
+	VoiceRealtime(ctx context.Context, params *VoiceRealtimeParams, reqEditors ...RequestEditorFn) (*http.Response, error)
 
 	// VoiceTurnWithBody One tap-to-talk voice turn, over plain HTTPS (#1509)
 	//
@@ -11114,6 +14014,24 @@ type ClientInterface interface {
 	//
 	// Corresponds with POST /v1/chat/completions (the `OpenaiChatCompletions` operationId).
 	OpenaiChatCompletions(ctx context.Context, body OpenaiChatCompletionsJSONRequestBody, reqEditors ...RequestEditorFn) (*http.Response, error)
+
+	// OpenaiCompletionsWithBody OpenAI-compatible text completions, for editors' autocomplete
+	//
+	// Goes on from the prompt with a model on this computer, with no chat template (#1119, contract 1.172). With a suffix, the model writes what belongs between prompt and suffix, when its entry in /v1/models has fill_in_the_middle. Always raw: model is raw:<model id>, and the key needs raw access, as on /v1/chat/completions. OpenAI's other sampling fields apply too.
+	//
+	// Takes any type of body and a specified content type.
+	//
+	// Corresponds with POST /v1/completions (the `OpenaiCompletions` operationId).
+	OpenaiCompletionsWithBody(ctx context.Context, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*http.Response, error)
+
+	// OpenaiCompletions OpenAI-compatible text completions, for editors' autocomplete
+	//
+	// Goes on from the prompt with a model on this computer, with no chat template (#1119, contract 1.172). With a suffix, the model writes what belongs between prompt and suffix, when its entry in /v1/models has fill_in_the_middle. Always raw: model is raw:<model id>, and the key needs raw access, as on /v1/chat/completions. OpenAI's other sampling fields apply too.
+	//
+	// Takes a body of the `application/json` content type.
+	//
+	// Corresponds with POST /v1/completions (the `OpenaiCompletions` operationId).
+	OpenaiCompletions(ctx context.Context, body OpenaiCompletionsJSONRequestBody, reqEditors ...RequestEditorFn) (*http.Response, error)
 
 	// OpenaiEmbeddingsWithBody OpenAI Embeddings
 	//
@@ -11337,7 +14255,7 @@ func (c *Client) OllamaPs(ctx context.Context, reqEditors ...RequestEditorFn) (*
 
 // OllamaPull Ollama model management
 //
-// Ollama's API, for apps that offer only Ollama (#1356, contract 1.120). Keys and permissions are as on /v1/chat/completions, and errors are Ollama's {"error": message}. pull, push, create, copy, and delete answer 403: Toskar manages its models on its Models page.
+// Ollama's API, for apps that offer only Ollama (#1356, contract 1.120). Keys and permissions are as on /v1/chat/completions, and errors are Ollama's {"error": message}. Downloads nothing: a name /api/tags lists answers status success, and any other answers 404, with the names to pick from in its error (#1463).
 //
 // Corresponds with POST /api/pull (the `OllamaPull` operationId).
 func (c *Client) OllamaPull(ctx context.Context, reqEditors ...RequestEditorFn) (*http.Response, error) {
@@ -11393,6 +14311,112 @@ func (c *Client) OllamaShow(ctx context.Context, reqEditors ...RequestEditorFn) 
 // Corresponds with GET /api/tags (the `OllamaTags` operationId).
 func (c *Client) OllamaTags(ctx context.Context, reqEditors ...RequestEditorFn) (*http.Response, error) {
 	req, err := NewOllamaTagsRequest(c.Server)
+	if err != nil {
+		return nil, err
+	}
+	req = req.WithContext(ctx)
+	if err := c.applyEditors(ctx, req, reqEditors); err != nil {
+		return nil, err
+	}
+	return c.Client.Do(req)
+}
+
+// GetAccessRecord Who signed in, opened, changed, or deleted what, newest first (#232, contract 1.190)
+//
+// For Admins. on and keep_days are the record's settings, entries is a page of it, and next is the before that lists the entries after these. An entry has names and IDs, never what a chat or file says. Reading the record is an entry too.
+//
+// Corresponds with GET /api/v1/access-record (the `GetAccessRecord` operationId).
+func (c *Client) GetAccessRecord(ctx context.Context, params *GetAccessRecordParams, reqEditors ...RequestEditorFn) (*http.Response, error) {
+	req, err := NewGetAccessRecordRequest(c.Server, params)
+	if err != nil {
+		return nil, err
+	}
+	req = req.WithContext(ctx)
+	if err := c.applyEditors(ctx, req, reqEditors); err != nil {
+		return nil, err
+	}
+	return c.Client.Do(req)
+}
+
+// SetAccessRecordWithBody Turn the access record on or off, and set how long it's kept (contract 1.190)
+//
+// Takes any type of body and a specified content type.
+//
+// Corresponds with PUT /api/v1/access-record (the `SetAccessRecord` operationId).
+func (c *Client) SetAccessRecordWithBody(ctx context.Context, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*http.Response, error) {
+	req, err := NewSetAccessRecordRequestWithBody(c.Server, contentType, body)
+	if err != nil {
+		return nil, err
+	}
+	req = req.WithContext(ctx)
+	if err := c.applyEditors(ctx, req, reqEditors); err != nil {
+		return nil, err
+	}
+	return c.Client.Do(req)
+}
+
+// SetAccessRecord Turn the access record on or off, and set how long it's kept (contract 1.190)
+//
+// Takes a body of the `application/json` content type.
+//
+// Corresponds with PUT /api/v1/access-record (the `SetAccessRecord` operationId).
+func (c *Client) SetAccessRecord(ctx context.Context, body SetAccessRecordJSONRequestBody, reqEditors ...RequestEditorFn) (*http.Response, error) {
+	req, err := NewSetAccessRecordRequest(c.Server, body)
+	if err != nil {
+		return nil, err
+	}
+	req = req.WithContext(ctx)
+	if err := c.applyEditors(ctx, req, reqEditors); err != nil {
+		return nil, err
+	}
+	return c.Client.Do(req)
+}
+
+// ListAnimalAlerts The cameras that can tell about animals, and each one's alert (#1508)
+//
+// The connected cameras that say when they notice motion. An alert is an automation with an alert; model is the one that looks at the pictures. Admins only (contract 1.165).
+//
+// Corresponds with GET /api/v1/animal-alerts (the `ListAnimalAlerts` operationId).
+func (c *Client) ListAnimalAlerts(ctx context.Context, reqEditors ...RequestEditorFn) (*http.Response, error) {
+	req, err := NewListAnimalAlertsRequest(c.Server)
+	if err != nil {
+		return nil, err
+	}
+	req = req.WithContext(ctx)
+	if err := c.applyEditors(ctx, req, reqEditors); err != nil {
+		return nil, err
+	}
+	return c.Client.Do(req)
+}
+
+// SetAnimalAlertWithBody Turn a camera's animal alert on or off, and set its animals (#1508)
+//
+// Turning one on also starts downloading a model that can see pictures when none is installed and one fits. Turning it off keeps the automation, paused. Admins only (contract 1.165).
+//
+// Takes any type of body and a specified content type.
+//
+// Corresponds with PUT /api/v1/animal-alerts (the `SetAnimalAlert` operationId).
+func (c *Client) SetAnimalAlertWithBody(ctx context.Context, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*http.Response, error) {
+	req, err := NewSetAnimalAlertRequestWithBody(c.Server, contentType, body)
+	if err != nil {
+		return nil, err
+	}
+	req = req.WithContext(ctx)
+	if err := c.applyEditors(ctx, req, reqEditors); err != nil {
+		return nil, err
+	}
+	return c.Client.Do(req)
+}
+
+// SetAnimalAlert Turn a camera's animal alert on or off, and set its animals (#1508)
+//
+// Turning one on also starts downloading a model that can see pictures when none is installed and one fits. Turning it off keeps the automation, paused. Admins only (contract 1.165).
+//
+// Takes a body of the `application/json` content type.
+//
+// Corresponds with PUT /api/v1/animal-alerts (the `SetAnimalAlert` operationId).
+func (c *Client) SetAnimalAlert(ctx context.Context, body SetAnimalAlertJSONRequestBody, reqEditors ...RequestEditorFn) (*http.Response, error) {
+	req, err := NewSetAnimalAlertRequest(c.Server, body)
 	if err != nil {
 		return nil, err
 	}
@@ -12110,6 +15134,40 @@ func (c *Client) StartBenchmark(ctx context.Context, body StartBenchmarkJSONRequ
 	return c.Client.Do(req)
 }
 
+// ListSharedBenchmarks The benchmarks shared with the community from this computer
+//
+// Newest first, each with exactly what was sent (contract 1.194, #964). Admins only.
+//
+// Corresponds with GET /api/v1/benchmarks/shared (the `ListSharedBenchmarks` operationId).
+func (c *Client) ListSharedBenchmarks(ctx context.Context, reqEditors ...RequestEditorFn) (*http.Response, error) {
+	req, err := NewListSharedBenchmarksRequest(c.Server)
+	if err != nil {
+		return nil, err
+	}
+	req = req.WithContext(ctx)
+	if err := c.applyEditors(ctx, req, reqEditors); err != nil {
+		return nil, err
+	}
+	return c.Client.Do(req)
+}
+
+// WithdrawSharedBenchmarks Take back every shared benchmark of a model
+//
+// The ratings service deletes them (contract 1.194). Admins only.
+//
+// Corresponds with DELETE /api/v1/benchmarks/shared/{model} (the `WithdrawSharedBenchmarks` operationId).
+func (c *Client) WithdrawSharedBenchmarks(ctx context.Context, model string, reqEditors ...RequestEditorFn) (*http.Response, error) {
+	req, err := NewWithdrawSharedBenchmarksRequest(c.Server, model)
+	if err != nil {
+		return nil, err
+	}
+	req = req.WithContext(ctx)
+	if err := c.applyEditors(ctx, req, reqEditors); err != nil {
+		return nil, err
+	}
+	return c.Client.Do(req)
+}
+
 // ListBenchmarkWorkloads List benchmark workload categories
 //
 // Corresponds with GET /api/v1/benchmarks/workloads (the `ListBenchmarkWorkloads` operationId).
@@ -12155,6 +15213,61 @@ func (c *Client) CancelBenchmark(ctx context.Context, id string, reqEditors ...R
 	return c.Client.Do(req)
 }
 
+// PreviewBenchmarkShare What sharing a finished benchmark would send, model by model
+//
+// Sends nothing (contract 1.194, #964). Admins only.
+//
+// Corresponds with GET /api/v1/benchmarks/{id}/share (the `PreviewBenchmarkShare` operationId).
+func (c *Client) PreviewBenchmarkShare(ctx context.Context, id string, reqEditors ...RequestEditorFn) (*http.Response, error) {
+	req, err := NewPreviewBenchmarkShareRequest(c.Server, id)
+	if err != nil {
+		return nil, err
+	}
+	req = req.WithContext(ctx)
+	if err := c.applyEditors(ctx, req, reqEditors); err != nil {
+		return nil, err
+	}
+	return c.Client.Do(req)
+}
+
+// ShareBenchmarkWithBody Share a finished benchmark's speeds with the community
+//
+// Sends exactly what the preview says and a random rating ID to the ratings service, and answers as the preview does. Sharing the same model and setup again replaces what was shared. The share_benchmarks setting does this for every benchmark that finishes. Admins only (contract 1.194, #964).
+//
+// Takes any type of body and a specified content type.
+//
+// Corresponds with POST /api/v1/benchmarks/{id}/share (the `ShareBenchmark` operationId).
+func (c *Client) ShareBenchmarkWithBody(ctx context.Context, id string, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*http.Response, error) {
+	req, err := NewShareBenchmarkRequestWithBody(c.Server, id, contentType, body)
+	if err != nil {
+		return nil, err
+	}
+	req = req.WithContext(ctx)
+	if err := c.applyEditors(ctx, req, reqEditors); err != nil {
+		return nil, err
+	}
+	return c.Client.Do(req)
+}
+
+// ShareBenchmark Share a finished benchmark's speeds with the community
+//
+// Sends exactly what the preview says and a random rating ID to the ratings service, and answers as the preview does. Sharing the same model and setup again replaces what was shared. The share_benchmarks setting does this for every benchmark that finishes. Admins only (contract 1.194, #964).
+//
+// Takes a body of the `application/json` content type.
+//
+// Corresponds with POST /api/v1/benchmarks/{id}/share (the `ShareBenchmark` operationId).
+func (c *Client) ShareBenchmark(ctx context.Context, id string, body ShareBenchmarkJSONRequestBody, reqEditors ...RequestEditorFn) (*http.Response, error) {
+	req, err := NewShareBenchmarkRequest(c.Server, id, body)
+	if err != nil {
+		return nil, err
+	}
+	req = req.WithContext(ctx)
+	if err := c.applyEditors(ctx, req, reqEditors); err != nil {
+		return nil, err
+	}
+	return c.Client.Do(req)
+}
+
 // ListCaches Caches with their declared policies and sizes
 //
 // Corresponds with GET /api/v1/caches (the `ListCaches` operationId).
@@ -12175,6 +15288,78 @@ func (c *Client) ListCaches(ctx context.Context, reqEditors ...RequestEditorFn) 
 // Corresponds with POST /api/v1/caches/{name}/clear (the `ClearCache` operationId).
 func (c *Client) ClearCache(ctx context.Context, name string, reqEditors ...RequestEditorFn) (*http.Response, error) {
 	req, err := NewClearCacheRequest(c.Server, name)
+	if err != nil {
+		return nil, err
+	}
+	req = req.WithContext(ctx)
+	if err := c.applyEditors(ctx, req, reqEditors); err != nil {
+		return nil, err
+	}
+	return c.Client.Do(req)
+}
+
+// ListCameraMotions The connected cameras that turn, and how (#1476)
+//
+// Admins only (contract 1.166). A camera that doesn't answer is left out.
+//
+// Corresponds with GET /api/v1/cameras/motion (the `ListCameraMotions` operationId).
+func (c *Client) ListCameraMotions(ctx context.Context, reqEditors ...RequestEditorFn) (*http.Response, error) {
+	req, err := NewListCameraMotionsRequest(c.Server)
+	if err != nil {
+		return nil, err
+	}
+	req = req.WithContext(ctx)
+	if err := c.applyEditors(ctx, req, reqEditors); err != nil {
+		return nil, err
+	}
+	return c.Client.Do(req)
+}
+
+// MoveCameraWithBody Turn a camera a step or to a saved position, save or remove a position, or have it follow what it sees (#1476)
+//
+// Admins only (contract 1.166). A step turns the camera for half a second, and always stops it.
+//
+// Takes any type of body and a specified content type.
+//
+// Corresponds with POST /api/v1/cameras/move (the `MoveCamera` operationId).
+func (c *Client) MoveCameraWithBody(ctx context.Context, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*http.Response, error) {
+	req, err := NewMoveCameraRequestWithBody(c.Server, contentType, body)
+	if err != nil {
+		return nil, err
+	}
+	req = req.WithContext(ctx)
+	if err := c.applyEditors(ctx, req, reqEditors); err != nil {
+		return nil, err
+	}
+	return c.Client.Do(req)
+}
+
+// MoveCamera Turn a camera a step or to a saved position, save or remove a position, or have it follow what it sees (#1476)
+//
+// Admins only (contract 1.166). A step turns the camera for half a second, and always stops it.
+//
+// Takes a body of the `application/json` content type.
+//
+// Corresponds with POST /api/v1/cameras/move (the `MoveCamera` operationId).
+func (c *Client) MoveCamera(ctx context.Context, body MoveCameraJSONRequestBody, reqEditors ...RequestEditorFn) (*http.Response, error) {
+	req, err := NewMoveCameraRequest(c.Server, body)
+	if err != nil {
+		return nil, err
+	}
+	req = req.WithContext(ctx)
+	if err := c.applyEditors(ctx, req, reqEditors); err != nil {
+		return nil, err
+	}
+	return c.Client.Do(req)
+}
+
+// GetCameraPicture What a Reolink camera sees now (#1476)
+//
+// Admins only (contract 1.166). The picture isn't kept.
+//
+// Corresponds with GET /api/v1/cameras/picture (the `GetCameraPicture` operationId).
+func (c *Client) GetCameraPicture(ctx context.Context, params *GetCameraPictureParams, reqEditors ...RequestEditorFn) (*http.Response, error) {
+	req, err := NewGetCameraPictureRequest(c.Server, params)
 	if err != nil {
 		return nil, err
 	}
@@ -12482,11 +15667,136 @@ func (c *Client) DeleteComfyWorkflow(ctx context.Context, name string, reqEditor
 	return c.Client.Do(req)
 }
 
+// UseComfyWorkflowWithBody Use a ComfyUI workflow for new pictures or clips (Admin)
+//
+// The workflow then makes image.generate's pictures or video.generate's clips in place of the built-in engine, unless a profile chooses otherwise. Another workflow with that use loses it. Empty runs it only by name. The workflow must take a prompt.
+//
+// Takes any type of body and a specified content type.
+//
+// Corresponds with PATCH /api/v1/comfyui/workflows/{name} (the `UseComfyWorkflow` operationId).
+func (c *Client) UseComfyWorkflowWithBody(ctx context.Context, name string, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*http.Response, error) {
+	req, err := NewUseComfyWorkflowRequestWithBody(c.Server, name, contentType, body)
+	if err != nil {
+		return nil, err
+	}
+	req = req.WithContext(ctx)
+	if err := c.applyEditors(ctx, req, reqEditors); err != nil {
+		return nil, err
+	}
+	return c.Client.Do(req)
+}
+
+// UseComfyWorkflow Use a ComfyUI workflow for new pictures or clips (Admin)
+//
+// The workflow then makes image.generate's pictures or video.generate's clips in place of the built-in engine, unless a profile chooses otherwise. Another workflow with that use loses it. Empty runs it only by name. The workflow must take a prompt.
+//
+// Takes a body of the `application/json` content type.
+//
+// Corresponds with PATCH /api/v1/comfyui/workflows/{name} (the `UseComfyWorkflow` operationId).
+func (c *Client) UseComfyWorkflow(ctx context.Context, name string, body UseComfyWorkflowJSONRequestBody, reqEditors ...RequestEditorFn) (*http.Response, error) {
+	req, err := NewUseComfyWorkflowRequest(c.Server, name, body)
+	if err != nil {
+		return nil, err
+	}
+	req = req.WithContext(ctx)
+	if err := c.applyEditors(ctx, req, reqEditors); err != nil {
+		return nil, err
+	}
+	return c.Client.Do(req)
+}
+
 // ListConnectors List connected services and their status. Secret values are never returned.
 //
 // Corresponds with GET /api/v1/connectors (the `ListConnectors` operationId).
 func (c *Client) ListConnectors(ctx context.Context, reqEditors ...RequestEditorFn) (*http.Response, error) {
 	req, err := NewListConnectorsRequest(c.Server)
+	if err != nil {
+		return nil, err
+	}
+	req = req.WithContext(ctx)
+	if err := c.applyEditors(ctx, req, reqEditors); err != nil {
+		return nil, err
+	}
+	return c.Client.Do(req)
+}
+
+// AddReolinkCameraWithBody Connect a Reolink camera with an address of its own beside the connection's (#1476)
+//
+// Takes the same values as the connection. Its devices have its ID after the @, such as person@c1, or person@c1.4 for channel 4 when it's a hub. Admins only (contract 1.166).
+//
+// Takes any type of body and a specified content type.
+//
+// Corresponds with POST /api/v1/connectors/reolink/cameras (the `AddReolinkCamera` operationId).
+func (c *Client) AddReolinkCameraWithBody(ctx context.Context, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*http.Response, error) {
+	req, err := NewAddReolinkCameraRequestWithBody(c.Server, contentType, body)
+	if err != nil {
+		return nil, err
+	}
+	req = req.WithContext(ctx)
+	if err := c.applyEditors(ctx, req, reqEditors); err != nil {
+		return nil, err
+	}
+	return c.Client.Do(req)
+}
+
+// AddReolinkCamera Connect a Reolink camera with an address of its own beside the connection's (#1476)
+//
+// Takes the same values as the connection. Its devices have its ID after the @, such as person@c1, or person@c1.4 for channel 4 when it's a hub. Admins only (contract 1.166).
+//
+// Takes a body of the `application/json` content type.
+//
+// Corresponds with POST /api/v1/connectors/reolink/cameras (the `AddReolinkCamera` operationId).
+func (c *Client) AddReolinkCamera(ctx context.Context, body AddReolinkCameraJSONRequestBody, reqEditors ...RequestEditorFn) (*http.Response, error) {
+	req, err := NewAddReolinkCameraRequest(c.Server, body)
+	if err != nil {
+		return nil, err
+	}
+	req = req.WithContext(ctx)
+	if err := c.applyEditors(ctx, req, reqEditors); err != nil {
+		return nil, err
+	}
+	return c.Client.Do(req)
+}
+
+// RemoveReolinkCamera Remove a camera beside the connection's (#1476)
+//
+// Corresponds with DELETE /api/v1/connectors/reolink/cameras/{camera} (the `RemoveReolinkCamera` operationId).
+func (c *Client) RemoveReolinkCamera(ctx context.Context, camera string, reqEditors ...RequestEditorFn) (*http.Response, error) {
+	req, err := NewRemoveReolinkCameraRequest(c.Server, camera)
+	if err != nil {
+		return nil, err
+	}
+	req = req.WithContext(ctx)
+	if err := c.applyEditors(ctx, req, reqEditors); err != nil {
+		return nil, err
+	}
+	return c.Client.Do(req)
+}
+
+// UpdateReolinkCameraWithBody Change a camera beside the connection's; a blank password keeps the stored one (#1476)
+//
+// Takes any type of body and a specified content type.
+//
+// Corresponds with PUT /api/v1/connectors/reolink/cameras/{camera} (the `UpdateReolinkCamera` operationId).
+func (c *Client) UpdateReolinkCameraWithBody(ctx context.Context, camera string, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*http.Response, error) {
+	req, err := NewUpdateReolinkCameraRequestWithBody(c.Server, camera, contentType, body)
+	if err != nil {
+		return nil, err
+	}
+	req = req.WithContext(ctx)
+	if err := c.applyEditors(ctx, req, reqEditors); err != nil {
+		return nil, err
+	}
+	return c.Client.Do(req)
+}
+
+// UpdateReolinkCamera Change a camera beside the connection's; a blank password keeps the stored one (#1476)
+//
+// Takes a body of the `application/json` content type.
+//
+// Corresponds with PUT /api/v1/connectors/reolink/cameras/{camera} (the `UpdateReolinkCamera` operationId).
+func (c *Client) UpdateReolinkCamera(ctx context.Context, camera string, body UpdateReolinkCameraJSONRequestBody, reqEditors ...RequestEditorFn) (*http.Response, error) {
+	req, err := NewUpdateReolinkCameraRequest(c.Server, camera, body)
 	if err != nil {
 		return nil, err
 	}
@@ -12746,6 +16056,150 @@ func (c *Client) ListConversationArtifacts(ctx context.Context, id string, reqEd
 	return c.Client.Do(req)
 }
 
+// CreateDraftedAutomation Create the automation an answer drafted, as it was drafted
+//
+// For the card under an answer with meta.automation (contract 1.185). The request can't change the draft, so a phone's key may make it. Creating it again returns the automation it already made.
+//
+// Corresponds with POST /api/v1/conversations/{id}/automation-drafts/{draft_id} (the `CreateDraftedAutomation` operationId).
+func (c *Client) CreateDraftedAutomation(ctx context.Context, id string, draftId string, reqEditors ...RequestEditorFn) (*http.Response, error) {
+	req, err := NewCreateDraftedAutomationRequest(c.Server, id, draftId)
+	if err != nil {
+		return nil, err
+	}
+	req = req.WithContext(ctx)
+	if err := c.applyEditors(ctx, req, reqEditors); err != nil {
+		return nil, err
+	}
+	return c.Client.Do(req)
+}
+
+// CloseChatBrowser Stop the turn and close the chat's browser
+//
+// Forgets the page and its sign-ins (contract 1.177).
+//
+// Corresponds with DELETE /api/v1/conversations/{id}/browser (the `CloseChatBrowser` operationId).
+func (c *Client) CloseChatBrowser(ctx context.Context, id string, reqEditors ...RequestEditorFn) (*http.Response, error) {
+	req, err := NewCloseChatBrowserRequest(c.Server, id)
+	if err != nil {
+		return nil, err
+	}
+	req = req.WithContext(ctx)
+	if err := c.applyEditors(ctx, req, reqEditors); err != nil {
+		return nil, err
+	}
+	return c.Client.Do(req)
+}
+
+// GetChatBrowser What the chat's browser shows, live
+//
+// For watching Toskar in its browser (contract 1.177, #1370). With after, the version last seen, it waits up to 20 seconds for something newer, so ask again and again to follow it. A picture comes only when it's newer than after.
+//
+// Corresponds with GET /api/v1/conversations/{id}/browser (the `GetChatBrowser` operationId).
+func (c *Client) GetChatBrowser(ctx context.Context, id string, params *GetChatBrowserParams, reqEditors ...RequestEditorFn) (*http.Response, error) {
+	req, err := NewGetChatBrowserRequest(c.Server, id, params)
+	if err != nil {
+		return nil, err
+	}
+	req = req.WithContext(ctx)
+	if err := c.applyEditors(ctx, req, reqEditors); err != nil {
+		return nil, err
+	}
+	return c.Client.Do(req)
+}
+
+// HandBackChatBrowserWithBody Hand the page back to Toskar
+//
+// Toskar reads the page again and goes on. It also answers browser.handover, the tool Toskar asks for help with (contract 1.177).
+//
+// Takes any type of body and a specified content type.
+//
+// Corresponds with POST /api/v1/conversations/{id}/browser/hand-back (the `HandBackChatBrowser` operationId).
+func (c *Client) HandBackChatBrowserWithBody(ctx context.Context, id string, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*http.Response, error) {
+	req, err := NewHandBackChatBrowserRequestWithBody(c.Server, id, contentType, body)
+	if err != nil {
+		return nil, err
+	}
+	req = req.WithContext(ctx)
+	if err := c.applyEditors(ctx, req, reqEditors); err != nil {
+		return nil, err
+	}
+	return c.Client.Do(req)
+}
+
+// HandBackChatBrowser Hand the page back to Toskar
+//
+// Toskar reads the page again and goes on. It also answers browser.handover, the tool Toskar asks for help with (contract 1.177).
+//
+// Takes a body of the `application/json` content type.
+//
+// Corresponds with POST /api/v1/conversations/{id}/browser/hand-back (the `HandBackChatBrowser` operationId).
+func (c *Client) HandBackChatBrowser(ctx context.Context, id string, body HandBackChatBrowserJSONRequestBody, reqEditors ...RequestEditorFn) (*http.Response, error) {
+	req, err := NewHandBackChatBrowserRequest(c.Server, id, body)
+	if err != nil {
+		return nil, err
+	}
+	req = req.WithContext(ctx)
+	if err := c.applyEditors(ctx, req, reqEditors); err != nil {
+		return nil, err
+	}
+	return c.Client.Do(req)
+}
+
+// SendChatBrowserInputWithBody Click and type on a page taken over
+//
+// In order, on the page itself. What is typed is neither kept nor logged (contract 1.177).
+//
+// Takes any type of body and a specified content type.
+//
+// Corresponds with POST /api/v1/conversations/{id}/browser/input (the `SendChatBrowserInput` operationId).
+func (c *Client) SendChatBrowserInputWithBody(ctx context.Context, id string, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*http.Response, error) {
+	req, err := NewSendChatBrowserInputRequestWithBody(c.Server, id, contentType, body)
+	if err != nil {
+		return nil, err
+	}
+	req = req.WithContext(ctx)
+	if err := c.applyEditors(ctx, req, reqEditors); err != nil {
+		return nil, err
+	}
+	return c.Client.Do(req)
+}
+
+// SendChatBrowserInput Click and type on a page taken over
+//
+// In order, on the page itself. What is typed is neither kept nor logged (contract 1.177).
+//
+// Takes a body of the `application/json` content type.
+//
+// Corresponds with POST /api/v1/conversations/{id}/browser/input (the `SendChatBrowserInput` operationId).
+func (c *Client) SendChatBrowserInput(ctx context.Context, id string, body SendChatBrowserInputJSONRequestBody, reqEditors ...RequestEditorFn) (*http.Response, error) {
+	req, err := NewSendChatBrowserInputRequest(c.Server, id, body)
+	if err != nil {
+		return nil, err
+	}
+	req = req.WithContext(ctx)
+	if err := c.applyEditors(ctx, req, reqEditors); err != nil {
+		return nil, err
+	}
+	return c.Client.Do(req)
+}
+
+// TakeOverChatBrowser Take over the page
+//
+// Toskar finishes the step it is on, then waits until the page is handed back (contract 1.177).
+//
+// Corresponds with POST /api/v1/conversations/{id}/browser/take-over (the `TakeOverChatBrowser` operationId).
+func (c *Client) TakeOverChatBrowser(ctx context.Context, id string, reqEditors ...RequestEditorFn) (*http.Response, error) {
+	req, err := NewTakeOverChatBrowserRequest(c.Server, id)
+	if err != nil {
+		return nil, err
+	}
+	req = req.WithContext(ctx)
+	if err := c.applyEditors(ctx, req, reqEditors); err != nil {
+		return nil, err
+	}
+	return c.Client.Do(req)
+}
+
 // CompactConversation Compact a chat now (#342)
 //
 // Summarizes its older messages whatever its size, keeping the newest verbatim. NOTHING_TO_COMPACT for a chat too short.
@@ -12808,6 +16262,95 @@ func (c *Client) ShowMessageVersion(ctx context.Context, id string, mid string, 
 	return c.Client.Do(req)
 }
 
+// GetToolPage A page a tool answered with, to show in a frame
+//
+// One of a message's meta.pages (#587, contract 1.216). It holds the page's address and what its tool was asked and answered, which the page is told over MCP Apps (2026-01-26). The page is read from its source each time, so a source that's gone or can't start has none.
+//
+// Corresponds with GET /api/v1/conversations/{id}/pages/{page} (the `GetToolPage` operationId).
+func (c *Client) GetToolPage(ctx context.Context, id string, page string, reqEditors ...RequestEditorFn) (*http.Response, error) {
+	req, err := NewGetToolPageRequest(c.Server, id, page)
+	if err != nil {
+		return nil, err
+	}
+	req = req.WithContext(ctx)
+	if err := c.applyEditors(ctx, req, reqEditors); err != nil {
+		return nil, err
+	}
+	return c.Client.Do(req)
+}
+
+// CallPageToolWithBody Run a tool for a page
+//
+// Only a tool of the page's own source, which the source lets its pages use (#587, contract 1.216). It has the permission it has in the chat, so this may wait for tool.requested to be answered; its events carry page, page_source and tool_name. Answers as the source did, an MCP tool result.
+//
+// Takes any type of body and a specified content type.
+//
+// Corresponds with POST /api/v1/conversations/{id}/pages/{page}/call (the `CallPageTool` operationId).
+func (c *Client) CallPageToolWithBody(ctx context.Context, id string, page string, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*http.Response, error) {
+	req, err := NewCallPageToolRequestWithBody(c.Server, id, page, contentType, body)
+	if err != nil {
+		return nil, err
+	}
+	req = req.WithContext(ctx)
+	if err := c.applyEditors(ctx, req, reqEditors); err != nil {
+		return nil, err
+	}
+	return c.Client.Do(req)
+}
+
+// CallPageTool Run a tool for a page
+//
+// Only a tool of the page's own source, which the source lets its pages use (#587, contract 1.216). It has the permission it has in the chat, so this may wait for tool.requested to be answered; its events carry page, page_source and tool_name. Answers as the source did, an MCP tool result.
+//
+// Takes a body of the `application/json` content type.
+//
+// Corresponds with POST /api/v1/conversations/{id}/pages/{page}/call (the `CallPageTool` operationId).
+func (c *Client) CallPageTool(ctx context.Context, id string, page string, body CallPageToolJSONRequestBody, reqEditors ...RequestEditorFn) (*http.Response, error) {
+	req, err := NewCallPageToolRequest(c.Server, id, page, body)
+	if err != nil {
+		return nil, err
+	}
+	req = req.WithContext(ctx)
+	if err := c.applyEditors(ctx, req, reqEditors); err != nil {
+		return nil, err
+	}
+	return c.Client.Do(req)
+}
+
+// ReadPageResourceWithBody Read a resource of a page's source for it
+//
+// Takes any type of body and a specified content type.
+//
+// Corresponds with POST /api/v1/conversations/{id}/pages/{page}/resource (the `ReadPageResource` operationId).
+func (c *Client) ReadPageResourceWithBody(ctx context.Context, id string, page string, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*http.Response, error) {
+	req, err := NewReadPageResourceRequestWithBody(c.Server, id, page, contentType, body)
+	if err != nil {
+		return nil, err
+	}
+	req = req.WithContext(ctx)
+	if err := c.applyEditors(ctx, req, reqEditors); err != nil {
+		return nil, err
+	}
+	return c.Client.Do(req)
+}
+
+// ReadPageResource Read a resource of a page's source for it
+//
+// Takes a body of the `application/json` content type.
+//
+// Corresponds with POST /api/v1/conversations/{id}/pages/{page}/resource (the `ReadPageResource` operationId).
+func (c *Client) ReadPageResource(ctx context.Context, id string, page string, body ReadPageResourceJSONRequestBody, reqEditors ...RequestEditorFn) (*http.Response, error) {
+	req, err := NewReadPageResourceRequest(c.Server, id, page, body)
+	if err != nil {
+		return nil, err
+	}
+	req = req.WithContext(ctx)
+	if err := c.applyEditors(ctx, req, reqEditors); err != nil {
+		return nil, err
+	}
+	return c.Client.Do(req)
+}
+
 // StopSharingChat Switch a chat's share link off
 //
 // Corresponds with DELETE /api/v1/conversations/{id}/share (the `StopSharingChat` operationId).
@@ -12838,13 +16381,34 @@ func (c *Client) GetChatShare(ctx context.Context, id string, reqEditors ...Requ
 	return c.Client.Do(req)
 }
 
+// ShareChatWithBody Share a chat as a read-only page on the network, or get the link it has (#1585)
+//
+// Members and Visitors need the share_chats capability, off until an Admin allows it.
+//
+// Takes any type of body and a specified content type.
+//
+// Corresponds with POST /api/v1/conversations/{id}/share (the `ShareChat` operationId).
+func (c *Client) ShareChatWithBody(ctx context.Context, id string, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*http.Response, error) {
+	req, err := NewShareChatRequestWithBody(c.Server, id, contentType, body)
+	if err != nil {
+		return nil, err
+	}
+	req = req.WithContext(ctx)
+	if err := c.applyEditors(ctx, req, reqEditors); err != nil {
+		return nil, err
+	}
+	return c.Client.Do(req)
+}
+
 // ShareChat Share a chat as a read-only page on the network, or get the link it has (#1585)
 //
 // Members and Visitors need the share_chats capability, off until an Admin allows it.
 //
+// Takes a body of the `application/json` content type.
+//
 // Corresponds with POST /api/v1/conversations/{id}/share (the `ShareChat` operationId).
-func (c *Client) ShareChat(ctx context.Context, id string, reqEditors ...RequestEditorFn) (*http.Response, error) {
-	req, err := NewShareChatRequest(c.Server, id)
+func (c *Client) ShareChat(ctx context.Context, id string, body ShareChatJSONRequestBody, reqEditors ...RequestEditorFn) (*http.Response, error) {
+	req, err := NewShareChatRequest(c.Server, id, body)
 	if err != nil {
 		return nil, err
 	}
@@ -12915,6 +16479,23 @@ func (c *Client) EditConversationSummary(ctx context.Context, id string, body Ed
 // Corresponds with GET /api/v1/conversations/{id}/turn (the `GetChatTurn` operationId).
 func (c *Client) GetChatTurn(ctx context.Context, id string, reqEditors ...RequestEditorFn) (*http.Response, error) {
 	req, err := NewGetChatTurnRequest(c.Server, id)
+	if err != nil {
+		return nil, err
+	}
+	req = req.WithContext(ctx)
+	if err := c.applyEditors(ctx, req, reqEditors); err != nil {
+		return nil, err
+	}
+	return c.Client.Do(req)
+}
+
+// GetDashboard What Toskar did over a range of days (#344)
+//
+// Counts and speeds from the daily counts, never what was asked: requests by where they came from, how many stayed on the person's own computers, and the models, apps and automations behind them. Admins only (contract 1.187).
+//
+// Corresponds with GET /api/v1/dashboard (the `GetDashboard` operationId).
+func (c *Client) GetDashboard(ctx context.Context, params *GetDashboardParams, reqEditors ...RequestEditorFn) (*http.Response, error) {
+	req, err := NewGetDashboardRequest(c.Server, params)
 	if err != nil {
 		return nil, err
 	}
@@ -13193,6 +16774,40 @@ func (c *Client) GetGPUSetup(ctx context.Context, reqEditors ...RequestEditorFn)
 	return c.Client.Do(req)
 }
 
+// DismissLastStop Dismiss the last unexpected stop
+//
+// Forgets it, once it was reported or put away. Admins only (contract 1.171).
+//
+// Corresponds with DELETE /api/v1/diagnostics/last-stop (the `DismissLastStop` operationId).
+func (c *Client) DismissLastStop(ctx context.Context, reqEditors ...RequestEditorFn) (*http.Response, error) {
+	req, err := NewDismissLastStopRequest(c.Server)
+	if err != nil {
+		return nil, err
+	}
+	req = req.WithContext(ctx)
+	if err := c.applyEditors(ctx, req, reqEditors); err != nil {
+		return nil, err
+	}
+	return c.Client.Do(req)
+}
+
+// GetLastStop Whether Toskar stopped unexpectedly before this start (#1661)
+//
+// stop has what the log said last, scrubbed as a report is: after a crash with its trace, or after something else ended Toskar, such as the system running out of memory. It's left out after a stop that was asked for, and when the computer itself restarted. On Windows only a crash is noticed. It stays until it's dismissed. Admins only (contract 1.171).
+//
+// Corresponds with GET /api/v1/diagnostics/last-stop (the `GetLastStop` operationId).
+func (c *Client) GetLastStop(ctx context.Context, reqEditors ...RequestEditorFn) (*http.Response, error) {
+	req, err := NewGetLastStopRequest(c.Server)
+	if err != nil {
+		return nil, err
+	}
+	req = req.WithContext(ctx)
+	if err := c.applyEditors(ctx, req, reqEditors); err != nil {
+		return nil, err
+	}
+	return c.Client.Do(req)
+}
+
 // GetPromptCache How much of chats' later turns each model read from its prompt cache
 //
 // Per model, the prompt and cached tokens of chat turns after a chat's first, where the model ran on this computer and was already running (#838). Automations are left out.
@@ -13215,8 +16830,8 @@ func (c *Client) GetPromptCache(ctx context.Context, params *GetPromptCacheParam
 // Versions and the kind of computer, and for an Admin Core's last 40 warnings and errors. Email addresses, keys, tokens, home folder names, the computer's name, and internet addresses are taken out first. Members and paired devices may call it.
 //
 // Corresponds with GET /api/v1/diagnostics/report (the `GetReport` operationId).
-func (c *Client) GetReport(ctx context.Context, reqEditors ...RequestEditorFn) (*http.Response, error) {
-	req, err := NewGetReportRequest(c.Server)
+func (c *Client) GetReport(ctx context.Context, params *GetReportParams, reqEditors ...RequestEditorFn) (*http.Response, error) {
+	req, err := NewGetReportRequest(c.Server, params)
 	if err != nil {
 		return nil, err
 	}
@@ -13229,7 +16844,7 @@ func (c *Client) GetReport(ctx context.Context, reqEditors ...RequestEditorFn) (
 
 // SendReport Send a problem report to Toskar (#588)
 //
-// Body {product (core, the default, or apps), app, where, code, error, note, email, details}. Core scrubs the error and note as it scrubs its own report, adds that report when details is true, and sends it to Toskar's report service (https://toskar.ai/api/report, or TOSKAR_REPORT_URL), which files it as an issue in a private repository, grouped with others for the same error and version. A reply address goes to the Toskar team by email, never into the issue. Answers {status: created or added, number}. Each one is listed in What left this computer as problem_report. Members and paired devices may send. 400 REPORT_INVALID; 403 REPORTS_OFF while problem_reports is off (the default); 429 REPORT_RATE_LIMITED; 502 REPORTS_UNAVAILABLE when the service can't be reached or isn't set up, for the client to send by email instead (contract 1.40).
+// Body {product (core, the default, or apps), app, where, code, error, note, email, details, last_stop}. Core scrubs the error and note as it scrubs its own report, adds that report when details is true, and sends it to Toskar's report service (https://toskar.ai/api/report, or TOSKAR_REPORT_URL), which files it as an issue in a private repository, grouped with others for the same error and version. A reply address goes to the Toskar team by email, never into the issue. Answers {status: created or added, number}. Each one is listed in What left this computer as problem_report. Members and paired devices may send. 400 REPORT_INVALID; 403 REPORTS_OFF while problem_reports is off (the default); 429 REPORT_RATE_LIMITED; 502 REPORTS_UNAVAILABLE when the service can't be reached or isn't set up, for the client to send by email instead (contract 1.40).
 //
 // Corresponds with POST /api/v1/diagnostics/report (the `SendReport` operationId).
 func (c *Client) SendReport(ctx context.Context, reqEditors ...RequestEditorFn) (*http.Response, error) {
@@ -14051,6 +17666,176 @@ func (c *Client) PutLicense(ctx context.Context, params *PutLicenseParams, body 
 	return c.Client.Do(req)
 }
 
+// ListSharedLists The shared lists
+//
+// Every list with its items, the shopping list first. Every Member and up reads and changes all of them (contract 1.175,
+//
+// Corresponds with GET /api/v1/lists (the `ListSharedLists` operationId).
+func (c *Client) ListSharedLists(ctx context.Context, reqEditors ...RequestEditorFn) (*http.Response, error) {
+	req, err := NewListSharedListsRequest(c.Server)
+	if err != nil {
+		return nil, err
+	}
+	req = req.WithContext(ctx)
+	if err := c.applyEditors(ctx, req, reqEditors); err != nil {
+		return nil, err
+	}
+	return c.Client.Do(req)
+}
+
+// CreateSharedListWithBody Make a shared list
+//
+// Takes any type of body and a specified content type.
+//
+// Corresponds with POST /api/v1/lists (the `CreateSharedList` operationId).
+func (c *Client) CreateSharedListWithBody(ctx context.Context, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*http.Response, error) {
+	req, err := NewCreateSharedListRequestWithBody(c.Server, contentType, body)
+	if err != nil {
+		return nil, err
+	}
+	req = req.WithContext(ctx)
+	if err := c.applyEditors(ctx, req, reqEditors); err != nil {
+		return nil, err
+	}
+	return c.Client.Do(req)
+}
+
+// CreateSharedList Make a shared list
+//
+// Takes a body of the `application/json` content type.
+//
+// Corresponds with POST /api/v1/lists (the `CreateSharedList` operationId).
+func (c *Client) CreateSharedList(ctx context.Context, body CreateSharedListJSONRequestBody, reqEditors ...RequestEditorFn) (*http.Response, error) {
+	req, err := NewCreateSharedListRequest(c.Server, body)
+	if err != nil {
+		return nil, err
+	}
+	req = req.WithContext(ctx)
+	if err := c.applyEditors(ctx, req, reqEditors); err != nil {
+		return nil, err
+	}
+	return c.Client.Do(req)
+}
+
+// DeleteSharedList Delete a shared list and what is on it
+//
+// For the person who made it, and Admins.
+//
+// Corresponds with DELETE /api/v1/lists/{id} (the `DeleteSharedList` operationId).
+func (c *Client) DeleteSharedList(ctx context.Context, id string, reqEditors ...RequestEditorFn) (*http.Response, error) {
+	req, err := NewDeleteSharedListRequest(c.Server, id)
+	if err != nil {
+		return nil, err
+	}
+	req = req.WithContext(ctx)
+	if err := c.applyEditors(ctx, req, reqEditors); err != nil {
+		return nil, err
+	}
+	return c.Client.Do(req)
+}
+
+// RemoveDoneSharedListItems Remove every checked-off item for good
+//
+// Corresponds with DELETE /api/v1/lists/{id}/done (the `RemoveDoneSharedListItems` operationId).
+func (c *Client) RemoveDoneSharedListItems(ctx context.Context, id string, reqEditors ...RequestEditorFn) (*http.Response, error) {
+	req, err := NewRemoveDoneSharedListItemsRequest(c.Server, id)
+	if err != nil {
+		return nil, err
+	}
+	req = req.WithContext(ctx)
+	if err := c.applyEditors(ctx, req, reqEditors); err != nil {
+		return nil, err
+	}
+	return c.Client.Do(req)
+}
+
+// AddSharedListItemWithBody Add to a shared list
+//
+// What is already on the list is returned instead, and what was checked off is put back.
+//
+// Takes any type of body and a specified content type.
+//
+// Corresponds with POST /api/v1/lists/{id}/items (the `AddSharedListItem` operationId).
+func (c *Client) AddSharedListItemWithBody(ctx context.Context, id string, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*http.Response, error) {
+	req, err := NewAddSharedListItemRequestWithBody(c.Server, id, contentType, body)
+	if err != nil {
+		return nil, err
+	}
+	req = req.WithContext(ctx)
+	if err := c.applyEditors(ctx, req, reqEditors); err != nil {
+		return nil, err
+	}
+	return c.Client.Do(req)
+}
+
+// AddSharedListItem Add to a shared list
+//
+// What is already on the list is returned instead, and what was checked off is put back.
+//
+// Takes a body of the `application/json` content type.
+//
+// Corresponds with POST /api/v1/lists/{id}/items (the `AddSharedListItem` operationId).
+func (c *Client) AddSharedListItem(ctx context.Context, id string, body AddSharedListItemJSONRequestBody, reqEditors ...RequestEditorFn) (*http.Response, error) {
+	req, err := NewAddSharedListItemRequest(c.Server, id, body)
+	if err != nil {
+		return nil, err
+	}
+	req = req.WithContext(ctx)
+	if err := c.applyEditors(ctx, req, reqEditors); err != nil {
+		return nil, err
+	}
+	return c.Client.Do(req)
+}
+
+// RemoveSharedListItem Remove an item for good
+//
+// Corresponds with DELETE /api/v1/lists/{id}/items/{item} (the `RemoveSharedListItem` operationId).
+func (c *Client) RemoveSharedListItem(ctx context.Context, id string, item string, reqEditors ...RequestEditorFn) (*http.Response, error) {
+	req, err := NewRemoveSharedListItemRequest(c.Server, id, item)
+	if err != nil {
+		return nil, err
+	}
+	req = req.WithContext(ctx)
+	if err := c.applyEditors(ctx, req, reqEditors); err != nil {
+		return nil, err
+	}
+	return c.Client.Do(req)
+}
+
+// UpdateSharedListItemWithBody Reword an item, check it off, or put it back
+//
+// Takes any type of body and a specified content type.
+//
+// Corresponds with PATCH /api/v1/lists/{id}/items/{item} (the `UpdateSharedListItem` operationId).
+func (c *Client) UpdateSharedListItemWithBody(ctx context.Context, id string, item string, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*http.Response, error) {
+	req, err := NewUpdateSharedListItemRequestWithBody(c.Server, id, item, contentType, body)
+	if err != nil {
+		return nil, err
+	}
+	req = req.WithContext(ctx)
+	if err := c.applyEditors(ctx, req, reqEditors); err != nil {
+		return nil, err
+	}
+	return c.Client.Do(req)
+}
+
+// UpdateSharedListItem Reword an item, check it off, or put it back
+//
+// Takes a body of the `application/json` content type.
+//
+// Corresponds with PATCH /api/v1/lists/{id}/items/{item} (the `UpdateSharedListItem` operationId).
+func (c *Client) UpdateSharedListItem(ctx context.Context, id string, item string, body UpdateSharedListItemJSONRequestBody, reqEditors ...RequestEditorFn) (*http.Response, error) {
+	req, err := NewUpdateSharedListItemRequest(c.Server, id, item, body)
+	if err != nil {
+		return nil, err
+	}
+	req = req.WithContext(ctx)
+	if err := c.applyEditors(ctx, req, reqEditors); err != nil {
+		return nil, err
+	}
+	return c.Client.Do(req)
+}
+
 // ListLogs List diagnostic log files
 //
 // Corresponds with GET /api/v1/logs (the `ListLogs` operationId).
@@ -14081,11 +17866,85 @@ func (c *Client) GetLog(ctx context.Context, name string, params *GetLogParams, 
 	return c.Client.Do(req)
 }
 
+// ReadMCPBundleWithBody Read an MCP bundle (.mcpb), without running it
+//
+// The body is the file, up to 512 MB. The answer says what it is, the settings to ask for, and the id to add it with, POST /api/v1/mcp/servers. It is kept for an hour. Admin (#587, contract 1.210).
+//
+// Takes any type of body and a specified content type.
+//
+// Corresponds with POST /api/v1/mcp/bundles (the `ReadMCPBundle` operationId).
+func (c *Client) ReadMCPBundleWithBody(ctx context.Context, params *ReadMCPBundleParams, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*http.Response, error) {
+	req, err := NewReadMCPBundleRequestWithBody(c.Server, params, contentType, body)
+	if err != nil {
+		return nil, err
+	}
+	req = req.WithContext(ctx)
+	if err := c.applyEditors(ctx, req, reqEditors); err != nil {
+		return nil, err
+	}
+	return c.Client.Do(req)
+}
+
+// SearchPluginDirectory Search the plugins of the Official MCP Registry (#587, contract 1.217)
+//
+// From the list toskar.ai makes of the registry once a day, read when this is asked and the copy kept here is over 12 hours old. Only plugins with a file for this kind of computer, 30 at a time, reviewed and most downloaded first. Admin.
+//
+// Corresponds with GET /api/v1/mcp/directory (the `SearchPluginDirectory` operationId).
+func (c *Client) SearchPluginDirectory(ctx context.Context, params *SearchPluginDirectoryParams, reqEditors ...RequestEditorFn) (*http.Response, error) {
+	req, err := NewSearchPluginDirectoryRequest(c.Server, params)
+	if err != nil {
+		return nil, err
+	}
+	req = req.WithContext(ctx)
+	if err := c.applyEditors(ctx, req, reqEditors); err != nil {
+		return nil, err
+	}
+	return c.Client.Do(req)
+}
+
+// ReadListedPluginWithBody Download a plugin of the directory and read it, without running it
+//
+// The file comes from its maker's GitHub release, and is kept only with the SHA-256 the registry lists. The answer is what POST /api/v1/mcp/bundles gives for a file, and it is added the same way. Admin (#587, contract 1.217).
+//
+// Takes any type of body and a specified content type.
+//
+// Corresponds with POST /api/v1/mcp/directory/bundle (the `ReadListedPlugin` operationId).
+func (c *Client) ReadListedPluginWithBody(ctx context.Context, params *ReadListedPluginParams, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*http.Response, error) {
+	req, err := NewReadListedPluginRequestWithBody(c.Server, params, contentType, body)
+	if err != nil {
+		return nil, err
+	}
+	req = req.WithContext(ctx)
+	if err := c.applyEditors(ctx, req, reqEditors); err != nil {
+		return nil, err
+	}
+	return c.Client.Do(req)
+}
+
+// ReadListedPlugin Download a plugin of the directory and read it, without running it
+//
+// The file comes from its maker's GitHub release, and is kept only with the SHA-256 the registry lists. The answer is what POST /api/v1/mcp/bundles gives for a file, and it is added the same way. Admin (#587, contract 1.217).
+//
+// Takes a body of the `application/json` content type.
+//
+// Corresponds with POST /api/v1/mcp/directory/bundle (the `ReadListedPlugin` operationId).
+func (c *Client) ReadListedPlugin(ctx context.Context, params *ReadListedPluginParams, body ReadListedPluginJSONRequestBody, reqEditors ...RequestEditorFn) (*http.Response, error) {
+	req, err := NewReadListedPluginRequest(c.Server, params, body)
+	if err != nil {
+		return nil, err
+	}
+	req = req.WithContext(ctx)
+	if err := c.applyEditors(ctx, req, reqEditors); err != nil {
+		return nil, err
+	}
+	return c.Client.Do(req)
+}
+
 // McpGallery Gallery entries, with programs that are missing and sources already added
 //
 // Corresponds with GET /api/v1/mcp/gallery (the `McpGallery` operationId).
-func (c *Client) McpGallery(ctx context.Context, reqEditors ...RequestEditorFn) (*http.Response, error) {
-	req, err := NewMcpGalleryRequest(c.Server)
+func (c *Client) McpGallery(ctx context.Context, params *McpGalleryParams, reqEditors ...RequestEditorFn) (*http.Response, error) {
+	req, err := NewMcpGalleryRequest(c.Server, params)
 	if err != nil {
 		return nil, err
 	}
@@ -14145,6 +18004,59 @@ func (c *Client) ParseMCP(ctx context.Context, body ParseMCPJSONRequestBody, req
 	return c.Client.Do(req)
 }
 
+// GetPluginRules Which plugins may run on this computer (#587, contract 1.215)
+//
+// Corresponds with GET /api/v1/mcp/plugin-rules (the `GetPluginRules` operationId).
+func (c *Client) GetPluginRules(ctx context.Context, reqEditors ...RequestEditorFn) (*http.Response, error) {
+	req, err := NewGetPluginRulesRequest(c.Server)
+	if err != nil {
+		return nil, err
+	}
+	req = req.WithContext(ctx)
+	if err := c.applyEditors(ctx, req, reqEditors); err != nil {
+		return nil, err
+	}
+	return c.Client.Do(req)
+}
+
+// SetPluginRulesWithBody Turn plugins off, or allow only listed ones (#587, contract 1.215)
+//
+// Installed plugins the rules don't allow stop at once and stay installed. Admin.
+//
+// Takes any type of body and a specified content type.
+//
+// Corresponds with PUT /api/v1/mcp/plugin-rules (the `SetPluginRules` operationId).
+func (c *Client) SetPluginRulesWithBody(ctx context.Context, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*http.Response, error) {
+	req, err := NewSetPluginRulesRequestWithBody(c.Server, contentType, body)
+	if err != nil {
+		return nil, err
+	}
+	req = req.WithContext(ctx)
+	if err := c.applyEditors(ctx, req, reqEditors); err != nil {
+		return nil, err
+	}
+	return c.Client.Do(req)
+}
+
+// SetPluginRules Turn plugins off, or allow only listed ones (#587, contract 1.215)
+//
+// Installed plugins the rules don't allow stop at once and stay installed. Admin.
+//
+// Takes a body of the `application/json` content type.
+//
+// Corresponds with PUT /api/v1/mcp/plugin-rules (the `SetPluginRules` operationId).
+func (c *Client) SetPluginRules(ctx context.Context, body SetPluginRulesJSONRequestBody, reqEditors ...RequestEditorFn) (*http.Response, error) {
+	req, err := NewSetPluginRulesRequest(c.Server, body)
+	if err != nil {
+		return nil, err
+	}
+	req = req.WithContext(ctx)
+	if err := c.applyEditors(ctx, req, reqEditors); err != nil {
+		return nil, err
+	}
+	return c.Client.Do(req)
+}
+
 // ListMCPServers List MCP tool sources with status, tools, and masked values. Secret values are never returned.
 //
 // Corresponds with GET /api/v1/mcp/servers (the `ListMCPServers` operationId).
@@ -14162,7 +18074,7 @@ func (c *Client) ListMCPServers(ctx context.Context, reqEditors ...RequestEditor
 
 // AddMCPServerWithBody Check a tool source connects and list its tools, then store it and add the tools
 //
-// Send a gallery entry ({"preset", "values"}), a spec ({"spec", "values"}), or a server from another app ({"import": {"app", "name"}}). redirect_base is the address the browser uses, for a sign-in. When the service needs a sign-in, the source is stored and sign_in_url is returned.
+// Send a gallery entry ({"preset", "values"}), a spec ({"spec", "values"}), or a server from another app ({"import": {"app", "name"}}), or a bundle file's id ({"bundle", "values"}, contract 1.210). redirect_base is the address the browser uses, for a sign-in. When the service needs a sign-in, the source is stored and sign_in_url is returned.
 //
 // Takes any type of body and a specified content type.
 //
@@ -14181,7 +18093,7 @@ func (c *Client) AddMCPServerWithBody(ctx context.Context, contentType string, b
 
 // AddMCPServer Check a tool source connects and list its tools, then store it and add the tools
 //
-// Send a gallery entry ({"preset", "values"}), a spec ({"spec", "values"}), or a server from another app ({"import": {"app", "name"}}). redirect_base is the address the browser uses, for a sign-in. When the service needs a sign-in, the source is stored and sign_in_url is returned.
+// Send a gallery entry ({"preset", "values"}), a spec ({"spec", "values"}), or a server from another app ({"import": {"app", "name"}}), or a bundle file's id ({"bundle", "values"}, contract 1.210). redirect_base is the address the browser uses, for a sign-in. When the service needs a sign-in, the source is stored and sign_in_url is returned.
 //
 // Takes a body of the `application/json` content type.
 //
@@ -14444,6 +18356,40 @@ func (c *Client) SignOutMCPServer(ctx context.Context, id string, reqEditors ...
 // Corresponds with GET /api/v1/mcp/share (the `McpShare` operationId).
 func (c *Client) McpShare(ctx context.Context, reqEditors ...RequestEditorFn) (*http.Response, error) {
 	req, err := NewMcpShareRequest(c.Server)
+	if err != nil {
+		return nil, err
+	}
+	req = req.WithContext(ctx)
+	if err := c.applyEditors(ctx, req, reqEditors); err != nil {
+		return nil, err
+	}
+	return c.Client.Do(req)
+}
+
+// FinishMCPSignInWithBody Finish a sign-in with the address the browser ended on, from a browser on another computer (contract 1.168)
+//
+// Takes any type of body and a specified content type.
+//
+// Corresponds with POST /api/v1/mcp/sign-in/finish (the `FinishMCPSignIn` operationId).
+func (c *Client) FinishMCPSignInWithBody(ctx context.Context, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*http.Response, error) {
+	req, err := NewFinishMCPSignInRequestWithBody(c.Server, contentType, body)
+	if err != nil {
+		return nil, err
+	}
+	req = req.WithContext(ctx)
+	if err := c.applyEditors(ctx, req, reqEditors); err != nil {
+		return nil, err
+	}
+	return c.Client.Do(req)
+}
+
+// FinishMCPSignIn Finish a sign-in with the address the browser ended on, from a browser on another computer (contract 1.168)
+//
+// Takes a body of the `application/json` content type.
+//
+// Corresponds with POST /api/v1/mcp/sign-in/finish (the `FinishMCPSignIn` operationId).
+func (c *Client) FinishMCPSignIn(ctx context.Context, body FinishMCPSignInJSONRequestBody, reqEditors ...RequestEditorFn) (*http.Response, error) {
+	req, err := NewFinishMCPSignInRequest(c.Server, body)
 	if err != nil {
 		return nil, err
 	}
@@ -15002,6 +18948,51 @@ func (c *Client) RestoreMemory(ctx context.Context, body RestoreMemoryJSONReques
 	return c.Client.Do(req)
 }
 
+// ForgetLearnedServices Forget what was learned about every service
+//
+// Corresponds with DELETE /api/v1/memory/services (the `ForgetLearnedServices` operationId).
+func (c *Client) ForgetLearnedServices(ctx context.Context, reqEditors ...RequestEditorFn) (*http.Response, error) {
+	req, err := NewForgetLearnedServicesRequest(c.Server)
+	if err != nil {
+		return nil, err
+	}
+	req = req.WithContext(ctx)
+	if err := c.applyEditors(ctx, req, reqEditors); err != nil {
+		return nil, err
+	}
+	return c.Client.Do(req)
+}
+
+// ListLearnedServices Which connected services the person uses for what, by their own words (#192, contract 1.195)
+//
+// Corresponds with GET /api/v1/memory/services (the `ListLearnedServices` operationId).
+func (c *Client) ListLearnedServices(ctx context.Context, reqEditors ...RequestEditorFn) (*http.Response, error) {
+	req, err := NewListLearnedServicesRequest(c.Server)
+	if err != nil {
+		return nil, err
+	}
+	req = req.WithContext(ctx)
+	if err := c.applyEditors(ctx, req, reqEditors); err != nil {
+		return nil, err
+	}
+	return c.Client.Do(req)
+}
+
+// ForgetLearnedService Forget what was learned about one service
+//
+// Corresponds with DELETE /api/v1/memory/services/{service} (the `ForgetLearnedService` operationId).
+func (c *Client) ForgetLearnedService(ctx context.Context, service string, reqEditors ...RequestEditorFn) (*http.Response, error) {
+	req, err := NewForgetLearnedServiceRequest(c.Server, service)
+	if err != nil {
+		return nil, err
+	}
+	req = req.WithContext(ctx)
+	if err := c.applyEditors(ctx, req, reqEditors); err != nil {
+		return nil, err
+	}
+	return c.Client.Do(req)
+}
+
 // DeleteMemory Delete a memory
 //
 // Corresponds with DELETE /api/v1/memory/{id} (the `DeleteMemory` operationId).
@@ -15136,7 +19127,7 @@ func (c *Client) ImportModel(ctx context.Context, params *ImportModelParams, bod
 
 // FindModelsInOtherApps Models other local AI apps keep on this computer
 //
-// GGUF models LM Studio, Ollama (through its manifests), llama.cpp, and GPT4All already downloaded, to add with POST /api/v1/models/import without downloading them again. Only headers and Ollama's manifests are read; incomplete files and vision projectors are left out (#467). GGUF files put in Toskar's own models folder by hand that aren't models yet come first, as app toskar; one is always added in place (#763).
+// GGUF models LM Studio, Ollama (through its manifests), llama.cpp, and GPT4All already downloaded, to add with POST /api/v1/models/import without downloading them again. Only headers and Ollama's manifests are read; incomplete files and vision projectors are left out (#467). GGUF files put in Toskar's own models folder by hand that aren't models yet come first, as app toskar; one is always added in place (#763). Models in Apple's MLX format are listed too, from the same folders and Hugging Face's cache, with why one can't run here as unsupported (#72, contract 1.169).
 //
 // Corresponds with GET /api/v1/models/import/found (the `FindModelsInOtherApps` operationId).
 func (c *Client) FindModelsInOtherApps(ctx context.Context, reqEditors ...RequestEditorFn) (*http.Response, error) {
@@ -15151,7 +19142,7 @@ func (c *Client) FindModelsInOtherApps(ctx context.Context, reqEditors ...Reques
 	return c.Client.Do(req)
 }
 
-// InstallModelFromURLWithBody Download a GGUF from a URL
+// InstallModelFromURLWithBody Download a GGUF from a URL, or an MLX model from its Hugging Face repository
 //
 // Takes any type of body and a specified content type.
 //
@@ -15168,7 +19159,7 @@ func (c *Client) InstallModelFromURLWithBody(ctx context.Context, params *Instal
 	return c.Client.Do(req)
 }
 
-// InstallModelFromURL Download a GGUF from a URL
+// InstallModelFromURL Download a GGUF from a URL, or an MLX model from its Hugging Face repository
 //
 // Takes a body of the `application/json` content type.
 //
@@ -15789,6 +19780,146 @@ func (c *Client) StopModel(ctx context.Context, id string, body StopModelJSONReq
 	return c.Client.Do(req)
 }
 
+// StopMove Stop a move to this computer, or take back the permission for one from it (Admin)
+//
+// Corresponds with DELETE /api/v1/move (the `StopMove` operationId).
+func (c *Client) StopMove(ctx context.Context, reqEditors ...RequestEditorFn) (*http.Response, error) {
+	req, err := NewStopMoveRequest(c.Server)
+	if err != nil {
+		return nil, err
+	}
+	req = req.WithContext(ctx)
+	if err := c.applyEditors(ctx, req, reqEditors); err != nil {
+		return nil, err
+	}
+	return c.Client.Do(req)
+}
+
+// GetMove This computer's part in moving Toskar to a new computer (Admin)
+//
+// Corresponds with GET /api/v1/move (the `GetMove` operationId).
+func (c *Client) GetMove(ctx context.Context, reqEditors ...RequestEditorFn) (*http.Response, error) {
+	req, err := NewGetMoveRequest(c.Server)
+	if err != nil {
+		return nil, err
+	}
+	req = req.WithContext(ctx)
+	if err := c.applyEditors(ctx, req, reqEditors); err != nil {
+		return nil, err
+	}
+	return c.Client.Do(req)
+}
+
+// StartMoveWithBody Move a paired computer's Toskar here (Admin)
+//
+// Asks the paired computer, where an Admin has to allow it. This one then copies its models and data, and starts again as that computer's Toskar. What was here goes to a pre-restore folder. The other one sets its data aside and starts fresh. GET /move shows how far it is. While its data is handed over, the other one refuses every change with 503 MOVING (contract 1.176,
+//
+// Takes any type of body and a specified content type.
+//
+// Corresponds with POST /api/v1/move (the `StartMove` operationId).
+func (c *Client) StartMoveWithBody(ctx context.Context, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*http.Response, error) {
+	req, err := NewStartMoveRequestWithBody(c.Server, contentType, body)
+	if err != nil {
+		return nil, err
+	}
+	req = req.WithContext(ctx)
+	if err := c.applyEditors(ctx, req, reqEditors); err != nil {
+		return nil, err
+	}
+	return c.Client.Do(req)
+}
+
+// StartMove Move a paired computer's Toskar here (Admin)
+//
+// Asks the paired computer, where an Admin has to allow it. This one then copies its models and data, and starts again as that computer's Toskar. What was here goes to a pre-restore folder. The other one sets its data aside and starts fresh. GET /move shows how far it is. While its data is handed over, the other one refuses every change with 503 MOVING (contract 1.176,
+//
+// Takes a body of the `application/json` content type.
+//
+// Corresponds with POST /api/v1/move (the `StartMove` operationId).
+func (c *Client) StartMove(ctx context.Context, body StartMoveJSONRequestBody, reqEditors ...RequestEditorFn) (*http.Response, error) {
+	req, err := NewStartMoveRequest(c.Server, body)
+	if err != nil {
+		return nil, err
+	}
+	req = req.WithContext(ctx)
+	if err := c.applyEditors(ctx, req, reqEditors); err != nil {
+		return nil, err
+	}
+	return c.Client.Do(req)
+}
+
+// AnswerMoveWithBody Allow or refuse the paired computer that asked to take over (Admin)
+//
+// Allowing gives that computer everything here, including every person's chats and the saved keys.
+//
+// Takes any type of body and a specified content type.
+//
+// Corresponds with POST /api/v1/move/answer (the `AnswerMove` operationId).
+func (c *Client) AnswerMoveWithBody(ctx context.Context, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*http.Response, error) {
+	req, err := NewAnswerMoveRequestWithBody(c.Server, contentType, body)
+	if err != nil {
+		return nil, err
+	}
+	req = req.WithContext(ctx)
+	if err := c.applyEditors(ctx, req, reqEditors); err != nil {
+		return nil, err
+	}
+	return c.Client.Do(req)
+}
+
+// AnswerMove Allow or refuse the paired computer that asked to take over (Admin)
+//
+// Allowing gives that computer everything here, including every person's chats and the saved keys.
+//
+// Takes a body of the `application/json` content type.
+//
+// Corresponds with POST /api/v1/move/answer (the `AnswerMove` operationId).
+func (c *Client) AnswerMove(ctx context.Context, body AnswerMoveJSONRequestBody, reqEditors ...RequestEditorFn) (*http.Response, error) {
+	req, err := NewAnswerMoveRequest(c.Server, body)
+	if err != nil {
+		return nil, err
+	}
+	req = req.WithContext(ctx)
+	if err := c.applyEditors(ctx, req, reqEditors); err != nil {
+		return nil, err
+	}
+	return c.Client.Do(req)
+}
+
+// DeleteMovedModels Delete the models left on the computer Toskar moved from (Admin)
+//
+// Deletes the model files the new computer copied, when they are still here as they were and no model installed here now uses them. Nothing else in the models folder is touched (contract 1.176,
+//
+// Corresponds with DELETE /api/v1/move/models (the `DeleteMovedModels` operationId).
+func (c *Client) DeleteMovedModels(ctx context.Context, reqEditors ...RequestEditorFn) (*http.Response, error) {
+	req, err := NewDeleteMovedModelsRequest(c.Server)
+	if err != nil {
+		return nil, err
+	}
+	req = req.WithContext(ctx)
+	if err := c.applyEditors(ctx, req, reqEditors); err != nil {
+		return nil, err
+	}
+	return c.Client.Do(req)
+}
+
+// TakeBackMove Use this computer again after its Toskar moved (Admin)
+//
+// Puts the data that was set aside back and starts again with it. The computer it moved to keeps its copy.
+//
+// Corresponds with POST /api/v1/move/take-back (the `TakeBackMove` operationId).
+func (c *Client) TakeBackMove(ctx context.Context, reqEditors ...RequestEditorFn) (*http.Response, error) {
+	req, err := NewTakeBackMoveRequest(c.Server)
+	if err != nil {
+		return nil, err
+	}
+	req = req.WithContext(ctx)
+	if err := c.applyEditors(ctx, req, reqEditors); err != nil {
+		return nil, err
+	}
+	return c.Client.Do(req)
+}
+
 // GetNetwork This computer's network, its Bifrost address and fingerprint, and the computers it trusts
 //
 // Corresponds with GET /api/v1/network (the `GetNetwork` operationId).
@@ -15864,8 +19995,8 @@ func (c *Client) LeaveNetwork(ctx context.Context, reqEditors ...RequestEditorFn
 // New open models, runtime releases, and AI labs' announcements, a few lines each, from https://toskar.ai/news.json (#750). Read when asked, at most every six hours, and kept in the data folder so it shows offline; each read is listed in What left this computer as `news`. With the `ai_news` setting off, nothing is read and `enabled` is false. Members and Admins.
 //
 // Corresponds with GET /api/v1/news (the `GetNews` operationId).
-func (c *Client) GetNews(ctx context.Context, reqEditors ...RequestEditorFn) (*http.Response, error) {
-	req, err := NewGetNewsRequest(c.Server)
+func (c *Client) GetNews(ctx context.Context, params *GetNewsParams, reqEditors ...RequestEditorFn) (*http.Response, error) {
+	req, err := NewGetNewsRequest(c.Server, params)
 	if err != nil {
 		return nil, err
 	}
@@ -16038,6 +20169,44 @@ func (c *Client) RefreshNodes(ctx context.Context, reqEditors ...RequestEditorFn
 	return c.Client.Do(req)
 }
 
+// UpdateNodeWithBody Change how a paired computer is used
+//
+// Sets whether Toskar wakes the computer over the network when it sleeps and only it has the model a chat needs (#1362, contract 1.164).
+//
+// Takes any type of body and a specified content type.
+//
+// Corresponds with PATCH /api/v1/nodes/{id} (the `UpdateNode` operationId).
+func (c *Client) UpdateNodeWithBody(ctx context.Context, id string, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*http.Response, error) {
+	req, err := NewUpdateNodeRequestWithBody(c.Server, id, contentType, body)
+	if err != nil {
+		return nil, err
+	}
+	req = req.WithContext(ctx)
+	if err := c.applyEditors(ctx, req, reqEditors); err != nil {
+		return nil, err
+	}
+	return c.Client.Do(req)
+}
+
+// UpdateNode Change how a paired computer is used
+//
+// Sets whether Toskar wakes the computer over the network when it sleeps and only it has the model a chat needs (#1362, contract 1.164).
+//
+// Takes a body of the `application/json` content type.
+//
+// Corresponds with PATCH /api/v1/nodes/{id} (the `UpdateNode` operationId).
+func (c *Client) UpdateNode(ctx context.Context, id string, body UpdateNodeJSONRequestBody, reqEditors ...RequestEditorFn) (*http.Response, error) {
+	req, err := NewUpdateNodeRequest(c.Server, id, body)
+	if err != nil {
+		return nil, err
+	}
+	req = req.WithContext(ctx)
+	if err := c.applyEditors(ctx, req, reqEditors); err != nil {
+		return nil, err
+	}
+	return c.Client.Do(req)
+}
+
 // ApprovePairingWithBody Approve a pairing offer
 //
 // Takes any type of body and a specified content type.
@@ -16077,6 +20246,23 @@ func (c *Client) ApprovePairing(ctx context.Context, id string, body ApprovePair
 // Corresponds with POST /api/v1/nodes/{id}/revoke (the `RevokeNode` operationId).
 func (c *Client) RevokeNode(ctx context.Context, id string, reqEditors ...RequestEditorFn) (*http.Response, error) {
 	req, err := NewRevokeNodeRequest(c.Server, id)
+	if err != nil {
+		return nil, err
+	}
+	req = req.WithContext(ctx)
+	if err := c.applyEditors(ctx, req, reqEditors); err != nil {
+		return nil, err
+	}
+	return c.Client.Do(req)
+}
+
+// WakeNode Wake a sleeping paired computer
+//
+// Sends a Wake-on-LAN packet for up to 90 seconds, until the computer answers; listNodes says when it's online. Admins may wake any computer, others one with wake_when_needed (#1362, contract 1.164).
+//
+// Corresponds with POST /api/v1/nodes/{id}/wake (the `WakeNode` operationId).
+func (c *Client) WakeNode(ctx context.Context, id string, reqEditors ...RequestEditorFn) (*http.Response, error) {
+	req, err := NewWakeNodeRequest(c.Server, id)
 	if err != nil {
 		return nil, err
 	}
@@ -16397,6 +20583,23 @@ func (c *Client) OidcCallback(ctx context.Context, params *OidcCallbackParams, r
 // Corresponds with GET /api/v1/oidc/start (the `StartOIDC` operationId).
 func (c *Client) StartOIDC(ctx context.Context, params *StartOIDCParams, reqEditors ...RequestEditorFn) (*http.Response, error) {
 	req, err := NewStartOIDCRequest(c.Server, params)
+	if err != nil {
+		return nil, err
+	}
+	req = req.WithContext(ctx)
+	if err := c.applyEditors(ctx, req, reqEditors); err != nil {
+		return nil, err
+	}
+	return c.Client.Do(req)
+}
+
+// GetPageFrame What a page's frame loads
+//
+// The address in a ToolPage's frame, good for ten minutes (#587, contract 1.216). Needs no key, since a frame can't send one: the address is the proof. The page is its source's code. Its Content-Security-Policy gives it an origin of its own and lets it reach only the websites its source names, never Toskar.
+//
+// Corresponds with GET /api/v1/page-frames/{token} (the `GetPageFrame` operationId).
+func (c *Client) GetPageFrame(ctx context.Context, token string, reqEditors ...RequestEditorFn) (*http.Response, error) {
+	req, err := NewGetPageFrameRequest(c.Server, token)
 	if err != nil {
 		return nil, err
 	}
@@ -17170,6 +21373,321 @@ func (c *Client) DeleteRunRecords(ctx context.Context, reqEditors ...RequestEdit
 	return c.Client.Do(req)
 }
 
+// SetNothingLeavesWithBody Turn "Nothing leaves this computer" on or off, and set the addresses still allowed (#232, contract 1.189)
+//
+// While it's on, Toskar connects to no other computer but the allowed ones: names, IP addresses, and ranges such as 192.168.1.0/24. What was refused fails with NOTHING_LEAVES. GET /api/v1/privacy returns it as nothing_leaves, and GET /api/v1/settings whether it's on.
+//
+// Takes any type of body and a specified content type.
+//
+// Corresponds with PUT /api/v1/privacy/nothing-leaves (the `SetNothingLeaves` operationId).
+func (c *Client) SetNothingLeavesWithBody(ctx context.Context, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*http.Response, error) {
+	req, err := NewSetNothingLeavesRequestWithBody(c.Server, contentType, body)
+	if err != nil {
+		return nil, err
+	}
+	req = req.WithContext(ctx)
+	if err := c.applyEditors(ctx, req, reqEditors); err != nil {
+		return nil, err
+	}
+	return c.Client.Do(req)
+}
+
+// SetNothingLeaves Turn "Nothing leaves this computer" on or off, and set the addresses still allowed (#232, contract 1.189)
+//
+// While it's on, Toskar connects to no other computer but the allowed ones: names, IP addresses, and ranges such as 192.168.1.0/24. What was refused fails with NOTHING_LEAVES. GET /api/v1/privacy returns it as nothing_leaves, and GET /api/v1/settings whether it's on.
+//
+// Takes a body of the `application/json` content type.
+//
+// Corresponds with PUT /api/v1/privacy/nothing-leaves (the `SetNothingLeaves` operationId).
+func (c *Client) SetNothingLeaves(ctx context.Context, body SetNothingLeavesJSONRequestBody, reqEditors ...RequestEditorFn) (*http.Response, error) {
+	req, err := NewSetNothingLeavesRequest(c.Server, body)
+	if err != nil {
+		return nil, err
+	}
+	req = req.WithContext(ctx)
+	if err := c.applyEditors(ctx, req, reqEditors); err != nil {
+		return nil, err
+	}
+	return c.Client.Do(req)
+}
+
+// StartPrivateOver Delete all your private items and their key, for a lost passphrase (#453)
+//
+// Corresponds with DELETE /api/v1/private (the `StartPrivateOver` operationId).
+func (c *Client) StartPrivateOver(ctx context.Context, reqEditors ...RequestEditorFn) (*http.Response, error) {
+	req, err := NewStartPrivateOverRequest(c.Server)
+	if err != nil {
+		return nil, err
+	}
+	req = req.WithContext(ctx)
+	if err := c.applyEditors(ctx, req, reqEditors); err != nil {
+		return nil, err
+	}
+	return c.Client.Do(req)
+}
+
+// GetPrivateStatus Whether your private items are locked (#453)
+//
+// Private items are encrypted, and only their own person reads them, whatever anyone's role. Members and up, from a browser or a phone; a key made in API Access is refused with KEY_NOT_PRIVATE (contract 1.188).
+//
+// Corresponds with GET /api/v1/private (the `GetPrivateStatus` operationId).
+func (c *Client) GetPrivateStatus(ctx context.Context, reqEditors ...RequestEditorFn) (*http.Response, error) {
+	req, err := NewGetPrivateStatusRequest(c.Server)
+	if err != nil {
+		return nil, err
+	}
+	req = req.WithContext(ctx)
+	if err := c.applyEditors(ctx, req, reqEditors); err != nil {
+		return nil, err
+	}
+	return c.Client.Do(req)
+}
+
+// ListPrivateItems Your private items, pinned first, then what changed last (#453)
+//
+// Corresponds with GET /api/v1/private/items (the `ListPrivateItems` operationId).
+func (c *Client) ListPrivateItems(ctx context.Context, reqEditors ...RequestEditorFn) (*http.Response, error) {
+	req, err := NewListPrivateItemsRequest(c.Server)
+	if err != nil {
+		return nil, err
+	}
+	req = req.WithContext(ctx)
+	if err := c.applyEditors(ctx, req, reqEditors); err != nil {
+		return nil, err
+	}
+	return c.Client.Do(req)
+}
+
+// CreatePrivateItemWithBody Keep a private note, checklist, or table (#453)
+//
+// Takes any type of body and a specified content type.
+//
+// Corresponds with POST /api/v1/private/items (the `CreatePrivateItem` operationId).
+func (c *Client) CreatePrivateItemWithBody(ctx context.Context, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*http.Response, error) {
+	req, err := NewCreatePrivateItemRequestWithBody(c.Server, contentType, body)
+	if err != nil {
+		return nil, err
+	}
+	req = req.WithContext(ctx)
+	if err := c.applyEditors(ctx, req, reqEditors); err != nil {
+		return nil, err
+	}
+	return c.Client.Do(req)
+}
+
+// CreatePrivateItem Keep a private note, checklist, or table (#453)
+//
+// Takes a body of the `application/json` content type.
+//
+// Corresponds with POST /api/v1/private/items (the `CreatePrivateItem` operationId).
+func (c *Client) CreatePrivateItem(ctx context.Context, body CreatePrivateItemJSONRequestBody, reqEditors ...RequestEditorFn) (*http.Response, error) {
+	req, err := NewCreatePrivateItemRequest(c.Server, body)
+	if err != nil {
+		return nil, err
+	}
+	req = req.WithContext(ctx)
+	if err := c.applyEditors(ctx, req, reqEditors); err != nil {
+		return nil, err
+	}
+	return c.Client.Do(req)
+}
+
+// DeletePrivateItemsWithBody Delete several private items (#453)
+//
+// Takes any type of body and a specified content type.
+//
+// Corresponds with POST /api/v1/private/items/delete (the `DeletePrivateItems` operationId).
+func (c *Client) DeletePrivateItemsWithBody(ctx context.Context, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*http.Response, error) {
+	req, err := NewDeletePrivateItemsRequestWithBody(c.Server, contentType, body)
+	if err != nil {
+		return nil, err
+	}
+	req = req.WithContext(ctx)
+	if err := c.applyEditors(ctx, req, reqEditors); err != nil {
+		return nil, err
+	}
+	return c.Client.Do(req)
+}
+
+// DeletePrivateItems Delete several private items (#453)
+//
+// Takes a body of the `application/json` content type.
+//
+// Corresponds with POST /api/v1/private/items/delete (the `DeletePrivateItems` operationId).
+func (c *Client) DeletePrivateItems(ctx context.Context, body DeletePrivateItemsJSONRequestBody, reqEditors ...RequestEditorFn) (*http.Response, error) {
+	req, err := NewDeletePrivateItemsRequest(c.Server, body)
+	if err != nil {
+		return nil, err
+	}
+	req = req.WithContext(ctx)
+	if err := c.applyEditors(ctx, req, reqEditors); err != nil {
+		return nil, err
+	}
+	return c.Client.Do(req)
+}
+
+// DeletePrivateItem Delete a private item (#453)
+//
+// Corresponds with DELETE /api/v1/private/items/{id} (the `DeletePrivateItem` operationId).
+func (c *Client) DeletePrivateItem(ctx context.Context, id string, reqEditors ...RequestEditorFn) (*http.Response, error) {
+	req, err := NewDeletePrivateItemRequest(c.Server, id)
+	if err != nil {
+		return nil, err
+	}
+	req = req.WithContext(ctx)
+	if err := c.applyEditors(ctx, req, reqEditors); err != nil {
+		return nil, err
+	}
+	return c.Client.Do(req)
+}
+
+// GetPrivateItem One private item (#453)
+//
+// Corresponds with GET /api/v1/private/items/{id} (the `GetPrivateItem` operationId).
+func (c *Client) GetPrivateItem(ctx context.Context, id string, reqEditors ...RequestEditorFn) (*http.Response, error) {
+	req, err := NewGetPrivateItemRequest(c.Server, id)
+	if err != nil {
+		return nil, err
+	}
+	req = req.WithContext(ctx)
+	if err := c.applyEditors(ctx, req, reqEditors); err != nil {
+		return nil, err
+	}
+	return c.Client.Do(req)
+}
+
+// UpdatePrivateItemWithBody Replace a private item's contents (#453)
+//
+// Takes any type of body and a specified content type.
+//
+// Corresponds with PUT /api/v1/private/items/{id} (the `UpdatePrivateItem` operationId).
+func (c *Client) UpdatePrivateItemWithBody(ctx context.Context, id string, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*http.Response, error) {
+	req, err := NewUpdatePrivateItemRequestWithBody(c.Server, id, contentType, body)
+	if err != nil {
+		return nil, err
+	}
+	req = req.WithContext(ctx)
+	if err := c.applyEditors(ctx, req, reqEditors); err != nil {
+		return nil, err
+	}
+	return c.Client.Do(req)
+}
+
+// UpdatePrivateItem Replace a private item's contents (#453)
+//
+// Takes a body of the `application/json` content type.
+//
+// Corresponds with PUT /api/v1/private/items/{id} (the `UpdatePrivateItem` operationId).
+func (c *Client) UpdatePrivateItem(ctx context.Context, id string, body UpdatePrivateItemJSONRequestBody, reqEditors ...RequestEditorFn) (*http.Response, error) {
+	req, err := NewUpdatePrivateItemRequest(c.Server, id, body)
+	if err != nil {
+		return nil, err
+	}
+	req = req.WithContext(ctx)
+	if err := c.applyEditors(ctx, req, reqEditors); err != nil {
+		return nil, err
+	}
+	return c.Client.Do(req)
+}
+
+// LockPrivate Lock your private items now, on every device (#453)
+//
+// Corresponds with POST /api/v1/private/lock (the `LockPrivate` operationId).
+func (c *Client) LockPrivate(ctx context.Context, reqEditors ...RequestEditorFn) (*http.Response, error) {
+	req, err := NewLockPrivateRequest(c.Server)
+	if err != nil {
+		return nil, err
+	}
+	req = req.WithContext(ctx)
+	if err := c.applyEditors(ctx, req, reqEditors); err != nil {
+		return nil, err
+	}
+	return c.Client.Do(req)
+}
+
+// RemovePrivatePassphrase Keep your private items without a passphrase (#453)
+//
+// Corresponds with DELETE /api/v1/private/passphrase (the `RemovePrivatePassphrase` operationId).
+func (c *Client) RemovePrivatePassphrase(ctx context.Context, reqEditors ...RequestEditorFn) (*http.Response, error) {
+	req, err := NewRemovePrivatePassphraseRequest(c.Server)
+	if err != nil {
+		return nil, err
+	}
+	req = req.WithContext(ctx)
+	if err := c.applyEditors(ctx, req, reqEditors); err != nil {
+		return nil, err
+	}
+	return c.Client.Do(req)
+}
+
+// SetPrivatePassphraseWithBody Lock your private items with a passphrase, or change it (#453)
+//
+// Takes any type of body and a specified content type.
+//
+// Corresponds with PUT /api/v1/private/passphrase (the `SetPrivatePassphrase` operationId).
+func (c *Client) SetPrivatePassphraseWithBody(ctx context.Context, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*http.Response, error) {
+	req, err := NewSetPrivatePassphraseRequestWithBody(c.Server, contentType, body)
+	if err != nil {
+		return nil, err
+	}
+	req = req.WithContext(ctx)
+	if err := c.applyEditors(ctx, req, reqEditors); err != nil {
+		return nil, err
+	}
+	return c.Client.Do(req)
+}
+
+// SetPrivatePassphrase Lock your private items with a passphrase, or change it (#453)
+//
+// Takes a body of the `application/json` content type.
+//
+// Corresponds with PUT /api/v1/private/passphrase (the `SetPrivatePassphrase` operationId).
+func (c *Client) SetPrivatePassphrase(ctx context.Context, body SetPrivatePassphraseJSONRequestBody, reqEditors ...RequestEditorFn) (*http.Response, error) {
+	req, err := NewSetPrivatePassphraseRequest(c.Server, body)
+	if err != nil {
+		return nil, err
+	}
+	req = req.WithContext(ctx)
+	if err := c.applyEditors(ctx, req, reqEditors); err != nil {
+		return nil, err
+	}
+	return c.Client.Do(req)
+}
+
+// UnlockPrivateWithBody Unlock your private items with the passphrase or the recovery code (#453)
+//
+// Takes any type of body and a specified content type.
+//
+// Corresponds with POST /api/v1/private/unlock (the `UnlockPrivate` operationId).
+func (c *Client) UnlockPrivateWithBody(ctx context.Context, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*http.Response, error) {
+	req, err := NewUnlockPrivateRequestWithBody(c.Server, contentType, body)
+	if err != nil {
+		return nil, err
+	}
+	req = req.WithContext(ctx)
+	if err := c.applyEditors(ctx, req, reqEditors); err != nil {
+		return nil, err
+	}
+	return c.Client.Do(req)
+}
+
+// UnlockPrivate Unlock your private items with the passphrase or the recovery code (#453)
+//
+// Takes a body of the `application/json` content type.
+//
+// Corresponds with POST /api/v1/private/unlock (the `UnlockPrivate` operationId).
+func (c *Client) UnlockPrivate(ctx context.Context, body UnlockPrivateJSONRequestBody, reqEditors ...RequestEditorFn) (*http.Response, error) {
+	req, err := NewUnlockPrivateRequest(c.Server, body)
+	if err != nil {
+		return nil, err
+	}
+	req = req.WithContext(ctx)
+	if err := c.applyEditors(ctx, req, reqEditors); err != nil {
+		return nil, err
+	}
+	return c.Client.Do(req)
+}
+
 // GetProfilePins The profiles each pinnable role is kept to (#345)
 //
 // Corresponds with GET /api/v1/profile-pins (the `GetProfilePins` operationId).
@@ -17540,6 +22058,40 @@ func (c *Client) UpdateProject(ctx context.Context, id string, body UpdateProjec
 	return c.Client.Do(req)
 }
 
+// ListProjectChats Every person's chats in a project
+//
+// Newest first, for anyone in the project (contract 1.174,
+//
+// Corresponds with GET /api/v1/projects/{id}/chats (the `ListProjectChats` operationId).
+func (c *Client) ListProjectChats(ctx context.Context, id string, reqEditors ...RequestEditorFn) (*http.Response, error) {
+	req, err := NewListProjectChatsRequest(c.Server, id)
+	if err != nil {
+		return nil, err
+	}
+	req = req.WithContext(ctx)
+	if err := c.applyEditors(ctx, req, reqEditors); err != nil {
+		return nil, err
+	}
+	return c.Client.Do(req)
+}
+
+// GetProjectChat Read a chat in a project
+//
+// Its title and what was said, without files or steps. Only its own person can go on with it.
+//
+// Corresponds with GET /api/v1/projects/{id}/chats/{chat} (the `GetProjectChat` operationId).
+func (c *Client) GetProjectChat(ctx context.Context, id string, chat string, reqEditors ...RequestEditorFn) (*http.Response, error) {
+	req, err := NewGetProjectChatRequest(c.Server, id, chat)
+	if err != nil {
+		return nil, err
+	}
+	req = req.WithContext(ctx)
+	if err := c.applyEditors(ctx, req, reqEditors); err != nil {
+		return nil, err
+	}
+	return c.Client.Do(req)
+}
+
 // AddProjectFileWithBody Add a file to a project
 //
 // The file joins the project's knowledge, which its chats search. A file with the same name is replaced. One that can't be read is refused.
@@ -17583,6 +22135,78 @@ func (c *Client) AddProjectFile(ctx context.Context, id string, body AddProjectF
 // Corresponds with DELETE /api/v1/projects/{id}/files/{name} (the `RemoveProjectFile` operationId).
 func (c *Client) RemoveProjectFile(ctx context.Context, id string, name string, reqEditors ...RequestEditorFn) (*http.Response, error) {
 	req, err := NewRemoveProjectFileRequest(c.Server, id, name)
+	if err != nil {
+		return nil, err
+	}
+	req = req.WithContext(ctx)
+	if err := c.applyEditors(ctx, req, reqEditors); err != nil {
+		return nil, err
+	}
+	return c.Client.Do(req)
+}
+
+// ListProjectMembers Who a project can be shared with
+//
+// Every Member, Admin, and the Owner but the caller, with the access each has now, empty for none. For the person who made the project (contract 1.174,
+//
+// Corresponds with GET /api/v1/projects/{id}/members (the `ListProjectMembers` operationId).
+func (c *Client) ListProjectMembers(ctx context.Context, id string, reqEditors ...RequestEditorFn) (*http.Response, error) {
+	req, err := NewListProjectMembersRequest(c.Server, id)
+	if err != nil {
+		return nil, err
+	}
+	req = req.WithContext(ctx)
+	if err := c.applyEditors(ctx, req, reqEditors); err != nil {
+		return nil, err
+	}
+	return c.Client.Do(req)
+}
+
+// ShareProjectWithBody Share a project
+//
+// Replaces who the project is shared with, for `view` or `chat`. Everyone in it reads all its chats. The chats of someone left out move out of it and stay theirs.
+//
+// Takes any type of body and a specified content type.
+//
+// Corresponds with PUT /api/v1/projects/{id}/members (the `ShareProject` operationId).
+func (c *Client) ShareProjectWithBody(ctx context.Context, id string, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*http.Response, error) {
+	req, err := NewShareProjectRequestWithBody(c.Server, id, contentType, body)
+	if err != nil {
+		return nil, err
+	}
+	req = req.WithContext(ctx)
+	if err := c.applyEditors(ctx, req, reqEditors); err != nil {
+		return nil, err
+	}
+	return c.Client.Do(req)
+}
+
+// ShareProject Share a project
+//
+// Replaces who the project is shared with, for `view` or `chat`. Everyone in it reads all its chats. The chats of someone left out move out of it and stay theirs.
+//
+// Takes a body of the `application/json` content type.
+//
+// Corresponds with PUT /api/v1/projects/{id}/members (the `ShareProject` operationId).
+func (c *Client) ShareProject(ctx context.Context, id string, body ShareProjectJSONRequestBody, reqEditors ...RequestEditorFn) (*http.Response, error) {
+	req, err := NewShareProjectRequest(c.Server, id, body)
+	if err != nil {
+		return nil, err
+	}
+	req = req.WithContext(ctx)
+	if err := c.applyEditors(ctx, req, reqEditors); err != nil {
+		return nil, err
+	}
+	return c.Client.Do(req)
+}
+
+// LeaveProject Leave a project shared with the caller
+//
+// The caller's chats move out of it and stay theirs.
+//
+// Corresponds with DELETE /api/v1/projects/{id}/members/me (the `LeaveProject` operationId).
+func (c *Client) LeaveProject(ctx context.Context, id string, reqEditors ...RequestEditorFn) (*http.Response, error) {
+	req, err := NewLeaveProjectRequest(c.Server, id)
 	if err != nil {
 		return nil, err
 	}
@@ -18042,6 +22666,21 @@ func (c *Client) ResetAppWithBody(ctx context.Context, params *ResetAppParams, c
 // Corresponds with POST /api/v1/settings/reset (the `ResetApp` operationId).
 func (c *Client) ResetApp(ctx context.Context, params *ResetAppParams, body ResetAppJSONRequestBody, reqEditors ...RequestEditorFn) (*http.Response, error) {
 	req, err := NewResetAppRequest(c.Server, params, body)
+	if err != nil {
+		return nil, err
+	}
+	req = req.WithContext(ctx)
+	if err := c.applyEditors(ctx, req, reqEditors); err != nil {
+		return nil, err
+	}
+	return c.Client.Do(req)
+}
+
+// ListSharedChats The caller's chats that are shared now, newest first (#1824, contract 1.221)
+//
+// Corresponds with GET /api/v1/shared (the `ListSharedChats` operationId).
+func (c *Client) ListSharedChats(ctx context.Context, reqEditors ...RequestEditorFn) (*http.Response, error) {
+	req, err := NewListSharedChatsRequest(c.Server)
 	if err != nil {
 		return nil, err
 	}
@@ -18576,7 +23215,7 @@ func (c *Client) ListTools(ctx context.Context, reqEditors ...RequestEditorFn) (
 
 // GetToolAccess Who gets each connected source's tools (Admin)
 //
-// A source not listed is everyone's. Sources are webapi:<id> and mcp:<id>.
+// A source not listed is everyone's. Sources are webapi:<id>, mcp:<id> and, for a knowledge source, knowledge:<id>.
 //
 // Corresponds with GET /api/v1/tools/access (the `GetToolAccess` operationId).
 func (c *Client) GetToolAccess(ctx context.Context, reqEditors ...RequestEditorFn) (*http.Response, error) {
@@ -19726,11 +24365,11 @@ func (c *Client) UpdateVoicePersona(ctx context.Context, id string, body UpdateV
 
 // VoiceRealtime Live voice mode, over a WebSocket (#795)
 //
-// Upgrades to a WebSocket that speaks a subset of OpenAI's Realtime protocol, one JSON event per text message (docs/voice.md; subprotocol realtime). Audio is pcm16, mono, 24 kHz, base64 in input_audio_buffer.append and response.audio.delta. The server finds the end of each turn (server_vad), transcribes it with Whisper, answers it in a chat of the caller's, and speaks the answer with Piper a sentence at a time; talking over an answer stops it. response.done's metadata.toskar_latency has stt_ms, llm_first_token_ms, first_audio_ms, and end_to_end_ms. Visitors and paired devices may use it, with the voice capability (contract 1.100). 426 WEBSOCKET_REQUIRED without an upgrade; 503 SPEECH_UNAVAILABLE when speech isn't set up.
+// Upgrades to a WebSocket that speaks a subset of OpenAI's Realtime protocol, one JSON event per text message (docs/voice.md; subprotocol realtime). Audio is pcm16, mono, 24 kHz, base64 in input_audio_buffer.append and response.audio.delta. The server finds the end of each turn (server_vad), transcribes it with Whisper, answers it in a chat of the caller's, and speaks the answer with Piper a sentence at a time; talking over an answer stops it. response.done's metadata.toskar_latency has stt_ms, llm_first_token_ms, first_audio_ms, and end_to_end_ms. With mouth_shapes=1 in the query, or mouth_shapes true in session.update, each response.audio.delta has mouth, the shapes a voice avatar's mouth takes through its audio (contract 1.198). Visitors and paired devices may use it, with the voice capability (contract 1.100). 426 WEBSOCKET_REQUIRED without an upgrade; 503 SPEECH_UNAVAILABLE when speech isn't set up.
 //
 // Corresponds with GET /api/v1/voice/realtime (the `VoiceRealtime` operationId).
-func (c *Client) VoiceRealtime(ctx context.Context, reqEditors ...RequestEditorFn) (*http.Response, error) {
-	req, err := NewVoiceRealtimeRequest(c.Server)
+func (c *Client) VoiceRealtime(ctx context.Context, params *VoiceRealtimeParams, reqEditors ...RequestEditorFn) (*http.Response, error) {
+	req, err := NewVoiceRealtimeRequest(c.Server, params)
 	if err != nil {
 		return nil, err
 	}
@@ -20141,6 +24780,44 @@ func (c *Client) OpenaiChatCompletionsWithBody(ctx context.Context, contentType 
 // Corresponds with POST /v1/chat/completions (the `OpenaiChatCompletions` operationId).
 func (c *Client) OpenaiChatCompletions(ctx context.Context, body OpenaiChatCompletionsJSONRequestBody, reqEditors ...RequestEditorFn) (*http.Response, error) {
 	req, err := NewOpenaiChatCompletionsRequest(c.Server, body)
+	if err != nil {
+		return nil, err
+	}
+	req = req.WithContext(ctx)
+	if err := c.applyEditors(ctx, req, reqEditors); err != nil {
+		return nil, err
+	}
+	return c.Client.Do(req)
+}
+
+// OpenaiCompletionsWithBody OpenAI-compatible text completions, for editors' autocomplete
+//
+// Goes on from the prompt with a model on this computer, with no chat template (#1119, contract 1.172). With a suffix, the model writes what belongs between prompt and suffix, when its entry in /v1/models has fill_in_the_middle. Always raw: model is raw:<model id>, and the key needs raw access, as on /v1/chat/completions. OpenAI's other sampling fields apply too.
+//
+// Takes any type of body and a specified content type.
+//
+// Corresponds with POST /v1/completions (the `OpenaiCompletions` operationId).
+func (c *Client) OpenaiCompletionsWithBody(ctx context.Context, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*http.Response, error) {
+	req, err := NewOpenaiCompletionsRequestWithBody(c.Server, contentType, body)
+	if err != nil {
+		return nil, err
+	}
+	req = req.WithContext(ctx)
+	if err := c.applyEditors(ctx, req, reqEditors); err != nil {
+		return nil, err
+	}
+	return c.Client.Do(req)
+}
+
+// OpenaiCompletions OpenAI-compatible text completions, for editors' autocomplete
+//
+// Goes on from the prompt with a model on this computer, with no chat template (#1119, contract 1.172). With a suffix, the model writes what belongs between prompt and suffix, when its entry in /v1/models has fill_in_the_middle. Always raw: model is raw:<model id>, and the key needs raw access, as on /v1/chat/completions. OpenAI's other sampling fields apply too.
+//
+// Takes a body of the `application/json` content type.
+//
+// Corresponds with POST /v1/completions (the `OpenaiCompletions` operationId).
+func (c *Client) OpenaiCompletions(ctx context.Context, body OpenaiCompletionsJSONRequestBody, reqEditors ...RequestEditorFn) (*http.Response, error) {
+	req, err := NewOpenaiCompletionsRequest(c.Server, body)
 	if err != nil {
 		return nil, err
 	}
@@ -20646,6 +25323,215 @@ func NewOllamaTagsRequest(server string) (*http.Request, error) {
 	if err != nil {
 		return nil, err
 	}
+
+	return req, nil
+}
+
+// NewGetAccessRecordRequest constructs an http.Request for the GetAccessRecord method
+func NewGetAccessRecordRequest(server string, params *GetAccessRecordParams) (*http.Request, error) {
+	var err error
+
+	serverURL, err := url.Parse(server)
+	if err != nil {
+		return nil, err
+	}
+
+	operationPath := fmt.Sprintf("/api/v1/access-record")
+	if operationPath[0] == '/' {
+		operationPath = "." + operationPath
+	}
+
+	queryURL, err := serverURL.Parse(operationPath)
+	if err != nil {
+		return nil, err
+	}
+
+	if params != nil {
+		// queryValues collects non-styled parameters (passthrough, JSON)
+		// that are safe to round-trip through url.Values.Encode().
+		queryValues := queryURL.Query()
+		// rawQueryFragments collects pre-encoded query fragments from
+		// styled parameters, preserving literal commas as delimiters
+		// per the OpenAPI spec (e.g. "color=blue,black,brown").
+		var rawQueryFragments []string
+
+		if params.Action != nil {
+
+			if queryFrag, err := runtime.StyleParamWithOptions("form", true, "action", *params.Action, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationQuery, Type: "string", Format: ""}); err != nil {
+				return nil, err
+			} else {
+				for _, qp := range strings.Split(queryFrag, "&") {
+					rawQueryFragments = append(rawQueryFragments, qp)
+				}
+			}
+
+		}
+
+		if params.PersonId != nil {
+
+			if queryFrag, err := runtime.StyleParamWithOptions("form", true, "person_id", *params.PersonId, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationQuery, Type: "string", Format: ""}); err != nil {
+				return nil, err
+			} else {
+				for _, qp := range strings.Split(queryFrag, "&") {
+					rawQueryFragments = append(rawQueryFragments, qp)
+				}
+			}
+
+		}
+
+		if params.Before != nil {
+
+			if queryFrag, err := runtime.StyleParamWithOptions("form", true, "before", *params.Before, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationQuery, Type: "integer", Format: ""}); err != nil {
+				return nil, err
+			} else {
+				for _, qp := range strings.Split(queryFrag, "&") {
+					rawQueryFragments = append(rawQueryFragments, qp)
+				}
+			}
+
+		}
+
+		if params.Limit != nil {
+
+			if queryFrag, err := runtime.StyleParamWithOptions("form", true, "limit", *params.Limit, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationQuery, Type: "integer", Format: ""}); err != nil {
+				return nil, err
+			} else {
+				for _, qp := range strings.Split(queryFrag, "&") {
+					rawQueryFragments = append(rawQueryFragments, qp)
+				}
+			}
+
+		}
+
+		if params.Format != nil {
+
+			if queryFrag, err := runtime.StyleParamWithOptions("form", true, "format", *params.Format, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationQuery, Type: "string", Format: ""}); err != nil {
+				return nil, err
+			} else {
+				for _, qp := range strings.Split(queryFrag, "&") {
+					rawQueryFragments = append(rawQueryFragments, qp)
+				}
+			}
+
+		}
+
+		if encoded := queryValues.Encode(); encoded != "" {
+			rawQueryFragments = append(rawQueryFragments, encoded)
+		}
+		queryURL.RawQuery = strings.Join(rawQueryFragments, "&")
+	}
+
+	req, err := http.NewRequest(http.MethodGet, queryURL.String(), nil)
+	if err != nil {
+		return nil, err
+	}
+
+	return req, nil
+}
+
+// NewSetAccessRecordRequest calls the generic SetAccessRecord builder with application/json body
+func NewSetAccessRecordRequest(server string, body SetAccessRecordJSONRequestBody) (*http.Request, error) {
+	var bodyReader io.Reader
+	buf, err := json.Marshal(body)
+	if err != nil {
+		return nil, err
+	}
+	bodyReader = bytes.NewReader(buf)
+	return NewSetAccessRecordRequestWithBody(server, "application/json", bodyReader)
+}
+
+// NewSetAccessRecordRequestWithBody constructs an http.Request for the SetAccessRecord method, with any body, and a specified content type
+func NewSetAccessRecordRequestWithBody(server string, contentType string, body io.Reader) (*http.Request, error) {
+	var err error
+
+	serverURL, err := url.Parse(server)
+	if err != nil {
+		return nil, err
+	}
+
+	operationPath := fmt.Sprintf("/api/v1/access-record")
+	if operationPath[0] == '/' {
+		operationPath = "." + operationPath
+	}
+
+	queryURL, err := serverURL.Parse(operationPath)
+	if err != nil {
+		return nil, err
+	}
+
+	req, err := http.NewRequest(http.MethodPut, queryURL.String(), body)
+	if err != nil {
+		return nil, err
+	}
+
+	req.Header.Add("Content-Type", contentType)
+
+	return req, nil
+}
+
+// NewListAnimalAlertsRequest constructs an http.Request for the ListAnimalAlerts method
+func NewListAnimalAlertsRequest(server string) (*http.Request, error) {
+	var err error
+
+	serverURL, err := url.Parse(server)
+	if err != nil {
+		return nil, err
+	}
+
+	operationPath := fmt.Sprintf("/api/v1/animal-alerts")
+	if operationPath[0] == '/' {
+		operationPath = "." + operationPath
+	}
+
+	queryURL, err := serverURL.Parse(operationPath)
+	if err != nil {
+		return nil, err
+	}
+
+	req, err := http.NewRequest(http.MethodGet, queryURL.String(), nil)
+	if err != nil {
+		return nil, err
+	}
+
+	return req, nil
+}
+
+// NewSetAnimalAlertRequest calls the generic SetAnimalAlert builder with application/json body
+func NewSetAnimalAlertRequest(server string, body SetAnimalAlertJSONRequestBody) (*http.Request, error) {
+	var bodyReader io.Reader
+	buf, err := json.Marshal(body)
+	if err != nil {
+		return nil, err
+	}
+	bodyReader = bytes.NewReader(buf)
+	return NewSetAnimalAlertRequestWithBody(server, "application/json", bodyReader)
+}
+
+// NewSetAnimalAlertRequestWithBody constructs an http.Request for the SetAnimalAlert method, with any body, and a specified content type
+func NewSetAnimalAlertRequestWithBody(server string, contentType string, body io.Reader) (*http.Request, error) {
+	var err error
+
+	serverURL, err := url.Parse(server)
+	if err != nil {
+		return nil, err
+	}
+
+	operationPath := fmt.Sprintf("/api/v1/animal-alerts")
+	if operationPath[0] == '/' {
+		operationPath = "." + operationPath
+	}
+
+	queryURL, err := serverURL.Parse(operationPath)
+	if err != nil {
+		return nil, err
+	}
+
+	req, err := http.NewRequest(http.MethodPut, queryURL.String(), body)
+	if err != nil {
+		return nil, err
+	}
+
+	req.Header.Add("Content-Type", contentType)
 
 	return req, nil
 }
@@ -21899,6 +26785,67 @@ func NewStartBenchmarkRequestWithBody(server string, contentType string, body io
 	return req, nil
 }
 
+// NewListSharedBenchmarksRequest constructs an http.Request for the ListSharedBenchmarks method
+func NewListSharedBenchmarksRequest(server string) (*http.Request, error) {
+	var err error
+
+	serverURL, err := url.Parse(server)
+	if err != nil {
+		return nil, err
+	}
+
+	operationPath := fmt.Sprintf("/api/v1/benchmarks/shared")
+	if operationPath[0] == '/' {
+		operationPath = "." + operationPath
+	}
+
+	queryURL, err := serverURL.Parse(operationPath)
+	if err != nil {
+		return nil, err
+	}
+
+	req, err := http.NewRequest(http.MethodGet, queryURL.String(), nil)
+	if err != nil {
+		return nil, err
+	}
+
+	return req, nil
+}
+
+// NewWithdrawSharedBenchmarksRequest constructs an http.Request for the WithdrawSharedBenchmarks method
+func NewWithdrawSharedBenchmarksRequest(server string, model string) (*http.Request, error) {
+	var err error
+
+	var pathParam0 string
+
+	pathParam0, err = runtime.StyleParamWithOptions("simple", false, "model", model, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationPath, Type: "string", Format: ""})
+	if err != nil {
+		return nil, err
+	}
+
+	serverURL, err := url.Parse(server)
+	if err != nil {
+		return nil, err
+	}
+
+	operationPath := fmt.Sprintf("/api/v1/benchmarks/shared/%s", pathParam0)
+	if operationPath[0] == '/' {
+		operationPath = "." + operationPath
+	}
+
+	queryURL, err := serverURL.Parse(operationPath)
+	if err != nil {
+		return nil, err
+	}
+
+	req, err := http.NewRequest(http.MethodDelete, queryURL.String(), nil)
+	if err != nil {
+		return nil, err
+	}
+
+	return req, nil
+}
+
 // NewListBenchmarkWorkloadsRequest constructs an http.Request for the ListBenchmarkWorkloads method
 func NewListBenchmarkWorkloadsRequest(server string) (*http.Request, error) {
 	var err error
@@ -21994,6 +26941,87 @@ func NewCancelBenchmarkRequest(server string, id string) (*http.Request, error) 
 	return req, nil
 }
 
+// NewPreviewBenchmarkShareRequest constructs an http.Request for the PreviewBenchmarkShare method
+func NewPreviewBenchmarkShareRequest(server string, id string) (*http.Request, error) {
+	var err error
+
+	var pathParam0 string
+
+	pathParam0, err = runtime.StyleParamWithOptions("simple", false, "id", id, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationPath, Type: "string", Format: ""})
+	if err != nil {
+		return nil, err
+	}
+
+	serverURL, err := url.Parse(server)
+	if err != nil {
+		return nil, err
+	}
+
+	operationPath := fmt.Sprintf("/api/v1/benchmarks/%s/share", pathParam0)
+	if operationPath[0] == '/' {
+		operationPath = "." + operationPath
+	}
+
+	queryURL, err := serverURL.Parse(operationPath)
+	if err != nil {
+		return nil, err
+	}
+
+	req, err := http.NewRequest(http.MethodGet, queryURL.String(), nil)
+	if err != nil {
+		return nil, err
+	}
+
+	return req, nil
+}
+
+// NewShareBenchmarkRequest calls the generic ShareBenchmark builder with application/json body
+func NewShareBenchmarkRequest(server string, id string, body ShareBenchmarkJSONRequestBody) (*http.Request, error) {
+	var bodyReader io.Reader
+	buf, err := json.Marshal(body)
+	if err != nil {
+		return nil, err
+	}
+	bodyReader = bytes.NewReader(buf)
+	return NewShareBenchmarkRequestWithBody(server, id, "application/json", bodyReader)
+}
+
+// NewShareBenchmarkRequestWithBody constructs an http.Request for the ShareBenchmark method, with any body, and a specified content type
+func NewShareBenchmarkRequestWithBody(server string, id string, contentType string, body io.Reader) (*http.Request, error) {
+	var err error
+
+	var pathParam0 string
+
+	pathParam0, err = runtime.StyleParamWithOptions("simple", false, "id", id, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationPath, Type: "string", Format: ""})
+	if err != nil {
+		return nil, err
+	}
+
+	serverURL, err := url.Parse(server)
+	if err != nil {
+		return nil, err
+	}
+
+	operationPath := fmt.Sprintf("/api/v1/benchmarks/%s/share", pathParam0)
+	if operationPath[0] == '/' {
+		operationPath = "." + operationPath
+	}
+
+	queryURL, err := serverURL.Parse(operationPath)
+	if err != nil {
+		return nil, err
+	}
+
+	req, err := http.NewRequest(http.MethodPost, queryURL.String(), body)
+	if err != nil {
+		return nil, err
+	}
+
+	req.Header.Add("Content-Type", contentType)
+
+	return req, nil
+}
+
 // NewListCachesRequest constructs an http.Request for the ListCaches method
 func NewListCachesRequest(server string) (*http.Request, error) {
 	var err error
@@ -22048,6 +27076,123 @@ func NewClearCacheRequest(server string, name string) (*http.Request, error) {
 	}
 
 	req, err := http.NewRequest(http.MethodPost, queryURL.String(), nil)
+	if err != nil {
+		return nil, err
+	}
+
+	return req, nil
+}
+
+// NewListCameraMotionsRequest constructs an http.Request for the ListCameraMotions method
+func NewListCameraMotionsRequest(server string) (*http.Request, error) {
+	var err error
+
+	serverURL, err := url.Parse(server)
+	if err != nil {
+		return nil, err
+	}
+
+	operationPath := fmt.Sprintf("/api/v1/cameras/motion")
+	if operationPath[0] == '/' {
+		operationPath = "." + operationPath
+	}
+
+	queryURL, err := serverURL.Parse(operationPath)
+	if err != nil {
+		return nil, err
+	}
+
+	req, err := http.NewRequest(http.MethodGet, queryURL.String(), nil)
+	if err != nil {
+		return nil, err
+	}
+
+	return req, nil
+}
+
+// NewMoveCameraRequest calls the generic MoveCamera builder with application/json body
+func NewMoveCameraRequest(server string, body MoveCameraJSONRequestBody) (*http.Request, error) {
+	var bodyReader io.Reader
+	buf, err := json.Marshal(body)
+	if err != nil {
+		return nil, err
+	}
+	bodyReader = bytes.NewReader(buf)
+	return NewMoveCameraRequestWithBody(server, "application/json", bodyReader)
+}
+
+// NewMoveCameraRequestWithBody constructs an http.Request for the MoveCamera method, with any body, and a specified content type
+func NewMoveCameraRequestWithBody(server string, contentType string, body io.Reader) (*http.Request, error) {
+	var err error
+
+	serverURL, err := url.Parse(server)
+	if err != nil {
+		return nil, err
+	}
+
+	operationPath := fmt.Sprintf("/api/v1/cameras/move")
+	if operationPath[0] == '/' {
+		operationPath = "." + operationPath
+	}
+
+	queryURL, err := serverURL.Parse(operationPath)
+	if err != nil {
+		return nil, err
+	}
+
+	req, err := http.NewRequest(http.MethodPost, queryURL.String(), body)
+	if err != nil {
+		return nil, err
+	}
+
+	req.Header.Add("Content-Type", contentType)
+
+	return req, nil
+}
+
+// NewGetCameraPictureRequest constructs an http.Request for the GetCameraPicture method
+func NewGetCameraPictureRequest(server string, params *GetCameraPictureParams) (*http.Request, error) {
+	var err error
+
+	serverURL, err := url.Parse(server)
+	if err != nil {
+		return nil, err
+	}
+
+	operationPath := fmt.Sprintf("/api/v1/cameras/picture")
+	if operationPath[0] == '/' {
+		operationPath = "." + operationPath
+	}
+
+	queryURL, err := serverURL.Parse(operationPath)
+	if err != nil {
+		return nil, err
+	}
+
+	if params != nil {
+		// queryValues collects non-styled parameters (passthrough, JSON)
+		// that are safe to round-trip through url.Values.Encode().
+		queryValues := queryURL.Query()
+		// rawQueryFragments collects pre-encoded query fragments from
+		// styled parameters, preserving literal commas as delimiters
+		// per the OpenAPI spec (e.g. "color=blue,black,brown").
+		var rawQueryFragments []string
+
+		if queryFrag, err := runtime.StyleParamWithOptions("form", true, "device", params.Device, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationQuery, Type: "string", Format: ""}); err != nil {
+			return nil, err
+		} else {
+			for _, qp := range strings.Split(queryFrag, "&") {
+				rawQueryFragments = append(rawQueryFragments, qp)
+			}
+		}
+
+		if encoded := queryValues.Encode(); encoded != "" {
+			rawQueryFragments = append(rawQueryFragments, encoded)
+		}
+		queryURL.RawQuery = strings.Join(rawQueryFragments, "&")
+	}
+
+	req, err := http.NewRequest(http.MethodGet, queryURL.String(), nil)
 	if err != nil {
 		return nil, err
 	}
@@ -22486,6 +27631,53 @@ func NewDeleteComfyWorkflowRequest(server string, name string) (*http.Request, e
 	return req, nil
 }
 
+// NewUseComfyWorkflowRequest calls the generic UseComfyWorkflow builder with application/json body
+func NewUseComfyWorkflowRequest(server string, name string, body UseComfyWorkflowJSONRequestBody) (*http.Request, error) {
+	var bodyReader io.Reader
+	buf, err := json.Marshal(body)
+	if err != nil {
+		return nil, err
+	}
+	bodyReader = bytes.NewReader(buf)
+	return NewUseComfyWorkflowRequestWithBody(server, name, "application/json", bodyReader)
+}
+
+// NewUseComfyWorkflowRequestWithBody constructs an http.Request for the UseComfyWorkflow method, with any body, and a specified content type
+func NewUseComfyWorkflowRequestWithBody(server string, name string, contentType string, body io.Reader) (*http.Request, error) {
+	var err error
+
+	var pathParam0 string
+
+	pathParam0, err = runtime.StyleParamWithOptions("simple", false, "name", name, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationPath, Type: "string", Format: ""})
+	if err != nil {
+		return nil, err
+	}
+
+	serverURL, err := url.Parse(server)
+	if err != nil {
+		return nil, err
+	}
+
+	operationPath := fmt.Sprintf("/api/v1/comfyui/workflows/%s", pathParam0)
+	if operationPath[0] == '/' {
+		operationPath = "." + operationPath
+	}
+
+	queryURL, err := serverURL.Parse(operationPath)
+	if err != nil {
+		return nil, err
+	}
+
+	req, err := http.NewRequest(http.MethodPatch, queryURL.String(), body)
+	if err != nil {
+		return nil, err
+	}
+
+	req.Header.Add("Content-Type", contentType)
+
+	return req, nil
+}
+
 // NewListConnectorsRequest constructs an http.Request for the ListConnectors method
 func NewListConnectorsRequest(server string) (*http.Request, error) {
 	var err error
@@ -22509,6 +27701,127 @@ func NewListConnectorsRequest(server string) (*http.Request, error) {
 	if err != nil {
 		return nil, err
 	}
+
+	return req, nil
+}
+
+// NewAddReolinkCameraRequest calls the generic AddReolinkCamera builder with application/json body
+func NewAddReolinkCameraRequest(server string, body AddReolinkCameraJSONRequestBody) (*http.Request, error) {
+	var bodyReader io.Reader
+	buf, err := json.Marshal(body)
+	if err != nil {
+		return nil, err
+	}
+	bodyReader = bytes.NewReader(buf)
+	return NewAddReolinkCameraRequestWithBody(server, "application/json", bodyReader)
+}
+
+// NewAddReolinkCameraRequestWithBody constructs an http.Request for the AddReolinkCamera method, with any body, and a specified content type
+func NewAddReolinkCameraRequestWithBody(server string, contentType string, body io.Reader) (*http.Request, error) {
+	var err error
+
+	serverURL, err := url.Parse(server)
+	if err != nil {
+		return nil, err
+	}
+
+	operationPath := fmt.Sprintf("/api/v1/connectors/reolink/cameras")
+	if operationPath[0] == '/' {
+		operationPath = "." + operationPath
+	}
+
+	queryURL, err := serverURL.Parse(operationPath)
+	if err != nil {
+		return nil, err
+	}
+
+	req, err := http.NewRequest(http.MethodPost, queryURL.String(), body)
+	if err != nil {
+		return nil, err
+	}
+
+	req.Header.Add("Content-Type", contentType)
+
+	return req, nil
+}
+
+// NewRemoveReolinkCameraRequest constructs an http.Request for the RemoveReolinkCamera method
+func NewRemoveReolinkCameraRequest(server string, camera string) (*http.Request, error) {
+	var err error
+
+	var pathParam0 string
+
+	pathParam0, err = runtime.StyleParamWithOptions("simple", false, "camera", camera, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationPath, Type: "string", Format: ""})
+	if err != nil {
+		return nil, err
+	}
+
+	serverURL, err := url.Parse(server)
+	if err != nil {
+		return nil, err
+	}
+
+	operationPath := fmt.Sprintf("/api/v1/connectors/reolink/cameras/%s", pathParam0)
+	if operationPath[0] == '/' {
+		operationPath = "." + operationPath
+	}
+
+	queryURL, err := serverURL.Parse(operationPath)
+	if err != nil {
+		return nil, err
+	}
+
+	req, err := http.NewRequest(http.MethodDelete, queryURL.String(), nil)
+	if err != nil {
+		return nil, err
+	}
+
+	return req, nil
+}
+
+// NewUpdateReolinkCameraRequest calls the generic UpdateReolinkCamera builder with application/json body
+func NewUpdateReolinkCameraRequest(server string, camera string, body UpdateReolinkCameraJSONRequestBody) (*http.Request, error) {
+	var bodyReader io.Reader
+	buf, err := json.Marshal(body)
+	if err != nil {
+		return nil, err
+	}
+	bodyReader = bytes.NewReader(buf)
+	return NewUpdateReolinkCameraRequestWithBody(server, camera, "application/json", bodyReader)
+}
+
+// NewUpdateReolinkCameraRequestWithBody constructs an http.Request for the UpdateReolinkCamera method, with any body, and a specified content type
+func NewUpdateReolinkCameraRequestWithBody(server string, camera string, contentType string, body io.Reader) (*http.Request, error) {
+	var err error
+
+	var pathParam0 string
+
+	pathParam0, err = runtime.StyleParamWithOptions("simple", false, "camera", camera, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationPath, Type: "string", Format: ""})
+	if err != nil {
+		return nil, err
+	}
+
+	serverURL, err := url.Parse(server)
+	if err != nil {
+		return nil, err
+	}
+
+	operationPath := fmt.Sprintf("/api/v1/connectors/reolink/cameras/%s", pathParam0)
+	if operationPath[0] == '/' {
+		operationPath = "." + operationPath
+	}
+
+	queryURL, err := serverURL.Parse(operationPath)
+	if err != nil {
+		return nil, err
+	}
+
+	req, err := http.NewRequest(http.MethodPut, queryURL.String(), body)
+	if err != nil {
+		return nil, err
+	}
+
+	req.Header.Add("Content-Type", contentType)
 
 	return req, nil
 }
@@ -22985,6 +28298,270 @@ func NewListConversationArtifactsRequest(server string, id string) (*http.Reques
 	return req, nil
 }
 
+// NewCreateDraftedAutomationRequest constructs an http.Request for the CreateDraftedAutomation method
+func NewCreateDraftedAutomationRequest(server string, id string, draftId string) (*http.Request, error) {
+	var err error
+
+	var pathParam0 string
+
+	pathParam0, err = runtime.StyleParamWithOptions("simple", false, "id", id, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationPath, Type: "string", Format: ""})
+	if err != nil {
+		return nil, err
+	}
+
+	var pathParam1 string
+
+	pathParam1, err = runtime.StyleParamWithOptions("simple", false, "draft_id", draftId, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationPath, Type: "string", Format: ""})
+	if err != nil {
+		return nil, err
+	}
+
+	serverURL, err := url.Parse(server)
+	if err != nil {
+		return nil, err
+	}
+
+	operationPath := fmt.Sprintf("/api/v1/conversations/%s/automation-drafts/%s", pathParam0, pathParam1)
+	if operationPath[0] == '/' {
+		operationPath = "." + operationPath
+	}
+
+	queryURL, err := serverURL.Parse(operationPath)
+	if err != nil {
+		return nil, err
+	}
+
+	req, err := http.NewRequest(http.MethodPost, queryURL.String(), nil)
+	if err != nil {
+		return nil, err
+	}
+
+	return req, nil
+}
+
+// NewCloseChatBrowserRequest constructs an http.Request for the CloseChatBrowser method
+func NewCloseChatBrowserRequest(server string, id string) (*http.Request, error) {
+	var err error
+
+	var pathParam0 string
+
+	pathParam0, err = runtime.StyleParamWithOptions("simple", false, "id", id, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationPath, Type: "string", Format: ""})
+	if err != nil {
+		return nil, err
+	}
+
+	serverURL, err := url.Parse(server)
+	if err != nil {
+		return nil, err
+	}
+
+	operationPath := fmt.Sprintf("/api/v1/conversations/%s/browser", pathParam0)
+	if operationPath[0] == '/' {
+		operationPath = "." + operationPath
+	}
+
+	queryURL, err := serverURL.Parse(operationPath)
+	if err != nil {
+		return nil, err
+	}
+
+	req, err := http.NewRequest(http.MethodDelete, queryURL.String(), nil)
+	if err != nil {
+		return nil, err
+	}
+
+	return req, nil
+}
+
+// NewGetChatBrowserRequest constructs an http.Request for the GetChatBrowser method
+func NewGetChatBrowserRequest(server string, id string, params *GetChatBrowserParams) (*http.Request, error) {
+	var err error
+
+	var pathParam0 string
+
+	pathParam0, err = runtime.StyleParamWithOptions("simple", false, "id", id, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationPath, Type: "string", Format: ""})
+	if err != nil {
+		return nil, err
+	}
+
+	serverURL, err := url.Parse(server)
+	if err != nil {
+		return nil, err
+	}
+
+	operationPath := fmt.Sprintf("/api/v1/conversations/%s/browser", pathParam0)
+	if operationPath[0] == '/' {
+		operationPath = "." + operationPath
+	}
+
+	queryURL, err := serverURL.Parse(operationPath)
+	if err != nil {
+		return nil, err
+	}
+
+	if params != nil {
+		// queryValues collects non-styled parameters (passthrough, JSON)
+		// that are safe to round-trip through url.Values.Encode().
+		queryValues := queryURL.Query()
+		// rawQueryFragments collects pre-encoded query fragments from
+		// styled parameters, preserving literal commas as delimiters
+		// per the OpenAPI spec (e.g. "color=blue,black,brown").
+		var rawQueryFragments []string
+
+		if params.After != nil {
+
+			if queryFrag, err := runtime.StyleParamWithOptions("form", true, "after", *params.After, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationQuery, Type: "integer", Format: "int64"}); err != nil {
+				return nil, err
+			} else {
+				for _, qp := range strings.Split(queryFrag, "&") {
+					rawQueryFragments = append(rawQueryFragments, qp)
+				}
+			}
+
+		}
+
+		if encoded := queryValues.Encode(); encoded != "" {
+			rawQueryFragments = append(rawQueryFragments, encoded)
+		}
+		queryURL.RawQuery = strings.Join(rawQueryFragments, "&")
+	}
+
+	req, err := http.NewRequest(http.MethodGet, queryURL.String(), nil)
+	if err != nil {
+		return nil, err
+	}
+
+	return req, nil
+}
+
+// NewHandBackChatBrowserRequest calls the generic HandBackChatBrowser builder with application/json body
+func NewHandBackChatBrowserRequest(server string, id string, body HandBackChatBrowserJSONRequestBody) (*http.Request, error) {
+	var bodyReader io.Reader
+	buf, err := json.Marshal(body)
+	if err != nil {
+		return nil, err
+	}
+	bodyReader = bytes.NewReader(buf)
+	return NewHandBackChatBrowserRequestWithBody(server, id, "application/json", bodyReader)
+}
+
+// NewHandBackChatBrowserRequestWithBody constructs an http.Request for the HandBackChatBrowser method, with any body, and a specified content type
+func NewHandBackChatBrowserRequestWithBody(server string, id string, contentType string, body io.Reader) (*http.Request, error) {
+	var err error
+
+	var pathParam0 string
+
+	pathParam0, err = runtime.StyleParamWithOptions("simple", false, "id", id, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationPath, Type: "string", Format: ""})
+	if err != nil {
+		return nil, err
+	}
+
+	serverURL, err := url.Parse(server)
+	if err != nil {
+		return nil, err
+	}
+
+	operationPath := fmt.Sprintf("/api/v1/conversations/%s/browser/hand-back", pathParam0)
+	if operationPath[0] == '/' {
+		operationPath = "." + operationPath
+	}
+
+	queryURL, err := serverURL.Parse(operationPath)
+	if err != nil {
+		return nil, err
+	}
+
+	req, err := http.NewRequest(http.MethodPost, queryURL.String(), body)
+	if err != nil {
+		return nil, err
+	}
+
+	req.Header.Add("Content-Type", contentType)
+
+	return req, nil
+}
+
+// NewSendChatBrowserInputRequest calls the generic SendChatBrowserInput builder with application/json body
+func NewSendChatBrowserInputRequest(server string, id string, body SendChatBrowserInputJSONRequestBody) (*http.Request, error) {
+	var bodyReader io.Reader
+	buf, err := json.Marshal(body)
+	if err != nil {
+		return nil, err
+	}
+	bodyReader = bytes.NewReader(buf)
+	return NewSendChatBrowserInputRequestWithBody(server, id, "application/json", bodyReader)
+}
+
+// NewSendChatBrowserInputRequestWithBody constructs an http.Request for the SendChatBrowserInput method, with any body, and a specified content type
+func NewSendChatBrowserInputRequestWithBody(server string, id string, contentType string, body io.Reader) (*http.Request, error) {
+	var err error
+
+	var pathParam0 string
+
+	pathParam0, err = runtime.StyleParamWithOptions("simple", false, "id", id, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationPath, Type: "string", Format: ""})
+	if err != nil {
+		return nil, err
+	}
+
+	serverURL, err := url.Parse(server)
+	if err != nil {
+		return nil, err
+	}
+
+	operationPath := fmt.Sprintf("/api/v1/conversations/%s/browser/input", pathParam0)
+	if operationPath[0] == '/' {
+		operationPath = "." + operationPath
+	}
+
+	queryURL, err := serverURL.Parse(operationPath)
+	if err != nil {
+		return nil, err
+	}
+
+	req, err := http.NewRequest(http.MethodPost, queryURL.String(), body)
+	if err != nil {
+		return nil, err
+	}
+
+	req.Header.Add("Content-Type", contentType)
+
+	return req, nil
+}
+
+// NewTakeOverChatBrowserRequest constructs an http.Request for the TakeOverChatBrowser method
+func NewTakeOverChatBrowserRequest(server string, id string) (*http.Request, error) {
+	var err error
+
+	var pathParam0 string
+
+	pathParam0, err = runtime.StyleParamWithOptions("simple", false, "id", id, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationPath, Type: "string", Format: ""})
+	if err != nil {
+		return nil, err
+	}
+
+	serverURL, err := url.Parse(server)
+	if err != nil {
+		return nil, err
+	}
+
+	operationPath := fmt.Sprintf("/api/v1/conversations/%s/browser/take-over", pathParam0)
+	if operationPath[0] == '/' {
+		operationPath = "." + operationPath
+	}
+
+	queryURL, err := serverURL.Parse(operationPath)
+	if err != nil {
+		return nil, err
+	}
+
+	req, err := http.NewRequest(http.MethodPost, queryURL.String(), nil)
+	if err != nil {
+		return nil, err
+	}
+
+	return req, nil
+}
+
 // NewCompactConversationRequest constructs an http.Request for the CompactConversation method
 func NewCompactConversationRequest(server string, id string) (*http.Request, error) {
 	var err error
@@ -23128,6 +28705,155 @@ func NewShowMessageVersionRequest(server string, id string, mid string) (*http.R
 	return req, nil
 }
 
+// NewGetToolPageRequest constructs an http.Request for the GetToolPage method
+func NewGetToolPageRequest(server string, id string, page string) (*http.Request, error) {
+	var err error
+
+	var pathParam0 string
+
+	pathParam0, err = runtime.StyleParamWithOptions("simple", false, "id", id, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationPath, Type: "string", Format: ""})
+	if err != nil {
+		return nil, err
+	}
+
+	var pathParam1 string
+
+	pathParam1, err = runtime.StyleParamWithOptions("simple", false, "page", page, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationPath, Type: "string", Format: ""})
+	if err != nil {
+		return nil, err
+	}
+
+	serverURL, err := url.Parse(server)
+	if err != nil {
+		return nil, err
+	}
+
+	operationPath := fmt.Sprintf("/api/v1/conversations/%s/pages/%s", pathParam0, pathParam1)
+	if operationPath[0] == '/' {
+		operationPath = "." + operationPath
+	}
+
+	queryURL, err := serverURL.Parse(operationPath)
+	if err != nil {
+		return nil, err
+	}
+
+	req, err := http.NewRequest(http.MethodGet, queryURL.String(), nil)
+	if err != nil {
+		return nil, err
+	}
+
+	return req, nil
+}
+
+// NewCallPageToolRequest calls the generic CallPageTool builder with application/json body
+func NewCallPageToolRequest(server string, id string, page string, body CallPageToolJSONRequestBody) (*http.Request, error) {
+	var bodyReader io.Reader
+	buf, err := json.Marshal(body)
+	if err != nil {
+		return nil, err
+	}
+	bodyReader = bytes.NewReader(buf)
+	return NewCallPageToolRequestWithBody(server, id, page, "application/json", bodyReader)
+}
+
+// NewCallPageToolRequestWithBody constructs an http.Request for the CallPageTool method, with any body, and a specified content type
+func NewCallPageToolRequestWithBody(server string, id string, page string, contentType string, body io.Reader) (*http.Request, error) {
+	var err error
+
+	var pathParam0 string
+
+	pathParam0, err = runtime.StyleParamWithOptions("simple", false, "id", id, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationPath, Type: "string", Format: ""})
+	if err != nil {
+		return nil, err
+	}
+
+	var pathParam1 string
+
+	pathParam1, err = runtime.StyleParamWithOptions("simple", false, "page", page, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationPath, Type: "string", Format: ""})
+	if err != nil {
+		return nil, err
+	}
+
+	serverURL, err := url.Parse(server)
+	if err != nil {
+		return nil, err
+	}
+
+	operationPath := fmt.Sprintf("/api/v1/conversations/%s/pages/%s/call", pathParam0, pathParam1)
+	if operationPath[0] == '/' {
+		operationPath = "." + operationPath
+	}
+
+	queryURL, err := serverURL.Parse(operationPath)
+	if err != nil {
+		return nil, err
+	}
+
+	req, err := http.NewRequest(http.MethodPost, queryURL.String(), body)
+	if err != nil {
+		return nil, err
+	}
+
+	req.Header.Add("Content-Type", contentType)
+
+	return req, nil
+}
+
+// NewReadPageResourceRequest calls the generic ReadPageResource builder with application/json body
+func NewReadPageResourceRequest(server string, id string, page string, body ReadPageResourceJSONRequestBody) (*http.Request, error) {
+	var bodyReader io.Reader
+	buf, err := json.Marshal(body)
+	if err != nil {
+		return nil, err
+	}
+	bodyReader = bytes.NewReader(buf)
+	return NewReadPageResourceRequestWithBody(server, id, page, "application/json", bodyReader)
+}
+
+// NewReadPageResourceRequestWithBody constructs an http.Request for the ReadPageResource method, with any body, and a specified content type
+func NewReadPageResourceRequestWithBody(server string, id string, page string, contentType string, body io.Reader) (*http.Request, error) {
+	var err error
+
+	var pathParam0 string
+
+	pathParam0, err = runtime.StyleParamWithOptions("simple", false, "id", id, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationPath, Type: "string", Format: ""})
+	if err != nil {
+		return nil, err
+	}
+
+	var pathParam1 string
+
+	pathParam1, err = runtime.StyleParamWithOptions("simple", false, "page", page, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationPath, Type: "string", Format: ""})
+	if err != nil {
+		return nil, err
+	}
+
+	serverURL, err := url.Parse(server)
+	if err != nil {
+		return nil, err
+	}
+
+	operationPath := fmt.Sprintf("/api/v1/conversations/%s/pages/%s/resource", pathParam0, pathParam1)
+	if operationPath[0] == '/' {
+		operationPath = "." + operationPath
+	}
+
+	queryURL, err := serverURL.Parse(operationPath)
+	if err != nil {
+		return nil, err
+	}
+
+	req, err := http.NewRequest(http.MethodPost, queryURL.String(), body)
+	if err != nil {
+		return nil, err
+	}
+
+	req.Header.Add("Content-Type", contentType)
+
+	return req, nil
+}
+
 // NewStopSharingChatRequest constructs an http.Request for the StopSharingChat method
 func NewStopSharingChatRequest(server string, id string) (*http.Request, error) {
 	var err error
@@ -23196,8 +28922,19 @@ func NewGetChatShareRequest(server string, id string) (*http.Request, error) {
 	return req, nil
 }
 
-// NewShareChatRequest constructs an http.Request for the ShareChat method
-func NewShareChatRequest(server string, id string) (*http.Request, error) {
+// NewShareChatRequest calls the generic ShareChat builder with application/json body
+func NewShareChatRequest(server string, id string, body ShareChatJSONRequestBody) (*http.Request, error) {
+	var bodyReader io.Reader
+	buf, err := json.Marshal(body)
+	if err != nil {
+		return nil, err
+	}
+	bodyReader = bytes.NewReader(buf)
+	return NewShareChatRequestWithBody(server, id, "application/json", bodyReader)
+}
+
+// NewShareChatRequestWithBody constructs an http.Request for the ShareChat method, with any body, and a specified content type
+func NewShareChatRequestWithBody(server string, id string, contentType string, body io.Reader) (*http.Request, error) {
 	var err error
 
 	var pathParam0 string
@@ -23222,10 +28959,12 @@ func NewShareChatRequest(server string, id string) (*http.Request, error) {
 		return nil, err
 	}
 
-	req, err := http.NewRequest(http.MethodPost, queryURL.String(), nil)
+	req, err := http.NewRequest(http.MethodPost, queryURL.String(), body)
 	if err != nil {
 		return nil, err
 	}
+
+	req.Header.Add("Content-Type", contentType)
 
 	return req, nil
 }
@@ -23335,6 +29074,60 @@ func NewGetChatTurnRequest(server string, id string) (*http.Request, error) {
 	queryURL, err := serverURL.Parse(operationPath)
 	if err != nil {
 		return nil, err
+	}
+
+	req, err := http.NewRequest(http.MethodGet, queryURL.String(), nil)
+	if err != nil {
+		return nil, err
+	}
+
+	return req, nil
+}
+
+// NewGetDashboardRequest constructs an http.Request for the GetDashboard method
+func NewGetDashboardRequest(server string, params *GetDashboardParams) (*http.Request, error) {
+	var err error
+
+	serverURL, err := url.Parse(server)
+	if err != nil {
+		return nil, err
+	}
+
+	operationPath := fmt.Sprintf("/api/v1/dashboard")
+	if operationPath[0] == '/' {
+		operationPath = "." + operationPath
+	}
+
+	queryURL, err := serverURL.Parse(operationPath)
+	if err != nil {
+		return nil, err
+	}
+
+	if params != nil {
+		// queryValues collects non-styled parameters (passthrough, JSON)
+		// that are safe to round-trip through url.Values.Encode().
+		queryValues := queryURL.Query()
+		// rawQueryFragments collects pre-encoded query fragments from
+		// styled parameters, preserving literal commas as delimiters
+		// per the OpenAPI spec (e.g. "color=blue,black,brown").
+		var rawQueryFragments []string
+
+		if params.Range != nil {
+
+			if queryFrag, err := runtime.StyleParamWithOptions("form", true, "range", *params.Range, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationQuery, Type: "string", Format: ""}); err != nil {
+				return nil, err
+			} else {
+				for _, qp := range strings.Split(queryFrag, "&") {
+					rawQueryFragments = append(rawQueryFragments, qp)
+				}
+			}
+
+		}
+
+		if encoded := queryValues.Encode(); encoded != "" {
+			rawQueryFragments = append(rawQueryFragments, encoded)
+		}
+		queryURL.RawQuery = strings.Join(rawQueryFragments, "&")
 	}
 
 	req, err := http.NewRequest(http.MethodGet, queryURL.String(), nil)
@@ -23816,6 +29609,60 @@ func NewGetGPUSetupRequest(server string) (*http.Request, error) {
 	return req, nil
 }
 
+// NewDismissLastStopRequest constructs an http.Request for the DismissLastStop method
+func NewDismissLastStopRequest(server string) (*http.Request, error) {
+	var err error
+
+	serverURL, err := url.Parse(server)
+	if err != nil {
+		return nil, err
+	}
+
+	operationPath := fmt.Sprintf("/api/v1/diagnostics/last-stop")
+	if operationPath[0] == '/' {
+		operationPath = "." + operationPath
+	}
+
+	queryURL, err := serverURL.Parse(operationPath)
+	if err != nil {
+		return nil, err
+	}
+
+	req, err := http.NewRequest(http.MethodDelete, queryURL.String(), nil)
+	if err != nil {
+		return nil, err
+	}
+
+	return req, nil
+}
+
+// NewGetLastStopRequest constructs an http.Request for the GetLastStop method
+func NewGetLastStopRequest(server string) (*http.Request, error) {
+	var err error
+
+	serverURL, err := url.Parse(server)
+	if err != nil {
+		return nil, err
+	}
+
+	operationPath := fmt.Sprintf("/api/v1/diagnostics/last-stop")
+	if operationPath[0] == '/' {
+		operationPath = "." + operationPath
+	}
+
+	queryURL, err := serverURL.Parse(operationPath)
+	if err != nil {
+		return nil, err
+	}
+
+	req, err := http.NewRequest(http.MethodGet, queryURL.String(), nil)
+	if err != nil {
+		return nil, err
+	}
+
+	return req, nil
+}
+
 // NewGetPromptCacheRequest constructs an http.Request for the GetPromptCache method
 func NewGetPromptCacheRequest(server string, params *GetPromptCacheParams) (*http.Request, error) {
 	var err error
@@ -23871,7 +29718,7 @@ func NewGetPromptCacheRequest(server string, params *GetPromptCacheParams) (*htt
 }
 
 // NewGetReportRequest constructs an http.Request for the GetReport method
-func NewGetReportRequest(server string) (*http.Request, error) {
+func NewGetReportRequest(server string, params *GetReportParams) (*http.Request, error) {
 	var err error
 
 	serverURL, err := url.Parse(server)
@@ -23887,6 +29734,33 @@ func NewGetReportRequest(server string) (*http.Request, error) {
 	queryURL, err := serverURL.Parse(operationPath)
 	if err != nil {
 		return nil, err
+	}
+
+	if params != nil {
+		// queryValues collects non-styled parameters (passthrough, JSON)
+		// that are safe to round-trip through url.Values.Encode().
+		queryValues := queryURL.Query()
+		// rawQueryFragments collects pre-encoded query fragments from
+		// styled parameters, preserving literal commas as delimiters
+		// per the OpenAPI spec (e.g. "color=blue,black,brown").
+		var rawQueryFragments []string
+
+		if params.LastStop != nil {
+
+			if queryFrag, err := runtime.StyleParamWithOptions("form", true, "last_stop", *params.LastStop, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationQuery, Type: "boolean", Format: ""}); err != nil {
+				return nil, err
+			} else {
+				for _, qp := range strings.Split(queryFrag, "&") {
+					rawQueryFragments = append(rawQueryFragments, qp)
+				}
+			}
+
+		}
+
+		if encoded := queryValues.Encode(); encoded != "" {
+			rawQueryFragments = append(rawQueryFragments, encoded)
+		}
+		queryURL.RawQuery = strings.Join(rawQueryFragments, "&")
 	}
 
 	req, err := http.NewRequest(http.MethodGet, queryURL.String(), nil)
@@ -25406,6 +31280,283 @@ func NewPutLicenseRequestWithBody(server string, params *PutLicenseParams, conte
 	return req, nil
 }
 
+// NewListSharedListsRequest constructs an http.Request for the ListSharedLists method
+func NewListSharedListsRequest(server string) (*http.Request, error) {
+	var err error
+
+	serverURL, err := url.Parse(server)
+	if err != nil {
+		return nil, err
+	}
+
+	operationPath := fmt.Sprintf("/api/v1/lists")
+	if operationPath[0] == '/' {
+		operationPath = "." + operationPath
+	}
+
+	queryURL, err := serverURL.Parse(operationPath)
+	if err != nil {
+		return nil, err
+	}
+
+	req, err := http.NewRequest(http.MethodGet, queryURL.String(), nil)
+	if err != nil {
+		return nil, err
+	}
+
+	return req, nil
+}
+
+// NewCreateSharedListRequest calls the generic CreateSharedList builder with application/json body
+func NewCreateSharedListRequest(server string, body CreateSharedListJSONRequestBody) (*http.Request, error) {
+	var bodyReader io.Reader
+	buf, err := json.Marshal(body)
+	if err != nil {
+		return nil, err
+	}
+	bodyReader = bytes.NewReader(buf)
+	return NewCreateSharedListRequestWithBody(server, "application/json", bodyReader)
+}
+
+// NewCreateSharedListRequestWithBody constructs an http.Request for the CreateSharedList method, with any body, and a specified content type
+func NewCreateSharedListRequestWithBody(server string, contentType string, body io.Reader) (*http.Request, error) {
+	var err error
+
+	serverURL, err := url.Parse(server)
+	if err != nil {
+		return nil, err
+	}
+
+	operationPath := fmt.Sprintf("/api/v1/lists")
+	if operationPath[0] == '/' {
+		operationPath = "." + operationPath
+	}
+
+	queryURL, err := serverURL.Parse(operationPath)
+	if err != nil {
+		return nil, err
+	}
+
+	req, err := http.NewRequest(http.MethodPost, queryURL.String(), body)
+	if err != nil {
+		return nil, err
+	}
+
+	req.Header.Add("Content-Type", contentType)
+
+	return req, nil
+}
+
+// NewDeleteSharedListRequest constructs an http.Request for the DeleteSharedList method
+func NewDeleteSharedListRequest(server string, id string) (*http.Request, error) {
+	var err error
+
+	var pathParam0 string
+
+	pathParam0, err = runtime.StyleParamWithOptions("simple", false, "id", id, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationPath, Type: "string", Format: ""})
+	if err != nil {
+		return nil, err
+	}
+
+	serverURL, err := url.Parse(server)
+	if err != nil {
+		return nil, err
+	}
+
+	operationPath := fmt.Sprintf("/api/v1/lists/%s", pathParam0)
+	if operationPath[0] == '/' {
+		operationPath = "." + operationPath
+	}
+
+	queryURL, err := serverURL.Parse(operationPath)
+	if err != nil {
+		return nil, err
+	}
+
+	req, err := http.NewRequest(http.MethodDelete, queryURL.String(), nil)
+	if err != nil {
+		return nil, err
+	}
+
+	return req, nil
+}
+
+// NewRemoveDoneSharedListItemsRequest constructs an http.Request for the RemoveDoneSharedListItems method
+func NewRemoveDoneSharedListItemsRequest(server string, id string) (*http.Request, error) {
+	var err error
+
+	var pathParam0 string
+
+	pathParam0, err = runtime.StyleParamWithOptions("simple", false, "id", id, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationPath, Type: "string", Format: ""})
+	if err != nil {
+		return nil, err
+	}
+
+	serverURL, err := url.Parse(server)
+	if err != nil {
+		return nil, err
+	}
+
+	operationPath := fmt.Sprintf("/api/v1/lists/%s/done", pathParam0)
+	if operationPath[0] == '/' {
+		operationPath = "." + operationPath
+	}
+
+	queryURL, err := serverURL.Parse(operationPath)
+	if err != nil {
+		return nil, err
+	}
+
+	req, err := http.NewRequest(http.MethodDelete, queryURL.String(), nil)
+	if err != nil {
+		return nil, err
+	}
+
+	return req, nil
+}
+
+// NewAddSharedListItemRequest calls the generic AddSharedListItem builder with application/json body
+func NewAddSharedListItemRequest(server string, id string, body AddSharedListItemJSONRequestBody) (*http.Request, error) {
+	var bodyReader io.Reader
+	buf, err := json.Marshal(body)
+	if err != nil {
+		return nil, err
+	}
+	bodyReader = bytes.NewReader(buf)
+	return NewAddSharedListItemRequestWithBody(server, id, "application/json", bodyReader)
+}
+
+// NewAddSharedListItemRequestWithBody constructs an http.Request for the AddSharedListItem method, with any body, and a specified content type
+func NewAddSharedListItemRequestWithBody(server string, id string, contentType string, body io.Reader) (*http.Request, error) {
+	var err error
+
+	var pathParam0 string
+
+	pathParam0, err = runtime.StyleParamWithOptions("simple", false, "id", id, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationPath, Type: "string", Format: ""})
+	if err != nil {
+		return nil, err
+	}
+
+	serverURL, err := url.Parse(server)
+	if err != nil {
+		return nil, err
+	}
+
+	operationPath := fmt.Sprintf("/api/v1/lists/%s/items", pathParam0)
+	if operationPath[0] == '/' {
+		operationPath = "." + operationPath
+	}
+
+	queryURL, err := serverURL.Parse(operationPath)
+	if err != nil {
+		return nil, err
+	}
+
+	req, err := http.NewRequest(http.MethodPost, queryURL.String(), body)
+	if err != nil {
+		return nil, err
+	}
+
+	req.Header.Add("Content-Type", contentType)
+
+	return req, nil
+}
+
+// NewRemoveSharedListItemRequest constructs an http.Request for the RemoveSharedListItem method
+func NewRemoveSharedListItemRequest(server string, id string, item string) (*http.Request, error) {
+	var err error
+
+	var pathParam0 string
+
+	pathParam0, err = runtime.StyleParamWithOptions("simple", false, "id", id, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationPath, Type: "string", Format: ""})
+	if err != nil {
+		return nil, err
+	}
+
+	var pathParam1 string
+
+	pathParam1, err = runtime.StyleParamWithOptions("simple", false, "item", item, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationPath, Type: "string", Format: ""})
+	if err != nil {
+		return nil, err
+	}
+
+	serverURL, err := url.Parse(server)
+	if err != nil {
+		return nil, err
+	}
+
+	operationPath := fmt.Sprintf("/api/v1/lists/%s/items/%s", pathParam0, pathParam1)
+	if operationPath[0] == '/' {
+		operationPath = "." + operationPath
+	}
+
+	queryURL, err := serverURL.Parse(operationPath)
+	if err != nil {
+		return nil, err
+	}
+
+	req, err := http.NewRequest(http.MethodDelete, queryURL.String(), nil)
+	if err != nil {
+		return nil, err
+	}
+
+	return req, nil
+}
+
+// NewUpdateSharedListItemRequest calls the generic UpdateSharedListItem builder with application/json body
+func NewUpdateSharedListItemRequest(server string, id string, item string, body UpdateSharedListItemJSONRequestBody) (*http.Request, error) {
+	var bodyReader io.Reader
+	buf, err := json.Marshal(body)
+	if err != nil {
+		return nil, err
+	}
+	bodyReader = bytes.NewReader(buf)
+	return NewUpdateSharedListItemRequestWithBody(server, id, item, "application/json", bodyReader)
+}
+
+// NewUpdateSharedListItemRequestWithBody constructs an http.Request for the UpdateSharedListItem method, with any body, and a specified content type
+func NewUpdateSharedListItemRequestWithBody(server string, id string, item string, contentType string, body io.Reader) (*http.Request, error) {
+	var err error
+
+	var pathParam0 string
+
+	pathParam0, err = runtime.StyleParamWithOptions("simple", false, "id", id, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationPath, Type: "string", Format: ""})
+	if err != nil {
+		return nil, err
+	}
+
+	var pathParam1 string
+
+	pathParam1, err = runtime.StyleParamWithOptions("simple", false, "item", item, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationPath, Type: "string", Format: ""})
+	if err != nil {
+		return nil, err
+	}
+
+	serverURL, err := url.Parse(server)
+	if err != nil {
+		return nil, err
+	}
+
+	operationPath := fmt.Sprintf("/api/v1/lists/%s/items/%s", pathParam0, pathParam1)
+	if operationPath[0] == '/' {
+		operationPath = "." + operationPath
+	}
+
+	queryURL, err := serverURL.Parse(operationPath)
+	if err != nil {
+		return nil, err
+	}
+
+	req, err := http.NewRequest(http.MethodPatch, queryURL.String(), body)
+	if err != nil {
+		return nil, err
+	}
+
+	req.Header.Add("Content-Type", contentType)
+
+	return req, nil
+}
+
 // NewListLogsRequest constructs an http.Request for the ListLogs method
 func NewListLogsRequest(server string) (*http.Request, error) {
 	var err error
@@ -25494,8 +31645,197 @@ func NewGetLogRequest(server string, name string, params *GetLogParams) (*http.R
 	return req, nil
 }
 
+// NewReadMCPBundleRequestWithBody constructs an http.Request for the ReadMCPBundle method, with any body, and a specified content type
+func NewReadMCPBundleRequestWithBody(server string, params *ReadMCPBundleParams, contentType string, body io.Reader) (*http.Request, error) {
+	var err error
+
+	serverURL, err := url.Parse(server)
+	if err != nil {
+		return nil, err
+	}
+
+	operationPath := fmt.Sprintf("/api/v1/mcp/bundles")
+	if operationPath[0] == '/' {
+		operationPath = "." + operationPath
+	}
+
+	queryURL, err := serverURL.Parse(operationPath)
+	if err != nil {
+		return nil, err
+	}
+
+	if params != nil {
+		// queryValues collects non-styled parameters (passthrough, JSON)
+		// that are safe to round-trip through url.Values.Encode().
+		queryValues := queryURL.Query()
+		// rawQueryFragments collects pre-encoded query fragments from
+		// styled parameters, preserving literal commas as delimiters
+		// per the OpenAPI spec (e.g. "color=blue,black,brown").
+		var rawQueryFragments []string
+
+		if params.Lang != nil {
+
+			if queryFrag, err := runtime.StyleParamWithOptions("form", true, "lang", *params.Lang, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationQuery, Type: "string", Format: ""}); err != nil {
+				return nil, err
+			} else {
+				for _, qp := range strings.Split(queryFrag, "&") {
+					rawQueryFragments = append(rawQueryFragments, qp)
+				}
+			}
+
+		}
+
+		if encoded := queryValues.Encode(); encoded != "" {
+			rawQueryFragments = append(rawQueryFragments, encoded)
+		}
+		queryURL.RawQuery = strings.Join(rawQueryFragments, "&")
+	}
+
+	req, err := http.NewRequest(http.MethodPost, queryURL.String(), body)
+	if err != nil {
+		return nil, err
+	}
+
+	req.Header.Add("Content-Type", contentType)
+
+	return req, nil
+}
+
+// NewSearchPluginDirectoryRequest constructs an http.Request for the SearchPluginDirectory method
+func NewSearchPluginDirectoryRequest(server string, params *SearchPluginDirectoryParams) (*http.Request, error) {
+	var err error
+
+	serverURL, err := url.Parse(server)
+	if err != nil {
+		return nil, err
+	}
+
+	operationPath := fmt.Sprintf("/api/v1/mcp/directory")
+	if operationPath[0] == '/' {
+		operationPath = "." + operationPath
+	}
+
+	queryURL, err := serverURL.Parse(operationPath)
+	if err != nil {
+		return nil, err
+	}
+
+	if params != nil {
+		// queryValues collects non-styled parameters (passthrough, JSON)
+		// that are safe to round-trip through url.Values.Encode().
+		queryValues := queryURL.Query()
+		// rawQueryFragments collects pre-encoded query fragments from
+		// styled parameters, preserving literal commas as delimiters
+		// per the OpenAPI spec (e.g. "color=blue,black,brown").
+		var rawQueryFragments []string
+
+		if params.Q != nil {
+
+			if queryFrag, err := runtime.StyleParamWithOptions("form", true, "q", *params.Q, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationQuery, Type: "string", Format: ""}); err != nil {
+				return nil, err
+			} else {
+				for _, qp := range strings.Split(queryFrag, "&") {
+					rawQueryFragments = append(rawQueryFragments, qp)
+				}
+			}
+
+		}
+
+		if params.Offset != nil {
+
+			if queryFrag, err := runtime.StyleParamWithOptions("form", true, "offset", *params.Offset, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationQuery, Type: "integer", Format: ""}); err != nil {
+				return nil, err
+			} else {
+				for _, qp := range strings.Split(queryFrag, "&") {
+					rawQueryFragments = append(rawQueryFragments, qp)
+				}
+			}
+
+		}
+
+		if encoded := queryValues.Encode(); encoded != "" {
+			rawQueryFragments = append(rawQueryFragments, encoded)
+		}
+		queryURL.RawQuery = strings.Join(rawQueryFragments, "&")
+	}
+
+	req, err := http.NewRequest(http.MethodGet, queryURL.String(), nil)
+	if err != nil {
+		return nil, err
+	}
+
+	return req, nil
+}
+
+// NewReadListedPluginRequest calls the generic ReadListedPlugin builder with application/json body
+func NewReadListedPluginRequest(server string, params *ReadListedPluginParams, body ReadListedPluginJSONRequestBody) (*http.Request, error) {
+	var bodyReader io.Reader
+	buf, err := json.Marshal(body)
+	if err != nil {
+		return nil, err
+	}
+	bodyReader = bytes.NewReader(buf)
+	return NewReadListedPluginRequestWithBody(server, params, "application/json", bodyReader)
+}
+
+// NewReadListedPluginRequestWithBody constructs an http.Request for the ReadListedPlugin method, with any body, and a specified content type
+func NewReadListedPluginRequestWithBody(server string, params *ReadListedPluginParams, contentType string, body io.Reader) (*http.Request, error) {
+	var err error
+
+	serverURL, err := url.Parse(server)
+	if err != nil {
+		return nil, err
+	}
+
+	operationPath := fmt.Sprintf("/api/v1/mcp/directory/bundle")
+	if operationPath[0] == '/' {
+		operationPath = "." + operationPath
+	}
+
+	queryURL, err := serverURL.Parse(operationPath)
+	if err != nil {
+		return nil, err
+	}
+
+	if params != nil {
+		// queryValues collects non-styled parameters (passthrough, JSON)
+		// that are safe to round-trip through url.Values.Encode().
+		queryValues := queryURL.Query()
+		// rawQueryFragments collects pre-encoded query fragments from
+		// styled parameters, preserving literal commas as delimiters
+		// per the OpenAPI spec (e.g. "color=blue,black,brown").
+		var rawQueryFragments []string
+
+		if params.Lang != nil {
+
+			if queryFrag, err := runtime.StyleParamWithOptions("form", true, "lang", *params.Lang, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationQuery, Type: "string", Format: ""}); err != nil {
+				return nil, err
+			} else {
+				for _, qp := range strings.Split(queryFrag, "&") {
+					rawQueryFragments = append(rawQueryFragments, qp)
+				}
+			}
+
+		}
+
+		if encoded := queryValues.Encode(); encoded != "" {
+			rawQueryFragments = append(rawQueryFragments, encoded)
+		}
+		queryURL.RawQuery = strings.Join(rawQueryFragments, "&")
+	}
+
+	req, err := http.NewRequest(http.MethodPost, queryURL.String(), body)
+	if err != nil {
+		return nil, err
+	}
+
+	req.Header.Add("Content-Type", contentType)
+
+	return req, nil
+}
+
 // NewMcpGalleryRequest constructs an http.Request for the McpGallery method
-func NewMcpGalleryRequest(server string) (*http.Request, error) {
+func NewMcpGalleryRequest(server string, params *McpGalleryParams) (*http.Request, error) {
 	var err error
 
 	serverURL, err := url.Parse(server)
@@ -25511,6 +31851,33 @@ func NewMcpGalleryRequest(server string) (*http.Request, error) {
 	queryURL, err := serverURL.Parse(operationPath)
 	if err != nil {
 		return nil, err
+	}
+
+	if params != nil {
+		// queryValues collects non-styled parameters (passthrough, JSON)
+		// that are safe to round-trip through url.Values.Encode().
+		queryValues := queryURL.Query()
+		// rawQueryFragments collects pre-encoded query fragments from
+		// styled parameters, preserving literal commas as delimiters
+		// per the OpenAPI spec (e.g. "color=blue,black,brown").
+		var rawQueryFragments []string
+
+		if params.RedirectBase != nil {
+
+			if queryFrag, err := runtime.StyleParamWithOptions("form", true, "redirect_base", *params.RedirectBase, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationQuery, Type: "string", Format: ""}); err != nil {
+				return nil, err
+			} else {
+				for _, qp := range strings.Split(queryFrag, "&") {
+					rawQueryFragments = append(rawQueryFragments, qp)
+				}
+			}
+
+		}
+
+		if encoded := queryValues.Encode(); encoded != "" {
+			rawQueryFragments = append(rawQueryFragments, encoded)
+		}
+		queryURL.RawQuery = strings.Join(rawQueryFragments, "&")
 	}
 
 	req, err := http.NewRequest(http.MethodGet, queryURL.String(), nil)
@@ -25579,6 +31946,73 @@ func NewParseMCPRequestWithBody(server string, contentType string, body io.Reade
 	}
 
 	req, err := http.NewRequest(http.MethodPost, queryURL.String(), body)
+	if err != nil {
+		return nil, err
+	}
+
+	req.Header.Add("Content-Type", contentType)
+
+	return req, nil
+}
+
+// NewGetPluginRulesRequest constructs an http.Request for the GetPluginRules method
+func NewGetPluginRulesRequest(server string) (*http.Request, error) {
+	var err error
+
+	serverURL, err := url.Parse(server)
+	if err != nil {
+		return nil, err
+	}
+
+	operationPath := fmt.Sprintf("/api/v1/mcp/plugin-rules")
+	if operationPath[0] == '/' {
+		operationPath = "." + operationPath
+	}
+
+	queryURL, err := serverURL.Parse(operationPath)
+	if err != nil {
+		return nil, err
+	}
+
+	req, err := http.NewRequest(http.MethodGet, queryURL.String(), nil)
+	if err != nil {
+		return nil, err
+	}
+
+	return req, nil
+}
+
+// NewSetPluginRulesRequest calls the generic SetPluginRules builder with application/json body
+func NewSetPluginRulesRequest(server string, body SetPluginRulesJSONRequestBody) (*http.Request, error) {
+	var bodyReader io.Reader
+	buf, err := json.Marshal(body)
+	if err != nil {
+		return nil, err
+	}
+	bodyReader = bytes.NewReader(buf)
+	return NewSetPluginRulesRequestWithBody(server, "application/json", bodyReader)
+}
+
+// NewSetPluginRulesRequestWithBody constructs an http.Request for the SetPluginRules method, with any body, and a specified content type
+func NewSetPluginRulesRequestWithBody(server string, contentType string, body io.Reader) (*http.Request, error) {
+	var err error
+
+	serverURL, err := url.Parse(server)
+	if err != nil {
+		return nil, err
+	}
+
+	operationPath := fmt.Sprintf("/api/v1/mcp/plugin-rules")
+	if operationPath[0] == '/' {
+		operationPath = "." + operationPath
+	}
+
+	queryURL, err := serverURL.Parse(operationPath)
+	if err != nil {
+		return nil, err
+	}
+
+	req, err := http.NewRequest(http.MethodPut, queryURL.String(), body)
 	if err != nil {
 		return nil, err
 	}
@@ -26111,6 +32545,46 @@ func NewMcpShareRequest(server string) (*http.Request, error) {
 	if err != nil {
 		return nil, err
 	}
+
+	return req, nil
+}
+
+// NewFinishMCPSignInRequest calls the generic FinishMCPSignIn builder with application/json body
+func NewFinishMCPSignInRequest(server string, body FinishMCPSignInJSONRequestBody) (*http.Request, error) {
+	var bodyReader io.Reader
+	buf, err := json.Marshal(body)
+	if err != nil {
+		return nil, err
+	}
+	bodyReader = bytes.NewReader(buf)
+	return NewFinishMCPSignInRequestWithBody(server, "application/json", bodyReader)
+}
+
+// NewFinishMCPSignInRequestWithBody constructs an http.Request for the FinishMCPSignIn method, with any body, and a specified content type
+func NewFinishMCPSignInRequestWithBody(server string, contentType string, body io.Reader) (*http.Request, error) {
+	var err error
+
+	serverURL, err := url.Parse(server)
+	if err != nil {
+		return nil, err
+	}
+
+	operationPath := fmt.Sprintf("/api/v1/mcp/sign-in/finish")
+	if operationPath[0] == '/' {
+		operationPath = "." + operationPath
+	}
+
+	queryURL, err := serverURL.Parse(operationPath)
+	if err != nil {
+		return nil, err
+	}
+
+	req, err := http.NewRequest(http.MethodPost, queryURL.String(), body)
+	if err != nil {
+		return nil, err
+	}
+
+	req.Header.Add("Content-Type", contentType)
 
 	return req, nil
 }
@@ -26909,6 +33383,94 @@ func NewRestoreMemoryRequestWithBody(server string, contentType string, body io.
 	}
 
 	req.Header.Add("Content-Type", contentType)
+
+	return req, nil
+}
+
+// NewForgetLearnedServicesRequest constructs an http.Request for the ForgetLearnedServices method
+func NewForgetLearnedServicesRequest(server string) (*http.Request, error) {
+	var err error
+
+	serverURL, err := url.Parse(server)
+	if err != nil {
+		return nil, err
+	}
+
+	operationPath := fmt.Sprintf("/api/v1/memory/services")
+	if operationPath[0] == '/' {
+		operationPath = "." + operationPath
+	}
+
+	queryURL, err := serverURL.Parse(operationPath)
+	if err != nil {
+		return nil, err
+	}
+
+	req, err := http.NewRequest(http.MethodDelete, queryURL.String(), nil)
+	if err != nil {
+		return nil, err
+	}
+
+	return req, nil
+}
+
+// NewListLearnedServicesRequest constructs an http.Request for the ListLearnedServices method
+func NewListLearnedServicesRequest(server string) (*http.Request, error) {
+	var err error
+
+	serverURL, err := url.Parse(server)
+	if err != nil {
+		return nil, err
+	}
+
+	operationPath := fmt.Sprintf("/api/v1/memory/services")
+	if operationPath[0] == '/' {
+		operationPath = "." + operationPath
+	}
+
+	queryURL, err := serverURL.Parse(operationPath)
+	if err != nil {
+		return nil, err
+	}
+
+	req, err := http.NewRequest(http.MethodGet, queryURL.String(), nil)
+	if err != nil {
+		return nil, err
+	}
+
+	return req, nil
+}
+
+// NewForgetLearnedServiceRequest constructs an http.Request for the ForgetLearnedService method
+func NewForgetLearnedServiceRequest(server string, service string) (*http.Request, error) {
+	var err error
+
+	var pathParam0 string
+
+	pathParam0, err = runtime.StyleParamWithOptions("simple", false, "service", service, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationPath, Type: "string", Format: ""})
+	if err != nil {
+		return nil, err
+	}
+
+	serverURL, err := url.Parse(server)
+	if err != nil {
+		return nil, err
+	}
+
+	operationPath := fmt.Sprintf("/api/v1/memory/services/%s", pathParam0)
+	if operationPath[0] == '/' {
+		operationPath = "." + operationPath
+	}
+
+	queryURL, err := serverURL.Parse(operationPath)
+	if err != nil {
+		return nil, err
+	}
+
+	req, err := http.NewRequest(http.MethodDelete, queryURL.String(), nil)
+	if err != nil {
+		return nil, err
+	}
 
 	return req, nil
 }
@@ -28226,6 +34788,194 @@ func NewStopModelRequestWithBody(server string, id string, contentType string, b
 	return req, nil
 }
 
+// NewStopMoveRequest constructs an http.Request for the StopMove method
+func NewStopMoveRequest(server string) (*http.Request, error) {
+	var err error
+
+	serverURL, err := url.Parse(server)
+	if err != nil {
+		return nil, err
+	}
+
+	operationPath := fmt.Sprintf("/api/v1/move")
+	if operationPath[0] == '/' {
+		operationPath = "." + operationPath
+	}
+
+	queryURL, err := serverURL.Parse(operationPath)
+	if err != nil {
+		return nil, err
+	}
+
+	req, err := http.NewRequest(http.MethodDelete, queryURL.String(), nil)
+	if err != nil {
+		return nil, err
+	}
+
+	return req, nil
+}
+
+// NewGetMoveRequest constructs an http.Request for the GetMove method
+func NewGetMoveRequest(server string) (*http.Request, error) {
+	var err error
+
+	serverURL, err := url.Parse(server)
+	if err != nil {
+		return nil, err
+	}
+
+	operationPath := fmt.Sprintf("/api/v1/move")
+	if operationPath[0] == '/' {
+		operationPath = "." + operationPath
+	}
+
+	queryURL, err := serverURL.Parse(operationPath)
+	if err != nil {
+		return nil, err
+	}
+
+	req, err := http.NewRequest(http.MethodGet, queryURL.String(), nil)
+	if err != nil {
+		return nil, err
+	}
+
+	return req, nil
+}
+
+// NewStartMoveRequest calls the generic StartMove builder with application/json body
+func NewStartMoveRequest(server string, body StartMoveJSONRequestBody) (*http.Request, error) {
+	var bodyReader io.Reader
+	buf, err := json.Marshal(body)
+	if err != nil {
+		return nil, err
+	}
+	bodyReader = bytes.NewReader(buf)
+	return NewStartMoveRequestWithBody(server, "application/json", bodyReader)
+}
+
+// NewStartMoveRequestWithBody constructs an http.Request for the StartMove method, with any body, and a specified content type
+func NewStartMoveRequestWithBody(server string, contentType string, body io.Reader) (*http.Request, error) {
+	var err error
+
+	serverURL, err := url.Parse(server)
+	if err != nil {
+		return nil, err
+	}
+
+	operationPath := fmt.Sprintf("/api/v1/move")
+	if operationPath[0] == '/' {
+		operationPath = "." + operationPath
+	}
+
+	queryURL, err := serverURL.Parse(operationPath)
+	if err != nil {
+		return nil, err
+	}
+
+	req, err := http.NewRequest(http.MethodPost, queryURL.String(), body)
+	if err != nil {
+		return nil, err
+	}
+
+	req.Header.Add("Content-Type", contentType)
+
+	return req, nil
+}
+
+// NewAnswerMoveRequest calls the generic AnswerMove builder with application/json body
+func NewAnswerMoveRequest(server string, body AnswerMoveJSONRequestBody) (*http.Request, error) {
+	var bodyReader io.Reader
+	buf, err := json.Marshal(body)
+	if err != nil {
+		return nil, err
+	}
+	bodyReader = bytes.NewReader(buf)
+	return NewAnswerMoveRequestWithBody(server, "application/json", bodyReader)
+}
+
+// NewAnswerMoveRequestWithBody constructs an http.Request for the AnswerMove method, with any body, and a specified content type
+func NewAnswerMoveRequestWithBody(server string, contentType string, body io.Reader) (*http.Request, error) {
+	var err error
+
+	serverURL, err := url.Parse(server)
+	if err != nil {
+		return nil, err
+	}
+
+	operationPath := fmt.Sprintf("/api/v1/move/answer")
+	if operationPath[0] == '/' {
+		operationPath = "." + operationPath
+	}
+
+	queryURL, err := serverURL.Parse(operationPath)
+	if err != nil {
+		return nil, err
+	}
+
+	req, err := http.NewRequest(http.MethodPost, queryURL.String(), body)
+	if err != nil {
+		return nil, err
+	}
+
+	req.Header.Add("Content-Type", contentType)
+
+	return req, nil
+}
+
+// NewDeleteMovedModelsRequest constructs an http.Request for the DeleteMovedModels method
+func NewDeleteMovedModelsRequest(server string) (*http.Request, error) {
+	var err error
+
+	serverURL, err := url.Parse(server)
+	if err != nil {
+		return nil, err
+	}
+
+	operationPath := fmt.Sprintf("/api/v1/move/models")
+	if operationPath[0] == '/' {
+		operationPath = "." + operationPath
+	}
+
+	queryURL, err := serverURL.Parse(operationPath)
+	if err != nil {
+		return nil, err
+	}
+
+	req, err := http.NewRequest(http.MethodDelete, queryURL.String(), nil)
+	if err != nil {
+		return nil, err
+	}
+
+	return req, nil
+}
+
+// NewTakeBackMoveRequest constructs an http.Request for the TakeBackMove method
+func NewTakeBackMoveRequest(server string) (*http.Request, error) {
+	var err error
+
+	serverURL, err := url.Parse(server)
+	if err != nil {
+		return nil, err
+	}
+
+	operationPath := fmt.Sprintf("/api/v1/move/take-back")
+	if operationPath[0] == '/' {
+		operationPath = "." + operationPath
+	}
+
+	queryURL, err := serverURL.Parse(operationPath)
+	if err != nil {
+		return nil, err
+	}
+
+	req, err := http.NewRequest(http.MethodPost, queryURL.String(), nil)
+	if err != nil {
+		return nil, err
+	}
+
+	return req, nil
+}
+
 // NewGetNetworkRequest constructs an http.Request for the GetNetwork method
 func NewGetNetworkRequest(server string) (*http.Request, error) {
 	var err error
@@ -28321,7 +35071,7 @@ func NewLeaveNetworkRequest(server string) (*http.Request, error) {
 }
 
 // NewGetNewsRequest constructs an http.Request for the GetNews method
-func NewGetNewsRequest(server string) (*http.Request, error) {
+func NewGetNewsRequest(server string, params *GetNewsParams) (*http.Request, error) {
 	var err error
 
 	serverURL, err := url.Parse(server)
@@ -28337,6 +35087,33 @@ func NewGetNewsRequest(server string) (*http.Request, error) {
 	queryURL, err := serverURL.Parse(operationPath)
 	if err != nil {
 		return nil, err
+	}
+
+	if params != nil {
+		// queryValues collects non-styled parameters (passthrough, JSON)
+		// that are safe to round-trip through url.Values.Encode().
+		queryValues := queryURL.Query()
+		// rawQueryFragments collects pre-encoded query fragments from
+		// styled parameters, preserving literal commas as delimiters
+		// per the OpenAPI spec (e.g. "color=blue,black,brown").
+		var rawQueryFragments []string
+
+		if params.Language != nil {
+
+			if queryFrag, err := runtime.StyleParamWithOptions("form", true, "language", *params.Language, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationQuery, Type: "string", Format: ""}); err != nil {
+				return nil, err
+			} else {
+				for _, qp := range strings.Split(queryFrag, "&") {
+					rawQueryFragments = append(rawQueryFragments, qp)
+				}
+			}
+
+		}
+
+		if encoded := queryValues.Encode(); encoded != "" {
+			rawQueryFragments = append(rawQueryFragments, encoded)
+		}
+		queryURL.RawQuery = strings.Join(rawQueryFragments, "&")
 	}
 
 	req, err := http.NewRequest(http.MethodGet, queryURL.String(), nil)
@@ -28582,6 +35359,53 @@ func NewRefreshNodesRequest(server string) (*http.Request, error) {
 	return req, nil
 }
 
+// NewUpdateNodeRequest calls the generic UpdateNode builder with application/json body
+func NewUpdateNodeRequest(server string, id string, body UpdateNodeJSONRequestBody) (*http.Request, error) {
+	var bodyReader io.Reader
+	buf, err := json.Marshal(body)
+	if err != nil {
+		return nil, err
+	}
+	bodyReader = bytes.NewReader(buf)
+	return NewUpdateNodeRequestWithBody(server, id, "application/json", bodyReader)
+}
+
+// NewUpdateNodeRequestWithBody constructs an http.Request for the UpdateNode method, with any body, and a specified content type
+func NewUpdateNodeRequestWithBody(server string, id string, contentType string, body io.Reader) (*http.Request, error) {
+	var err error
+
+	var pathParam0 string
+
+	pathParam0, err = runtime.StyleParamWithOptions("simple", false, "id", id, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationPath, Type: "string", Format: ""})
+	if err != nil {
+		return nil, err
+	}
+
+	serverURL, err := url.Parse(server)
+	if err != nil {
+		return nil, err
+	}
+
+	operationPath := fmt.Sprintf("/api/v1/nodes/%s", pathParam0)
+	if operationPath[0] == '/' {
+		operationPath = "." + operationPath
+	}
+
+	queryURL, err := serverURL.Parse(operationPath)
+	if err != nil {
+		return nil, err
+	}
+
+	req, err := http.NewRequest(http.MethodPatch, queryURL.String(), body)
+	if err != nil {
+		return nil, err
+	}
+
+	req.Header.Add("Content-Type", contentType)
+
+	return req, nil
+}
+
 // NewApprovePairingRequest calls the generic ApprovePairing builder with application/json body
 func NewApprovePairingRequest(server string, id string, body ApprovePairingJSONRequestBody) (*http.Request, error) {
 	var bodyReader io.Reader
@@ -28646,6 +35470,40 @@ func NewRevokeNodeRequest(server string, id string) (*http.Request, error) {
 	}
 
 	operationPath := fmt.Sprintf("/api/v1/nodes/%s/revoke", pathParam0)
+	if operationPath[0] == '/' {
+		operationPath = "." + operationPath
+	}
+
+	queryURL, err := serverURL.Parse(operationPath)
+	if err != nil {
+		return nil, err
+	}
+
+	req, err := http.NewRequest(http.MethodPost, queryURL.String(), nil)
+	if err != nil {
+		return nil, err
+	}
+
+	return req, nil
+}
+
+// NewWakeNodeRequest constructs an http.Request for the WakeNode method
+func NewWakeNodeRequest(server string, id string) (*http.Request, error) {
+	var err error
+
+	var pathParam0 string
+
+	pathParam0, err = runtime.StyleParamWithOptions("simple", false, "id", id, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationPath, Type: "string", Format: ""})
+	if err != nil {
+		return nil, err
+	}
+
+	serverURL, err := url.Parse(server)
+	if err != nil {
+		return nil, err
+	}
+
+	operationPath := fmt.Sprintf("/api/v1/nodes/%s/wake", pathParam0)
 	if operationPath[0] == '/' {
 		operationPath = "." + operationPath
 	}
@@ -29303,6 +36161,40 @@ func NewStartOIDCRequest(server string, params *StartOIDCParams) (*http.Request,
 			rawQueryFragments = append(rawQueryFragments, encoded)
 		}
 		queryURL.RawQuery = strings.Join(rawQueryFragments, "&")
+	}
+
+	req, err := http.NewRequest(http.MethodGet, queryURL.String(), nil)
+	if err != nil {
+		return nil, err
+	}
+
+	return req, nil
+}
+
+// NewGetPageFrameRequest constructs an http.Request for the GetPageFrame method
+func NewGetPageFrameRequest(server string, token string) (*http.Request, error) {
+	var err error
+
+	var pathParam0 string
+
+	pathParam0, err = runtime.StyleParamWithOptions("simple", false, "token", token, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationPath, Type: "string", Format: ""})
+	if err != nil {
+		return nil, err
+	}
+
+	serverURL, err := url.Parse(server)
+	if err != nil {
+		return nil, err
+	}
+
+	operationPath := fmt.Sprintf("/api/v1/page-frames/%s", pathParam0)
+	if operationPath[0] == '/' {
+		operationPath = "." + operationPath
+	}
+
+	queryURL, err := serverURL.Parse(operationPath)
+	if err != nil {
+		return nil, err
 	}
 
 	req, err := http.NewRequest(http.MethodGet, queryURL.String(), nil)
@@ -30740,6 +37632,456 @@ func NewDeleteRunRecordsRequest(server string) (*http.Request, error) {
 	return req, nil
 }
 
+// NewSetNothingLeavesRequest calls the generic SetNothingLeaves builder with application/json body
+func NewSetNothingLeavesRequest(server string, body SetNothingLeavesJSONRequestBody) (*http.Request, error) {
+	var bodyReader io.Reader
+	buf, err := json.Marshal(body)
+	if err != nil {
+		return nil, err
+	}
+	bodyReader = bytes.NewReader(buf)
+	return NewSetNothingLeavesRequestWithBody(server, "application/json", bodyReader)
+}
+
+// NewSetNothingLeavesRequestWithBody constructs an http.Request for the SetNothingLeaves method, with any body, and a specified content type
+func NewSetNothingLeavesRequestWithBody(server string, contentType string, body io.Reader) (*http.Request, error) {
+	var err error
+
+	serverURL, err := url.Parse(server)
+	if err != nil {
+		return nil, err
+	}
+
+	operationPath := fmt.Sprintf("/api/v1/privacy/nothing-leaves")
+	if operationPath[0] == '/' {
+		operationPath = "." + operationPath
+	}
+
+	queryURL, err := serverURL.Parse(operationPath)
+	if err != nil {
+		return nil, err
+	}
+
+	req, err := http.NewRequest(http.MethodPut, queryURL.String(), body)
+	if err != nil {
+		return nil, err
+	}
+
+	req.Header.Add("Content-Type", contentType)
+
+	return req, nil
+}
+
+// NewStartPrivateOverRequest constructs an http.Request for the StartPrivateOver method
+func NewStartPrivateOverRequest(server string) (*http.Request, error) {
+	var err error
+
+	serverURL, err := url.Parse(server)
+	if err != nil {
+		return nil, err
+	}
+
+	operationPath := fmt.Sprintf("/api/v1/private")
+	if operationPath[0] == '/' {
+		operationPath = "." + operationPath
+	}
+
+	queryURL, err := serverURL.Parse(operationPath)
+	if err != nil {
+		return nil, err
+	}
+
+	req, err := http.NewRequest(http.MethodDelete, queryURL.String(), nil)
+	if err != nil {
+		return nil, err
+	}
+
+	return req, nil
+}
+
+// NewGetPrivateStatusRequest constructs an http.Request for the GetPrivateStatus method
+func NewGetPrivateStatusRequest(server string) (*http.Request, error) {
+	var err error
+
+	serverURL, err := url.Parse(server)
+	if err != nil {
+		return nil, err
+	}
+
+	operationPath := fmt.Sprintf("/api/v1/private")
+	if operationPath[0] == '/' {
+		operationPath = "." + operationPath
+	}
+
+	queryURL, err := serverURL.Parse(operationPath)
+	if err != nil {
+		return nil, err
+	}
+
+	req, err := http.NewRequest(http.MethodGet, queryURL.String(), nil)
+	if err != nil {
+		return nil, err
+	}
+
+	return req, nil
+}
+
+// NewListPrivateItemsRequest constructs an http.Request for the ListPrivateItems method
+func NewListPrivateItemsRequest(server string) (*http.Request, error) {
+	var err error
+
+	serverURL, err := url.Parse(server)
+	if err != nil {
+		return nil, err
+	}
+
+	operationPath := fmt.Sprintf("/api/v1/private/items")
+	if operationPath[0] == '/' {
+		operationPath = "." + operationPath
+	}
+
+	queryURL, err := serverURL.Parse(operationPath)
+	if err != nil {
+		return nil, err
+	}
+
+	req, err := http.NewRequest(http.MethodGet, queryURL.String(), nil)
+	if err != nil {
+		return nil, err
+	}
+
+	return req, nil
+}
+
+// NewCreatePrivateItemRequest calls the generic CreatePrivateItem builder with application/json body
+func NewCreatePrivateItemRequest(server string, body CreatePrivateItemJSONRequestBody) (*http.Request, error) {
+	var bodyReader io.Reader
+	buf, err := json.Marshal(body)
+	if err != nil {
+		return nil, err
+	}
+	bodyReader = bytes.NewReader(buf)
+	return NewCreatePrivateItemRequestWithBody(server, "application/json", bodyReader)
+}
+
+// NewCreatePrivateItemRequestWithBody constructs an http.Request for the CreatePrivateItem method, with any body, and a specified content type
+func NewCreatePrivateItemRequestWithBody(server string, contentType string, body io.Reader) (*http.Request, error) {
+	var err error
+
+	serverURL, err := url.Parse(server)
+	if err != nil {
+		return nil, err
+	}
+
+	operationPath := fmt.Sprintf("/api/v1/private/items")
+	if operationPath[0] == '/' {
+		operationPath = "." + operationPath
+	}
+
+	queryURL, err := serverURL.Parse(operationPath)
+	if err != nil {
+		return nil, err
+	}
+
+	req, err := http.NewRequest(http.MethodPost, queryURL.String(), body)
+	if err != nil {
+		return nil, err
+	}
+
+	req.Header.Add("Content-Type", contentType)
+
+	return req, nil
+}
+
+// NewDeletePrivateItemsRequest calls the generic DeletePrivateItems builder with application/json body
+func NewDeletePrivateItemsRequest(server string, body DeletePrivateItemsJSONRequestBody) (*http.Request, error) {
+	var bodyReader io.Reader
+	buf, err := json.Marshal(body)
+	if err != nil {
+		return nil, err
+	}
+	bodyReader = bytes.NewReader(buf)
+	return NewDeletePrivateItemsRequestWithBody(server, "application/json", bodyReader)
+}
+
+// NewDeletePrivateItemsRequestWithBody constructs an http.Request for the DeletePrivateItems method, with any body, and a specified content type
+func NewDeletePrivateItemsRequestWithBody(server string, contentType string, body io.Reader) (*http.Request, error) {
+	var err error
+
+	serverURL, err := url.Parse(server)
+	if err != nil {
+		return nil, err
+	}
+
+	operationPath := fmt.Sprintf("/api/v1/private/items/delete")
+	if operationPath[0] == '/' {
+		operationPath = "." + operationPath
+	}
+
+	queryURL, err := serverURL.Parse(operationPath)
+	if err != nil {
+		return nil, err
+	}
+
+	req, err := http.NewRequest(http.MethodPost, queryURL.String(), body)
+	if err != nil {
+		return nil, err
+	}
+
+	req.Header.Add("Content-Type", contentType)
+
+	return req, nil
+}
+
+// NewDeletePrivateItemRequest constructs an http.Request for the DeletePrivateItem method
+func NewDeletePrivateItemRequest(server string, id string) (*http.Request, error) {
+	var err error
+
+	var pathParam0 string
+
+	pathParam0, err = runtime.StyleParamWithOptions("simple", false, "id", id, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationPath, Type: "string", Format: ""})
+	if err != nil {
+		return nil, err
+	}
+
+	serverURL, err := url.Parse(server)
+	if err != nil {
+		return nil, err
+	}
+
+	operationPath := fmt.Sprintf("/api/v1/private/items/%s", pathParam0)
+	if operationPath[0] == '/' {
+		operationPath = "." + operationPath
+	}
+
+	queryURL, err := serverURL.Parse(operationPath)
+	if err != nil {
+		return nil, err
+	}
+
+	req, err := http.NewRequest(http.MethodDelete, queryURL.String(), nil)
+	if err != nil {
+		return nil, err
+	}
+
+	return req, nil
+}
+
+// NewGetPrivateItemRequest constructs an http.Request for the GetPrivateItem method
+func NewGetPrivateItemRequest(server string, id string) (*http.Request, error) {
+	var err error
+
+	var pathParam0 string
+
+	pathParam0, err = runtime.StyleParamWithOptions("simple", false, "id", id, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationPath, Type: "string", Format: ""})
+	if err != nil {
+		return nil, err
+	}
+
+	serverURL, err := url.Parse(server)
+	if err != nil {
+		return nil, err
+	}
+
+	operationPath := fmt.Sprintf("/api/v1/private/items/%s", pathParam0)
+	if operationPath[0] == '/' {
+		operationPath = "." + operationPath
+	}
+
+	queryURL, err := serverURL.Parse(operationPath)
+	if err != nil {
+		return nil, err
+	}
+
+	req, err := http.NewRequest(http.MethodGet, queryURL.String(), nil)
+	if err != nil {
+		return nil, err
+	}
+
+	return req, nil
+}
+
+// NewUpdatePrivateItemRequest calls the generic UpdatePrivateItem builder with application/json body
+func NewUpdatePrivateItemRequest(server string, id string, body UpdatePrivateItemJSONRequestBody) (*http.Request, error) {
+	var bodyReader io.Reader
+	buf, err := json.Marshal(body)
+	if err != nil {
+		return nil, err
+	}
+	bodyReader = bytes.NewReader(buf)
+	return NewUpdatePrivateItemRequestWithBody(server, id, "application/json", bodyReader)
+}
+
+// NewUpdatePrivateItemRequestWithBody constructs an http.Request for the UpdatePrivateItem method, with any body, and a specified content type
+func NewUpdatePrivateItemRequestWithBody(server string, id string, contentType string, body io.Reader) (*http.Request, error) {
+	var err error
+
+	var pathParam0 string
+
+	pathParam0, err = runtime.StyleParamWithOptions("simple", false, "id", id, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationPath, Type: "string", Format: ""})
+	if err != nil {
+		return nil, err
+	}
+
+	serverURL, err := url.Parse(server)
+	if err != nil {
+		return nil, err
+	}
+
+	operationPath := fmt.Sprintf("/api/v1/private/items/%s", pathParam0)
+	if operationPath[0] == '/' {
+		operationPath = "." + operationPath
+	}
+
+	queryURL, err := serverURL.Parse(operationPath)
+	if err != nil {
+		return nil, err
+	}
+
+	req, err := http.NewRequest(http.MethodPut, queryURL.String(), body)
+	if err != nil {
+		return nil, err
+	}
+
+	req.Header.Add("Content-Type", contentType)
+
+	return req, nil
+}
+
+// NewLockPrivateRequest constructs an http.Request for the LockPrivate method
+func NewLockPrivateRequest(server string) (*http.Request, error) {
+	var err error
+
+	serverURL, err := url.Parse(server)
+	if err != nil {
+		return nil, err
+	}
+
+	operationPath := fmt.Sprintf("/api/v1/private/lock")
+	if operationPath[0] == '/' {
+		operationPath = "." + operationPath
+	}
+
+	queryURL, err := serverURL.Parse(operationPath)
+	if err != nil {
+		return nil, err
+	}
+
+	req, err := http.NewRequest(http.MethodPost, queryURL.String(), nil)
+	if err != nil {
+		return nil, err
+	}
+
+	return req, nil
+}
+
+// NewRemovePrivatePassphraseRequest constructs an http.Request for the RemovePrivatePassphrase method
+func NewRemovePrivatePassphraseRequest(server string) (*http.Request, error) {
+	var err error
+
+	serverURL, err := url.Parse(server)
+	if err != nil {
+		return nil, err
+	}
+
+	operationPath := fmt.Sprintf("/api/v1/private/passphrase")
+	if operationPath[0] == '/' {
+		operationPath = "." + operationPath
+	}
+
+	queryURL, err := serverURL.Parse(operationPath)
+	if err != nil {
+		return nil, err
+	}
+
+	req, err := http.NewRequest(http.MethodDelete, queryURL.String(), nil)
+	if err != nil {
+		return nil, err
+	}
+
+	return req, nil
+}
+
+// NewSetPrivatePassphraseRequest calls the generic SetPrivatePassphrase builder with application/json body
+func NewSetPrivatePassphraseRequest(server string, body SetPrivatePassphraseJSONRequestBody) (*http.Request, error) {
+	var bodyReader io.Reader
+	buf, err := json.Marshal(body)
+	if err != nil {
+		return nil, err
+	}
+	bodyReader = bytes.NewReader(buf)
+	return NewSetPrivatePassphraseRequestWithBody(server, "application/json", bodyReader)
+}
+
+// NewSetPrivatePassphraseRequestWithBody constructs an http.Request for the SetPrivatePassphrase method, with any body, and a specified content type
+func NewSetPrivatePassphraseRequestWithBody(server string, contentType string, body io.Reader) (*http.Request, error) {
+	var err error
+
+	serverURL, err := url.Parse(server)
+	if err != nil {
+		return nil, err
+	}
+
+	operationPath := fmt.Sprintf("/api/v1/private/passphrase")
+	if operationPath[0] == '/' {
+		operationPath = "." + operationPath
+	}
+
+	queryURL, err := serverURL.Parse(operationPath)
+	if err != nil {
+		return nil, err
+	}
+
+	req, err := http.NewRequest(http.MethodPut, queryURL.String(), body)
+	if err != nil {
+		return nil, err
+	}
+
+	req.Header.Add("Content-Type", contentType)
+
+	return req, nil
+}
+
+// NewUnlockPrivateRequest calls the generic UnlockPrivate builder with application/json body
+func NewUnlockPrivateRequest(server string, body UnlockPrivateJSONRequestBody) (*http.Request, error) {
+	var bodyReader io.Reader
+	buf, err := json.Marshal(body)
+	if err != nil {
+		return nil, err
+	}
+	bodyReader = bytes.NewReader(buf)
+	return NewUnlockPrivateRequestWithBody(server, "application/json", bodyReader)
+}
+
+// NewUnlockPrivateRequestWithBody constructs an http.Request for the UnlockPrivate method, with any body, and a specified content type
+func NewUnlockPrivateRequestWithBody(server string, contentType string, body io.Reader) (*http.Request, error) {
+	var err error
+
+	serverURL, err := url.Parse(server)
+	if err != nil {
+		return nil, err
+	}
+
+	operationPath := fmt.Sprintf("/api/v1/private/unlock")
+	if operationPath[0] == '/' {
+		operationPath = "." + operationPath
+	}
+
+	queryURL, err := serverURL.Parse(operationPath)
+	if err != nil {
+		return nil, err
+	}
+
+	req, err := http.NewRequest(http.MethodPost, queryURL.String(), body)
+	if err != nil {
+		return nil, err
+	}
+
+	req.Header.Add("Content-Type", contentType)
+
+	return req, nil
+}
+
 // NewGetProfilePinsRequest constructs an http.Request for the GetProfilePins method
 func NewGetProfilePinsRequest(server string) (*http.Request, error) {
 	var err error
@@ -31388,6 +38730,81 @@ func NewUpdateProjectRequestWithBody(server string, id string, contentType strin
 	return req, nil
 }
 
+// NewListProjectChatsRequest constructs an http.Request for the ListProjectChats method
+func NewListProjectChatsRequest(server string, id string) (*http.Request, error) {
+	var err error
+
+	var pathParam0 string
+
+	pathParam0, err = runtime.StyleParamWithOptions("simple", false, "id", id, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationPath, Type: "string", Format: ""})
+	if err != nil {
+		return nil, err
+	}
+
+	serverURL, err := url.Parse(server)
+	if err != nil {
+		return nil, err
+	}
+
+	operationPath := fmt.Sprintf("/api/v1/projects/%s/chats", pathParam0)
+	if operationPath[0] == '/' {
+		operationPath = "." + operationPath
+	}
+
+	queryURL, err := serverURL.Parse(operationPath)
+	if err != nil {
+		return nil, err
+	}
+
+	req, err := http.NewRequest(http.MethodGet, queryURL.String(), nil)
+	if err != nil {
+		return nil, err
+	}
+
+	return req, nil
+}
+
+// NewGetProjectChatRequest constructs an http.Request for the GetProjectChat method
+func NewGetProjectChatRequest(server string, id string, chat string) (*http.Request, error) {
+	var err error
+
+	var pathParam0 string
+
+	pathParam0, err = runtime.StyleParamWithOptions("simple", false, "id", id, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationPath, Type: "string", Format: ""})
+	if err != nil {
+		return nil, err
+	}
+
+	var pathParam1 string
+
+	pathParam1, err = runtime.StyleParamWithOptions("simple", false, "chat", chat, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationPath, Type: "string", Format: ""})
+	if err != nil {
+		return nil, err
+	}
+
+	serverURL, err := url.Parse(server)
+	if err != nil {
+		return nil, err
+	}
+
+	operationPath := fmt.Sprintf("/api/v1/projects/%s/chats/%s", pathParam0, pathParam1)
+	if operationPath[0] == '/' {
+		operationPath = "." + operationPath
+	}
+
+	queryURL, err := serverURL.Parse(operationPath)
+	if err != nil {
+		return nil, err
+	}
+
+	req, err := http.NewRequest(http.MethodGet, queryURL.String(), nil)
+	if err != nil {
+		return nil, err
+	}
+
+	return req, nil
+}
+
 // NewAddProjectFileRequest calls the generic AddProjectFile builder with application/json body
 func NewAddProjectFileRequest(server string, id string, body AddProjectFileJSONRequestBody) (*http.Request, error) {
 	var bodyReader io.Reader
@@ -31459,6 +38876,121 @@ func NewRemoveProjectFileRequest(server string, id string, name string) (*http.R
 	}
 
 	operationPath := fmt.Sprintf("/api/v1/projects/%s/files/%s", pathParam0, pathParam1)
+	if operationPath[0] == '/' {
+		operationPath = "." + operationPath
+	}
+
+	queryURL, err := serverURL.Parse(operationPath)
+	if err != nil {
+		return nil, err
+	}
+
+	req, err := http.NewRequest(http.MethodDelete, queryURL.String(), nil)
+	if err != nil {
+		return nil, err
+	}
+
+	return req, nil
+}
+
+// NewListProjectMembersRequest constructs an http.Request for the ListProjectMembers method
+func NewListProjectMembersRequest(server string, id string) (*http.Request, error) {
+	var err error
+
+	var pathParam0 string
+
+	pathParam0, err = runtime.StyleParamWithOptions("simple", false, "id", id, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationPath, Type: "string", Format: ""})
+	if err != nil {
+		return nil, err
+	}
+
+	serverURL, err := url.Parse(server)
+	if err != nil {
+		return nil, err
+	}
+
+	operationPath := fmt.Sprintf("/api/v1/projects/%s/members", pathParam0)
+	if operationPath[0] == '/' {
+		operationPath = "." + operationPath
+	}
+
+	queryURL, err := serverURL.Parse(operationPath)
+	if err != nil {
+		return nil, err
+	}
+
+	req, err := http.NewRequest(http.MethodGet, queryURL.String(), nil)
+	if err != nil {
+		return nil, err
+	}
+
+	return req, nil
+}
+
+// NewShareProjectRequest calls the generic ShareProject builder with application/json body
+func NewShareProjectRequest(server string, id string, body ShareProjectJSONRequestBody) (*http.Request, error) {
+	var bodyReader io.Reader
+	buf, err := json.Marshal(body)
+	if err != nil {
+		return nil, err
+	}
+	bodyReader = bytes.NewReader(buf)
+	return NewShareProjectRequestWithBody(server, id, "application/json", bodyReader)
+}
+
+// NewShareProjectRequestWithBody constructs an http.Request for the ShareProject method, with any body, and a specified content type
+func NewShareProjectRequestWithBody(server string, id string, contentType string, body io.Reader) (*http.Request, error) {
+	var err error
+
+	var pathParam0 string
+
+	pathParam0, err = runtime.StyleParamWithOptions("simple", false, "id", id, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationPath, Type: "string", Format: ""})
+	if err != nil {
+		return nil, err
+	}
+
+	serverURL, err := url.Parse(server)
+	if err != nil {
+		return nil, err
+	}
+
+	operationPath := fmt.Sprintf("/api/v1/projects/%s/members", pathParam0)
+	if operationPath[0] == '/' {
+		operationPath = "." + operationPath
+	}
+
+	queryURL, err := serverURL.Parse(operationPath)
+	if err != nil {
+		return nil, err
+	}
+
+	req, err := http.NewRequest(http.MethodPut, queryURL.String(), body)
+	if err != nil {
+		return nil, err
+	}
+
+	req.Header.Add("Content-Type", contentType)
+
+	return req, nil
+}
+
+// NewLeaveProjectRequest constructs an http.Request for the LeaveProject method
+func NewLeaveProjectRequest(server string, id string) (*http.Request, error) {
+	var err error
+
+	var pathParam0 string
+
+	pathParam0, err = runtime.StyleParamWithOptions("simple", false, "id", id, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationPath, Type: "string", Format: ""})
+	if err != nil {
+		return nil, err
+	}
+
+	serverURL, err := url.Parse(server)
+	if err != nil {
+		return nil, err
+	}
+
+	operationPath := fmt.Sprintf("/api/v1/projects/%s/members/me", pathParam0)
 	if operationPath[0] == '/' {
 		operationPath = "." + operationPath
 	}
@@ -32218,6 +39750,33 @@ func NewResetAppRequestWithBody(server string, params *ResetAppParams, contentTy
 	}
 
 	req.Header.Add("Content-Type", contentType)
+
+	return req, nil
+}
+
+// NewListSharedChatsRequest constructs an http.Request for the ListSharedChats method
+func NewListSharedChatsRequest(server string) (*http.Request, error) {
+	var err error
+
+	serverURL, err := url.Parse(server)
+	if err != nil {
+		return nil, err
+	}
+
+	operationPath := fmt.Sprintf("/api/v1/shared")
+	if operationPath[0] == '/' {
+		operationPath = "." + operationPath
+	}
+
+	queryURL, err := serverURL.Parse(operationPath)
+	if err != nil {
+		return nil, err
+	}
+
+	req, err := http.NewRequest(http.MethodGet, queryURL.String(), nil)
+	if err != nil {
+		return nil, err
+	}
 
 	return req, nil
 }
@@ -35013,7 +42572,7 @@ func NewUpdateVoicePersonaRequestWithBody(server string, id string, contentType 
 }
 
 // NewVoiceRealtimeRequest constructs an http.Request for the VoiceRealtime method
-func NewVoiceRealtimeRequest(server string) (*http.Request, error) {
+func NewVoiceRealtimeRequest(server string, params *VoiceRealtimeParams) (*http.Request, error) {
 	var err error
 
 	serverURL, err := url.Parse(server)
@@ -35029,6 +42588,33 @@ func NewVoiceRealtimeRequest(server string) (*http.Request, error) {
 	queryURL, err := serverURL.Parse(operationPath)
 	if err != nil {
 		return nil, err
+	}
+
+	if params != nil {
+		// queryValues collects non-styled parameters (passthrough, JSON)
+		// that are safe to round-trip through url.Values.Encode().
+		queryValues := queryURL.Query()
+		// rawQueryFragments collects pre-encoded query fragments from
+		// styled parameters, preserving literal commas as delimiters
+		// per the OpenAPI spec (e.g. "color=blue,black,brown").
+		var rawQueryFragments []string
+
+		if params.MouthShapes != nil {
+
+			if queryFrag, err := runtime.StyleParamWithOptions("form", true, "mouth_shapes", *params.MouthShapes, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationQuery, Type: "string", Format: ""}); err != nil {
+				return nil, err
+			} else {
+				for _, qp := range strings.Split(queryFrag, "&") {
+					rawQueryFragments = append(rawQueryFragments, qp)
+				}
+			}
+
+		}
+
+		if encoded := queryValues.Encode(); encoded != "" {
+			rawQueryFragments = append(rawQueryFragments, encoded)
+		}
+		queryURL.RawQuery = strings.Join(rawQueryFragments, "&")
 	}
 
 	req, err := http.NewRequest(http.MethodGet, queryURL.String(), nil)
@@ -35727,6 +43313,46 @@ func NewOpenaiChatCompletionsRequestWithBody(server string, contentType string, 
 	return req, nil
 }
 
+// NewOpenaiCompletionsRequest calls the generic OpenaiCompletions builder with application/json body
+func NewOpenaiCompletionsRequest(server string, body OpenaiCompletionsJSONRequestBody) (*http.Request, error) {
+	var bodyReader io.Reader
+	buf, err := json.Marshal(body)
+	if err != nil {
+		return nil, err
+	}
+	bodyReader = bytes.NewReader(buf)
+	return NewOpenaiCompletionsRequestWithBody(server, "application/json", bodyReader)
+}
+
+// NewOpenaiCompletionsRequestWithBody constructs an http.Request for the OpenaiCompletions method, with any body, and a specified content type
+func NewOpenaiCompletionsRequestWithBody(server string, contentType string, body io.Reader) (*http.Request, error) {
+	var err error
+
+	serverURL, err := url.Parse(server)
+	if err != nil {
+		return nil, err
+	}
+
+	operationPath := fmt.Sprintf("/v1/completions")
+	if operationPath[0] == '/' {
+		operationPath = "." + operationPath
+	}
+
+	queryURL, err := serverURL.Parse(operationPath)
+	if err != nil {
+		return nil, err
+	}
+
+	req, err := http.NewRequest(http.MethodPost, queryURL.String(), body)
+	if err != nil {
+		return nil, err
+	}
+
+	req.Header.Add("Content-Type", contentType)
+
+	return req, nil
+}
+
 // NewOpenaiEmbeddingsRequest calls the generic OpenaiEmbeddings builder with application/json body
 func NewOpenaiEmbeddingsRequest(server string, body OpenaiEmbeddingsJSONRequestBody) (*http.Request, error) {
 	var bodyReader io.Reader
@@ -36026,7 +43652,7 @@ type ClientWithResponsesInterface interface {
 
 	// OllamaPullWithResponse Ollama model management
 	//
-	// Ollama's API, for apps that offer only Ollama (#1356, contract 1.120). Keys and permissions are as on /v1/chat/completions, and errors are Ollama's {"error": message}. pull, push, create, copy, and delete answer 403: Toskar manages its models on its Models page.
+	// Ollama's API, for apps that offer only Ollama (#1356, contract 1.120). Keys and permissions are as on /v1/chat/completions, and errors are Ollama's {"error": message}. Downloads nothing: a name /api/tags lists answers status success, and any other answers 404, with the names to pick from in its error (#1463).
 	//
 	// Returns a wrapper object for the known response body format(s).
 	//
@@ -36059,6 +43685,56 @@ type ClientWithResponsesInterface interface {
 	//
 	// Corresponds with GET /api/tags (the `OllamaTags` operationId).
 	OllamaTagsWithResponse(ctx context.Context, reqEditors ...RequestEditorFn) (*OllamaTagsResponse, error)
+
+	// GetAccessRecordWithResponse Who signed in, opened, changed, or deleted what, newest first (#232, contract 1.190)
+	//
+	// For Admins. on and keep_days are the record's settings, entries is a page of it, and next is the before that lists the entries after these. An entry has names and IDs, never what a chat or file says. Reading the record is an entry too.
+	//
+	// Returns a wrapper object for the known response body format(s).
+	//
+	// Corresponds with GET /api/v1/access-record (the `GetAccessRecord` operationId).
+	GetAccessRecordWithResponse(ctx context.Context, params *GetAccessRecordParams, reqEditors ...RequestEditorFn) (*GetAccessRecordResponse, error)
+
+	// SetAccessRecordWithBodyWithResponse Turn the access record on or off, and set how long it's kept (contract 1.190)
+	//
+	// Takes any type of body and a specified content type, and returns a wrapper object for the known response body format(s).
+	//
+	// Corresponds with PUT /api/v1/access-record (the `SetAccessRecord` operationId).
+	SetAccessRecordWithBodyWithResponse(ctx context.Context, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*SetAccessRecordResponse, error)
+
+	// SetAccessRecordWithResponse Turn the access record on or off, and set how long it's kept (contract 1.190)
+	//
+	// Takes a body of the `application/json` content type, and returns a wrapper object for the known response body format(s).
+	//
+	// Corresponds with PUT /api/v1/access-record (the `SetAccessRecord` operationId).
+	SetAccessRecordWithResponse(ctx context.Context, body SetAccessRecordJSONRequestBody, reqEditors ...RequestEditorFn) (*SetAccessRecordResponse, error)
+
+	// ListAnimalAlertsWithResponse The cameras that can tell about animals, and each one's alert (#1508)
+	//
+	// The connected cameras that say when they notice motion. An alert is an automation with an alert; model is the one that looks at the pictures. Admins only (contract 1.165).
+	//
+	// Returns a wrapper object for the known response body format(s).
+	//
+	// Corresponds with GET /api/v1/animal-alerts (the `ListAnimalAlerts` operationId).
+	ListAnimalAlertsWithResponse(ctx context.Context, reqEditors ...RequestEditorFn) (*ListAnimalAlertsResponse, error)
+
+	// SetAnimalAlertWithBodyWithResponse Turn a camera's animal alert on or off, and set its animals (#1508)
+	//
+	// Turning one on also starts downloading a model that can see pictures when none is installed and one fits. Turning it off keeps the automation, paused. Admins only (contract 1.165).
+	//
+	// Takes any type of body and a specified content type, and returns a wrapper object for the known response body format(s).
+	//
+	// Corresponds with PUT /api/v1/animal-alerts (the `SetAnimalAlert` operationId).
+	SetAnimalAlertWithBodyWithResponse(ctx context.Context, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*SetAnimalAlertResponse, error)
+
+	// SetAnimalAlertWithResponse Turn a camera's animal alert on or off, and set its animals (#1508)
+	//
+	// Turning one on also starts downloading a model that can see pictures when none is installed and one fits. Turning it off keeps the automation, paused. Admins only (contract 1.165).
+	//
+	// Takes a body of the `application/json` content type, and returns a wrapper object for the known response body format(s).
+	//
+	// Corresponds with PUT /api/v1/animal-alerts (the `SetAnimalAlert` operationId).
+	SetAnimalAlertWithResponse(ctx context.Context, body SetAnimalAlertJSONRequestBody, reqEditors ...RequestEditorFn) (*SetAnimalAlertResponse, error)
 
 	// ListAPIKeysWithResponse API keys, without their secrets
 	//
@@ -36381,6 +44057,24 @@ type ClientWithResponsesInterface interface {
 	// Corresponds with POST /api/v1/benchmarks (the `StartBenchmark` operationId).
 	StartBenchmarkWithResponse(ctx context.Context, body StartBenchmarkJSONRequestBody, reqEditors ...RequestEditorFn) (*StartBenchmarkResponse, error)
 
+	// ListSharedBenchmarksWithResponse The benchmarks shared with the community from this computer
+	//
+	// Newest first, each with exactly what was sent (contract 1.194, #964). Admins only.
+	//
+	// Returns a wrapper object for the known response body format(s).
+	//
+	// Corresponds with GET /api/v1/benchmarks/shared (the `ListSharedBenchmarks` operationId).
+	ListSharedBenchmarksWithResponse(ctx context.Context, reqEditors ...RequestEditorFn) (*ListSharedBenchmarksResponse, error)
+
+	// WithdrawSharedBenchmarksWithResponse Take back every shared benchmark of a model
+	//
+	// The ratings service deletes them (contract 1.194). Admins only.
+	//
+	// Returns a wrapper object for the known response body format(s).
+	//
+	// Corresponds with DELETE /api/v1/benchmarks/shared/{model} (the `WithdrawSharedBenchmarks` operationId).
+	WithdrawSharedBenchmarksWithResponse(ctx context.Context, model string, reqEditors ...RequestEditorFn) (*WithdrawSharedBenchmarksResponse, error)
+
 	// ListBenchmarkWorkloadsWithResponse List benchmark workload categories
 	//
 	// Returns a wrapper object for the known response body format(s).
@@ -36402,6 +44096,33 @@ type ClientWithResponsesInterface interface {
 	// Corresponds with POST /api/v1/benchmarks/{id}/cancel (the `CancelBenchmark` operationId).
 	CancelBenchmarkWithResponse(ctx context.Context, id string, reqEditors ...RequestEditorFn) (*CancelBenchmarkResponse, error)
 
+	// PreviewBenchmarkShareWithResponse What sharing a finished benchmark would send, model by model
+	//
+	// Sends nothing (contract 1.194, #964). Admins only.
+	//
+	// Returns a wrapper object for the known response body format(s).
+	//
+	// Corresponds with GET /api/v1/benchmarks/{id}/share (the `PreviewBenchmarkShare` operationId).
+	PreviewBenchmarkShareWithResponse(ctx context.Context, id string, reqEditors ...RequestEditorFn) (*PreviewBenchmarkShareResponse, error)
+
+	// ShareBenchmarkWithBodyWithResponse Share a finished benchmark's speeds with the community
+	//
+	// Sends exactly what the preview says and a random rating ID to the ratings service, and answers as the preview does. Sharing the same model and setup again replaces what was shared. The share_benchmarks setting does this for every benchmark that finishes. Admins only (contract 1.194, #964).
+	//
+	// Takes any type of body and a specified content type, and returns a wrapper object for the known response body format(s).
+	//
+	// Corresponds with POST /api/v1/benchmarks/{id}/share (the `ShareBenchmark` operationId).
+	ShareBenchmarkWithBodyWithResponse(ctx context.Context, id string, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*ShareBenchmarkResponse, error)
+
+	// ShareBenchmarkWithResponse Share a finished benchmark's speeds with the community
+	//
+	// Sends exactly what the preview says and a random rating ID to the ratings service, and answers as the preview does. Sharing the same model and setup again replaces what was shared. The share_benchmarks setting does this for every benchmark that finishes. Admins only (contract 1.194, #964).
+	//
+	// Takes a body of the `application/json` content type, and returns a wrapper object for the known response body format(s).
+	//
+	// Corresponds with POST /api/v1/benchmarks/{id}/share (the `ShareBenchmark` operationId).
+	ShareBenchmarkWithResponse(ctx context.Context, id string, body ShareBenchmarkJSONRequestBody, reqEditors ...RequestEditorFn) (*ShareBenchmarkResponse, error)
+
 	// ListCachesWithResponse Caches with their declared policies and sizes
 	//
 	// Returns a wrapper object for the known response body format(s).
@@ -36415,6 +44136,42 @@ type ClientWithResponsesInterface interface {
 	//
 	// Corresponds with POST /api/v1/caches/{name}/clear (the `ClearCache` operationId).
 	ClearCacheWithResponse(ctx context.Context, name string, reqEditors ...RequestEditorFn) (*ClearCacheResponse, error)
+
+	// ListCameraMotionsWithResponse The connected cameras that turn, and how (#1476)
+	//
+	// Admins only (contract 1.166). A camera that doesn't answer is left out.
+	//
+	// Returns a wrapper object for the known response body format(s).
+	//
+	// Corresponds with GET /api/v1/cameras/motion (the `ListCameraMotions` operationId).
+	ListCameraMotionsWithResponse(ctx context.Context, reqEditors ...RequestEditorFn) (*ListCameraMotionsResponse, error)
+
+	// MoveCameraWithBodyWithResponse Turn a camera a step or to a saved position, save or remove a position, or have it follow what it sees (#1476)
+	//
+	// Admins only (contract 1.166). A step turns the camera for half a second, and always stops it.
+	//
+	// Takes any type of body and a specified content type, and returns a wrapper object for the known response body format(s).
+	//
+	// Corresponds with POST /api/v1/cameras/move (the `MoveCamera` operationId).
+	MoveCameraWithBodyWithResponse(ctx context.Context, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*MoveCameraResponse, error)
+
+	// MoveCameraWithResponse Turn a camera a step or to a saved position, save or remove a position, or have it follow what it sees (#1476)
+	//
+	// Admins only (contract 1.166). A step turns the camera for half a second, and always stops it.
+	//
+	// Takes a body of the `application/json` content type, and returns a wrapper object for the known response body format(s).
+	//
+	// Corresponds with POST /api/v1/cameras/move (the `MoveCamera` operationId).
+	MoveCameraWithResponse(ctx context.Context, body MoveCameraJSONRequestBody, reqEditors ...RequestEditorFn) (*MoveCameraResponse, error)
+
+	// GetCameraPictureWithResponse What a Reolink camera sees now (#1476)
+	//
+	// Admins only (contract 1.166). The picture isn't kept.
+	//
+	// Returns a wrapper object for the known response body format(s).
+	//
+	// Corresponds with GET /api/v1/cameras/picture (the `GetCameraPicture` operationId).
+	GetCameraPictureWithResponse(ctx context.Context, params *GetCameraPictureParams, reqEditors ...RequestEditorFn) (*GetCameraPictureResponse, error)
 
 	// GetCapabilitiesWithResponse Capability inventory: what Toskar can do right now
 	//
@@ -36553,12 +44310,69 @@ type ClientWithResponsesInterface interface {
 	// Corresponds with DELETE /api/v1/comfyui/workflows/{name} (the `DeleteComfyWorkflow` operationId).
 	DeleteComfyWorkflowWithResponse(ctx context.Context, name string, reqEditors ...RequestEditorFn) (*DeleteComfyWorkflowResponse, error)
 
+	// UseComfyWorkflowWithBodyWithResponse Use a ComfyUI workflow for new pictures or clips (Admin)
+	//
+	// The workflow then makes image.generate's pictures or video.generate's clips in place of the built-in engine, unless a profile chooses otherwise. Another workflow with that use loses it. Empty runs it only by name. The workflow must take a prompt.
+	//
+	// Takes any type of body and a specified content type, and returns a wrapper object for the known response body format(s).
+	//
+	// Corresponds with PATCH /api/v1/comfyui/workflows/{name} (the `UseComfyWorkflow` operationId).
+	UseComfyWorkflowWithBodyWithResponse(ctx context.Context, name string, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*UseComfyWorkflowResponse, error)
+
+	// UseComfyWorkflowWithResponse Use a ComfyUI workflow for new pictures or clips (Admin)
+	//
+	// The workflow then makes image.generate's pictures or video.generate's clips in place of the built-in engine, unless a profile chooses otherwise. Another workflow with that use loses it. Empty runs it only by name. The workflow must take a prompt.
+	//
+	// Takes a body of the `application/json` content type, and returns a wrapper object for the known response body format(s).
+	//
+	// Corresponds with PATCH /api/v1/comfyui/workflows/{name} (the `UseComfyWorkflow` operationId).
+	UseComfyWorkflowWithResponse(ctx context.Context, name string, body UseComfyWorkflowJSONRequestBody, reqEditors ...RequestEditorFn) (*UseComfyWorkflowResponse, error)
+
 	// ListConnectorsWithResponse List connected services and their status. Secret values are never returned.
 	//
 	// Returns a wrapper object for the known response body format(s).
 	//
 	// Corresponds with GET /api/v1/connectors (the `ListConnectors` operationId).
 	ListConnectorsWithResponse(ctx context.Context, reqEditors ...RequestEditorFn) (*ListConnectorsResponse, error)
+
+	// AddReolinkCameraWithBodyWithResponse Connect a Reolink camera with an address of its own beside the connection's (#1476)
+	//
+	// Takes the same values as the connection. Its devices have its ID after the @, such as person@c1, or person@c1.4 for channel 4 when it's a hub. Admins only (contract 1.166).
+	//
+	// Takes any type of body and a specified content type, and returns a wrapper object for the known response body format(s).
+	//
+	// Corresponds with POST /api/v1/connectors/reolink/cameras (the `AddReolinkCamera` operationId).
+	AddReolinkCameraWithBodyWithResponse(ctx context.Context, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*AddReolinkCameraResponse, error)
+
+	// AddReolinkCameraWithResponse Connect a Reolink camera with an address of its own beside the connection's (#1476)
+	//
+	// Takes the same values as the connection. Its devices have its ID after the @, such as person@c1, or person@c1.4 for channel 4 when it's a hub. Admins only (contract 1.166).
+	//
+	// Takes a body of the `application/json` content type, and returns a wrapper object for the known response body format(s).
+	//
+	// Corresponds with POST /api/v1/connectors/reolink/cameras (the `AddReolinkCamera` operationId).
+	AddReolinkCameraWithResponse(ctx context.Context, body AddReolinkCameraJSONRequestBody, reqEditors ...RequestEditorFn) (*AddReolinkCameraResponse, error)
+
+	// RemoveReolinkCameraWithResponse Remove a camera beside the connection's (#1476)
+	//
+	// Returns a wrapper object for the known response body format(s).
+	//
+	// Corresponds with DELETE /api/v1/connectors/reolink/cameras/{camera} (the `RemoveReolinkCamera` operationId).
+	RemoveReolinkCameraWithResponse(ctx context.Context, camera string, reqEditors ...RequestEditorFn) (*RemoveReolinkCameraResponse, error)
+
+	// UpdateReolinkCameraWithBodyWithResponse Change a camera beside the connection's; a blank password keeps the stored one (#1476)
+	//
+	// Takes any type of body and a specified content type, and returns a wrapper object for the known response body format(s).
+	//
+	// Corresponds with PUT /api/v1/connectors/reolink/cameras/{camera} (the `UpdateReolinkCamera` operationId).
+	UpdateReolinkCameraWithBodyWithResponse(ctx context.Context, camera string, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*UpdateReolinkCameraResponse, error)
+
+	// UpdateReolinkCameraWithResponse Change a camera beside the connection's; a blank password keeps the stored one (#1476)
+	//
+	// Takes a body of the `application/json` content type, and returns a wrapper object for the known response body format(s).
+	//
+	// Corresponds with PUT /api/v1/connectors/reolink/cameras/{camera} (the `UpdateReolinkCamera` operationId).
+	UpdateReolinkCameraWithResponse(ctx context.Context, camera string, body UpdateReolinkCameraJSONRequestBody, reqEditors ...RequestEditorFn) (*UpdateReolinkCameraResponse, error)
 
 	// DisconnectServiceWithResponse Delete the stored credential and remove the service's tools
 	//
@@ -36673,6 +44487,78 @@ type ClientWithResponsesInterface interface {
 	// Corresponds with GET /api/v1/conversations/{id}/artifacts (the `ListConversationArtifacts` operationId).
 	ListConversationArtifactsWithResponse(ctx context.Context, id string, reqEditors ...RequestEditorFn) (*ListConversationArtifactsResponse, error)
 
+	// CreateDraftedAutomationWithResponse Create the automation an answer drafted, as it was drafted
+	//
+	// For the card under an answer with meta.automation (contract 1.185). The request can't change the draft, so a phone's key may make it. Creating it again returns the automation it already made.
+	//
+	// Returns a wrapper object for the known response body format(s).
+	//
+	// Corresponds with POST /api/v1/conversations/{id}/automation-drafts/{draft_id} (the `CreateDraftedAutomation` operationId).
+	CreateDraftedAutomationWithResponse(ctx context.Context, id string, draftId string, reqEditors ...RequestEditorFn) (*CreateDraftedAutomationResponse, error)
+
+	// CloseChatBrowserWithResponse Stop the turn and close the chat's browser
+	//
+	// Forgets the page and its sign-ins (contract 1.177).
+	//
+	// Returns a wrapper object for the known response body format(s).
+	//
+	// Corresponds with DELETE /api/v1/conversations/{id}/browser (the `CloseChatBrowser` operationId).
+	CloseChatBrowserWithResponse(ctx context.Context, id string, reqEditors ...RequestEditorFn) (*CloseChatBrowserResponse, error)
+
+	// GetChatBrowserWithResponse What the chat's browser shows, live
+	//
+	// For watching Toskar in its browser (contract 1.177, #1370). With after, the version last seen, it waits up to 20 seconds for something newer, so ask again and again to follow it. A picture comes only when it's newer than after.
+	//
+	// Returns a wrapper object for the known response body format(s).
+	//
+	// Corresponds with GET /api/v1/conversations/{id}/browser (the `GetChatBrowser` operationId).
+	GetChatBrowserWithResponse(ctx context.Context, id string, params *GetChatBrowserParams, reqEditors ...RequestEditorFn) (*GetChatBrowserResponse, error)
+
+	// HandBackChatBrowserWithBodyWithResponse Hand the page back to Toskar
+	//
+	// Toskar reads the page again and goes on. It also answers browser.handover, the tool Toskar asks for help with (contract 1.177).
+	//
+	// Takes any type of body and a specified content type, and returns a wrapper object for the known response body format(s).
+	//
+	// Corresponds with POST /api/v1/conversations/{id}/browser/hand-back (the `HandBackChatBrowser` operationId).
+	HandBackChatBrowserWithBodyWithResponse(ctx context.Context, id string, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*HandBackChatBrowserResponse, error)
+
+	// HandBackChatBrowserWithResponse Hand the page back to Toskar
+	//
+	// Toskar reads the page again and goes on. It also answers browser.handover, the tool Toskar asks for help with (contract 1.177).
+	//
+	// Takes a body of the `application/json` content type, and returns a wrapper object for the known response body format(s).
+	//
+	// Corresponds with POST /api/v1/conversations/{id}/browser/hand-back (the `HandBackChatBrowser` operationId).
+	HandBackChatBrowserWithResponse(ctx context.Context, id string, body HandBackChatBrowserJSONRequestBody, reqEditors ...RequestEditorFn) (*HandBackChatBrowserResponse, error)
+
+	// SendChatBrowserInputWithBodyWithResponse Click and type on a page taken over
+	//
+	// In order, on the page itself. What is typed is neither kept nor logged (contract 1.177).
+	//
+	// Takes any type of body and a specified content type, and returns a wrapper object for the known response body format(s).
+	//
+	// Corresponds with POST /api/v1/conversations/{id}/browser/input (the `SendChatBrowserInput` operationId).
+	SendChatBrowserInputWithBodyWithResponse(ctx context.Context, id string, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*SendChatBrowserInputResponse, error)
+
+	// SendChatBrowserInputWithResponse Click and type on a page taken over
+	//
+	// In order, on the page itself. What is typed is neither kept nor logged (contract 1.177).
+	//
+	// Takes a body of the `application/json` content type, and returns a wrapper object for the known response body format(s).
+	//
+	// Corresponds with POST /api/v1/conversations/{id}/browser/input (the `SendChatBrowserInput` operationId).
+	SendChatBrowserInputWithResponse(ctx context.Context, id string, body SendChatBrowserInputJSONRequestBody, reqEditors ...RequestEditorFn) (*SendChatBrowserInputResponse, error)
+
+	// TakeOverChatBrowserWithResponse Take over the page
+	//
+	// Toskar finishes the step it is on, then waits until the page is handed back (contract 1.177).
+	//
+	// Returns a wrapper object for the known response body format(s).
+	//
+	// Corresponds with POST /api/v1/conversations/{id}/browser/take-over (the `TakeOverChatBrowser` operationId).
+	TakeOverChatBrowserWithResponse(ctx context.Context, id string, reqEditors ...RequestEditorFn) (*TakeOverChatBrowserResponse, error)
+
 	// CompactConversationWithResponse Compact a chat now (#342)
 	//
 	// Summarizes its older messages whatever its size, keeping the newest verbatim. NOTHING_TO_COMPACT for a chat too short.
@@ -36703,6 +44589,47 @@ type ClientWithResponsesInterface interface {
 	// Corresponds with PUT /api/v1/conversations/{id}/messages/{mid}/shown (the `ShowMessageVersion` operationId).
 	ShowMessageVersionWithResponse(ctx context.Context, id string, mid string, reqEditors ...RequestEditorFn) (*ShowMessageVersionResponse, error)
 
+	// GetToolPageWithResponse A page a tool answered with, to show in a frame
+	//
+	// One of a message's meta.pages (#587, contract 1.216). It holds the page's address and what its tool was asked and answered, which the page is told over MCP Apps (2026-01-26). The page is read from its source each time, so a source that's gone or can't start has none.
+	//
+	// Returns a wrapper object for the known response body format(s).
+	//
+	// Corresponds with GET /api/v1/conversations/{id}/pages/{page} (the `GetToolPage` operationId).
+	GetToolPageWithResponse(ctx context.Context, id string, page string, reqEditors ...RequestEditorFn) (*GetToolPageResponse, error)
+
+	// CallPageToolWithBodyWithResponse Run a tool for a page
+	//
+	// Only a tool of the page's own source, which the source lets its pages use (#587, contract 1.216). It has the permission it has in the chat, so this may wait for tool.requested to be answered; its events carry page, page_source and tool_name. Answers as the source did, an MCP tool result.
+	//
+	// Takes any type of body and a specified content type, and returns a wrapper object for the known response body format(s).
+	//
+	// Corresponds with POST /api/v1/conversations/{id}/pages/{page}/call (the `CallPageTool` operationId).
+	CallPageToolWithBodyWithResponse(ctx context.Context, id string, page string, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*CallPageToolResponse, error)
+
+	// CallPageToolWithResponse Run a tool for a page
+	//
+	// Only a tool of the page's own source, which the source lets its pages use (#587, contract 1.216). It has the permission it has in the chat, so this may wait for tool.requested to be answered; its events carry page, page_source and tool_name. Answers as the source did, an MCP tool result.
+	//
+	// Takes a body of the `application/json` content type, and returns a wrapper object for the known response body format(s).
+	//
+	// Corresponds with POST /api/v1/conversations/{id}/pages/{page}/call (the `CallPageTool` operationId).
+	CallPageToolWithResponse(ctx context.Context, id string, page string, body CallPageToolJSONRequestBody, reqEditors ...RequestEditorFn) (*CallPageToolResponse, error)
+
+	// ReadPageResourceWithBodyWithResponse Read a resource of a page's source for it
+	//
+	// Takes any type of body and a specified content type, and returns a wrapper object for the known response body format(s).
+	//
+	// Corresponds with POST /api/v1/conversations/{id}/pages/{page}/resource (the `ReadPageResource` operationId).
+	ReadPageResourceWithBodyWithResponse(ctx context.Context, id string, page string, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*ReadPageResourceResponse, error)
+
+	// ReadPageResourceWithResponse Read a resource of a page's source for it
+	//
+	// Takes a body of the `application/json` content type, and returns a wrapper object for the known response body format(s).
+	//
+	// Corresponds with POST /api/v1/conversations/{id}/pages/{page}/resource (the `ReadPageResource` operationId).
+	ReadPageResourceWithResponse(ctx context.Context, id string, page string, body ReadPageResourceJSONRequestBody, reqEditors ...RequestEditorFn) (*ReadPageResourceResponse, error)
+
 	// StopSharingChatWithResponse Switch a chat's share link off
 	//
 	// Returns a wrapper object for the known response body format(s).
@@ -36717,14 +44644,23 @@ type ClientWithResponsesInterface interface {
 	// Corresponds with GET /api/v1/conversations/{id}/share (the `GetChatShare` operationId).
 	GetChatShareWithResponse(ctx context.Context, id string, reqEditors ...RequestEditorFn) (*GetChatShareResponse, error)
 
+	// ShareChatWithBodyWithResponse Share a chat as a read-only page on the network, or get the link it has (#1585)
+	//
+	// Members and Visitors need the share_chats capability, off until an Admin allows it.
+	//
+	// Takes any type of body and a specified content type, and returns a wrapper object for the known response body format(s).
+	//
+	// Corresponds with POST /api/v1/conversations/{id}/share (the `ShareChat` operationId).
+	ShareChatWithBodyWithResponse(ctx context.Context, id string, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*ShareChatResponse, error)
+
 	// ShareChatWithResponse Share a chat as a read-only page on the network, or get the link it has (#1585)
 	//
 	// Members and Visitors need the share_chats capability, off until an Admin allows it.
 	//
-	// Returns a wrapper object for the known response body format(s).
+	// Takes a body of the `application/json` content type, and returns a wrapper object for the known response body format(s).
 	//
 	// Corresponds with POST /api/v1/conversations/{id}/share (the `ShareChat` operationId).
-	ShareChatWithResponse(ctx context.Context, id string, reqEditors ...RequestEditorFn) (*ShareChatResponse, error)
+	ShareChatWithResponse(ctx context.Context, id string, body ShareChatJSONRequestBody, reqEditors ...RequestEditorFn) (*ShareChatResponse, error)
 
 	// GetConversationSummaryWithResponse A chat's auto-compact summary (#342)
 	//
@@ -36759,6 +44695,15 @@ type ClientWithResponsesInterface interface {
 	//
 	// Corresponds with GET /api/v1/conversations/{id}/turn (the `GetChatTurn` operationId).
 	GetChatTurnWithResponse(ctx context.Context, id string, reqEditors ...RequestEditorFn) (*GetChatTurnResponse, error)
+
+	// GetDashboardWithResponse What Toskar did over a range of days (#344)
+	//
+	// Counts and speeds from the daily counts, never what was asked: requests by where they came from, how many stayed on the person's own computers, and the models, apps and automations behind them. Admins only (contract 1.187).
+	//
+	// Returns a wrapper object for the known response body format(s).
+	//
+	// Corresponds with GET /api/v1/dashboard (the `GetDashboard` operationId).
+	GetDashboardWithResponse(ctx context.Context, params *GetDashboardParams, reqEditors ...RequestEditorFn) (*GetDashboardResponse, error)
 
 	// GetDependenciesWithResponse The programs Toskar installs for features, and how each is kept up to date (#1564)
 	//
@@ -36884,6 +44829,24 @@ type ClientWithResponsesInterface interface {
 	// Corresponds with GET /api/v1/diagnostics/gpu (the `GetGPUSetup` operationId).
 	GetGPUSetupWithResponse(ctx context.Context, reqEditors ...RequestEditorFn) (*GetGPUSetupResponse, error)
 
+	// DismissLastStopWithResponse Dismiss the last unexpected stop
+	//
+	// Forgets it, once it was reported or put away. Admins only (contract 1.171).
+	//
+	// Returns a wrapper object for the known response body format(s).
+	//
+	// Corresponds with DELETE /api/v1/diagnostics/last-stop (the `DismissLastStop` operationId).
+	DismissLastStopWithResponse(ctx context.Context, reqEditors ...RequestEditorFn) (*DismissLastStopResponse, error)
+
+	// GetLastStopWithResponse Whether Toskar stopped unexpectedly before this start (#1661)
+	//
+	// stop has what the log said last, scrubbed as a report is: after a crash with its trace, or after something else ended Toskar, such as the system running out of memory. It's left out after a stop that was asked for, and when the computer itself restarted. On Windows only a crash is noticed. It stays until it's dismissed. Admins only (contract 1.171).
+	//
+	// Returns a wrapper object for the known response body format(s).
+	//
+	// Corresponds with GET /api/v1/diagnostics/last-stop (the `GetLastStop` operationId).
+	GetLastStopWithResponse(ctx context.Context, reqEditors ...RequestEditorFn) (*GetLastStopResponse, error)
+
 	// GetPromptCacheWithResponse How much of chats' later turns each model read from its prompt cache
 	//
 	// Per model, the prompt and cached tokens of chat turns after a chat's first, where the model ran on this computer and was already running (#838). Automations are left out.
@@ -36900,11 +44863,11 @@ type ClientWithResponsesInterface interface {
 	// Returns a wrapper object for the known response body format(s).
 	//
 	// Corresponds with GET /api/v1/diagnostics/report (the `GetReport` operationId).
-	GetReportWithResponse(ctx context.Context, reqEditors ...RequestEditorFn) (*GetReportResponse, error)
+	GetReportWithResponse(ctx context.Context, params *GetReportParams, reqEditors ...RequestEditorFn) (*GetReportResponse, error)
 
 	// SendReportWithResponse Send a problem report to Toskar (#588)
 	//
-	// Body {product (core, the default, or apps), app, where, code, error, note, email, details}. Core scrubs the error and note as it scrubs its own report, adds that report when details is true, and sends it to Toskar's report service (https://toskar.ai/api/report, or TOSKAR_REPORT_URL), which files it as an issue in a private repository, grouped with others for the same error and version. A reply address goes to the Toskar team by email, never into the issue. Answers {status: created or added, number}. Each one is listed in What left this computer as problem_report. Members and paired devices may send. 400 REPORT_INVALID; 403 REPORTS_OFF while problem_reports is off (the default); 429 REPORT_RATE_LIMITED; 502 REPORTS_UNAVAILABLE when the service can't be reached or isn't set up, for the client to send by email instead (contract 1.40).
+	// Body {product (core, the default, or apps), app, where, code, error, note, email, details, last_stop}. Core scrubs the error and note as it scrubs its own report, adds that report when details is true, and sends it to Toskar's report service (https://toskar.ai/api/report, or TOSKAR_REPORT_URL), which files it as an issue in a private repository, grouped with others for the same error and version. A reply address goes to the Toskar team by email, never into the issue. Answers {status: created or added, number}. Each one is listed in What left this computer as problem_report. Members and paired devices may send. 400 REPORT_INVALID; 403 REPORTS_OFF while problem_reports is off (the default); 429 REPORT_RATE_LIMITED; 502 REPORTS_UNAVAILABLE when the service can't be reached or isn't set up, for the client to send by email instead (contract 1.40).
 	//
 	// Returns a wrapper object for the known response body format(s).
 	//
@@ -37284,6 +45247,84 @@ type ClientWithResponsesInterface interface {
 	// Corresponds with PUT /api/v1/license (the `PutLicense` operationId).
 	PutLicenseWithResponse(ctx context.Context, params *PutLicenseParams, body PutLicenseJSONRequestBody, reqEditors ...RequestEditorFn) (*PutLicenseResponse, error)
 
+	// ListSharedListsWithResponse The shared lists
+	//
+	// Every list with its items, the shopping list first. Every Member and up reads and changes all of them (contract 1.175,
+	//
+	// Returns a wrapper object for the known response body format(s).
+	//
+	// Corresponds with GET /api/v1/lists (the `ListSharedLists` operationId).
+	ListSharedListsWithResponse(ctx context.Context, reqEditors ...RequestEditorFn) (*ListSharedListsResponse, error)
+
+	// CreateSharedListWithBodyWithResponse Make a shared list
+	//
+	// Takes any type of body and a specified content type, and returns a wrapper object for the known response body format(s).
+	//
+	// Corresponds with POST /api/v1/lists (the `CreateSharedList` operationId).
+	CreateSharedListWithBodyWithResponse(ctx context.Context, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*CreateSharedListResponse, error)
+
+	// CreateSharedListWithResponse Make a shared list
+	//
+	// Takes a body of the `application/json` content type, and returns a wrapper object for the known response body format(s).
+	//
+	// Corresponds with POST /api/v1/lists (the `CreateSharedList` operationId).
+	CreateSharedListWithResponse(ctx context.Context, body CreateSharedListJSONRequestBody, reqEditors ...RequestEditorFn) (*CreateSharedListResponse, error)
+
+	// DeleteSharedListWithResponse Delete a shared list and what is on it
+	//
+	// For the person who made it, and Admins.
+	//
+	// Returns a wrapper object for the known response body format(s).
+	//
+	// Corresponds with DELETE /api/v1/lists/{id} (the `DeleteSharedList` operationId).
+	DeleteSharedListWithResponse(ctx context.Context, id string, reqEditors ...RequestEditorFn) (*DeleteSharedListResponse, error)
+
+	// RemoveDoneSharedListItemsWithResponse Remove every checked-off item for good
+	//
+	// Returns a wrapper object for the known response body format(s).
+	//
+	// Corresponds with DELETE /api/v1/lists/{id}/done (the `RemoveDoneSharedListItems` operationId).
+	RemoveDoneSharedListItemsWithResponse(ctx context.Context, id string, reqEditors ...RequestEditorFn) (*RemoveDoneSharedListItemsResponse, error)
+
+	// AddSharedListItemWithBodyWithResponse Add to a shared list
+	//
+	// What is already on the list is returned instead, and what was checked off is put back.
+	//
+	// Takes any type of body and a specified content type, and returns a wrapper object for the known response body format(s).
+	//
+	// Corresponds with POST /api/v1/lists/{id}/items (the `AddSharedListItem` operationId).
+	AddSharedListItemWithBodyWithResponse(ctx context.Context, id string, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*AddSharedListItemResponse, error)
+
+	// AddSharedListItemWithResponse Add to a shared list
+	//
+	// What is already on the list is returned instead, and what was checked off is put back.
+	//
+	// Takes a body of the `application/json` content type, and returns a wrapper object for the known response body format(s).
+	//
+	// Corresponds with POST /api/v1/lists/{id}/items (the `AddSharedListItem` operationId).
+	AddSharedListItemWithResponse(ctx context.Context, id string, body AddSharedListItemJSONRequestBody, reqEditors ...RequestEditorFn) (*AddSharedListItemResponse, error)
+
+	// RemoveSharedListItemWithResponse Remove an item for good
+	//
+	// Returns a wrapper object for the known response body format(s).
+	//
+	// Corresponds with DELETE /api/v1/lists/{id}/items/{item} (the `RemoveSharedListItem` operationId).
+	RemoveSharedListItemWithResponse(ctx context.Context, id string, item string, reqEditors ...RequestEditorFn) (*RemoveSharedListItemResponse, error)
+
+	// UpdateSharedListItemWithBodyWithResponse Reword an item, check it off, or put it back
+	//
+	// Takes any type of body and a specified content type, and returns a wrapper object for the known response body format(s).
+	//
+	// Corresponds with PATCH /api/v1/lists/{id}/items/{item} (the `UpdateSharedListItem` operationId).
+	UpdateSharedListItemWithBodyWithResponse(ctx context.Context, id string, item string, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*UpdateSharedListItemResponse, error)
+
+	// UpdateSharedListItemWithResponse Reword an item, check it off, or put it back
+	//
+	// Takes a body of the `application/json` content type, and returns a wrapper object for the known response body format(s).
+	//
+	// Corresponds with PATCH /api/v1/lists/{id}/items/{item} (the `UpdateSharedListItem` operationId).
+	UpdateSharedListItemWithResponse(ctx context.Context, id string, item string, body UpdateSharedListItemJSONRequestBody, reqEditors ...RequestEditorFn) (*UpdateSharedListItemResponse, error)
+
 	// ListLogsWithResponse List diagnostic log files
 	//
 	// Returns a wrapper object for the known response body format(s).
@@ -37298,12 +45339,48 @@ type ClientWithResponsesInterface interface {
 	// Corresponds with GET /api/v1/logs/{name} (the `GetLog` operationId).
 	GetLogWithResponse(ctx context.Context, name string, params *GetLogParams, reqEditors ...RequestEditorFn) (*GetLogResponse, error)
 
+	// ReadMCPBundleWithBodyWithResponse Read an MCP bundle (.mcpb), without running it
+	//
+	// The body is the file, up to 512 MB. The answer says what it is, the settings to ask for, and the id to add it with, POST /api/v1/mcp/servers. It is kept for an hour. Admin (#587, contract 1.210).
+	//
+	// Takes any type of body and a specified content type, and returns a wrapper object for the known response body format(s).
+	//
+	// Corresponds with POST /api/v1/mcp/bundles (the `ReadMCPBundle` operationId).
+	ReadMCPBundleWithBodyWithResponse(ctx context.Context, params *ReadMCPBundleParams, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*ReadMCPBundleResponse, error)
+
+	// SearchPluginDirectoryWithResponse Search the plugins of the Official MCP Registry (#587, contract 1.217)
+	//
+	// From the list toskar.ai makes of the registry once a day, read when this is asked and the copy kept here is over 12 hours old. Only plugins with a file for this kind of computer, 30 at a time, reviewed and most downloaded first. Admin.
+	//
+	// Returns a wrapper object for the known response body format(s).
+	//
+	// Corresponds with GET /api/v1/mcp/directory (the `SearchPluginDirectory` operationId).
+	SearchPluginDirectoryWithResponse(ctx context.Context, params *SearchPluginDirectoryParams, reqEditors ...RequestEditorFn) (*SearchPluginDirectoryResponse, error)
+
+	// ReadListedPluginWithBodyWithResponse Download a plugin of the directory and read it, without running it
+	//
+	// The file comes from its maker's GitHub release, and is kept only with the SHA-256 the registry lists. The answer is what POST /api/v1/mcp/bundles gives for a file, and it is added the same way. Admin (#587, contract 1.217).
+	//
+	// Takes any type of body and a specified content type, and returns a wrapper object for the known response body format(s).
+	//
+	// Corresponds with POST /api/v1/mcp/directory/bundle (the `ReadListedPlugin` operationId).
+	ReadListedPluginWithBodyWithResponse(ctx context.Context, params *ReadListedPluginParams, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*ReadListedPluginResponse, error)
+
+	// ReadListedPluginWithResponse Download a plugin of the directory and read it, without running it
+	//
+	// The file comes from its maker's GitHub release, and is kept only with the SHA-256 the registry lists. The answer is what POST /api/v1/mcp/bundles gives for a file, and it is added the same way. Admin (#587, contract 1.217).
+	//
+	// Takes a body of the `application/json` content type, and returns a wrapper object for the known response body format(s).
+	//
+	// Corresponds with POST /api/v1/mcp/directory/bundle (the `ReadListedPlugin` operationId).
+	ReadListedPluginWithResponse(ctx context.Context, params *ReadListedPluginParams, body ReadListedPluginJSONRequestBody, reqEditors ...RequestEditorFn) (*ReadListedPluginResponse, error)
+
 	// McpGalleryWithResponse Gallery entries, with programs that are missing and sources already added
 	//
 	// Returns a wrapper object for the known response body format(s).
 	//
 	// Corresponds with GET /api/v1/mcp/gallery (the `McpGallery` operationId).
-	McpGalleryWithResponse(ctx context.Context, reqEditors ...RequestEditorFn) (*McpGalleryResponse, error)
+	McpGalleryWithResponse(ctx context.Context, params *McpGalleryParams, reqEditors ...RequestEditorFn) (*McpGalleryResponse, error)
 
 	// McpImportCandidatesWithResponse MCP servers set up in other apps on this computer, with secret values hidden
 	//
@@ -37326,6 +45403,31 @@ type ClientWithResponsesInterface interface {
 	// Corresponds with POST /api/v1/mcp/parse (the `ParseMCP` operationId).
 	ParseMCPWithResponse(ctx context.Context, body ParseMCPJSONRequestBody, reqEditors ...RequestEditorFn) (*ParseMCPResponse, error)
 
+	// GetPluginRulesWithResponse Which plugins may run on this computer (#587, contract 1.215)
+	//
+	// Returns a wrapper object for the known response body format(s).
+	//
+	// Corresponds with GET /api/v1/mcp/plugin-rules (the `GetPluginRules` operationId).
+	GetPluginRulesWithResponse(ctx context.Context, reqEditors ...RequestEditorFn) (*GetPluginRulesResponse, error)
+
+	// SetPluginRulesWithBodyWithResponse Turn plugins off, or allow only listed ones (#587, contract 1.215)
+	//
+	// Installed plugins the rules don't allow stop at once and stay installed. Admin.
+	//
+	// Takes any type of body and a specified content type, and returns a wrapper object for the known response body format(s).
+	//
+	// Corresponds with PUT /api/v1/mcp/plugin-rules (the `SetPluginRules` operationId).
+	SetPluginRulesWithBodyWithResponse(ctx context.Context, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*SetPluginRulesResponse, error)
+
+	// SetPluginRulesWithResponse Turn plugins off, or allow only listed ones (#587, contract 1.215)
+	//
+	// Installed plugins the rules don't allow stop at once and stay installed. Admin.
+	//
+	// Takes a body of the `application/json` content type, and returns a wrapper object for the known response body format(s).
+	//
+	// Corresponds with PUT /api/v1/mcp/plugin-rules (the `SetPluginRules` operationId).
+	SetPluginRulesWithResponse(ctx context.Context, body SetPluginRulesJSONRequestBody, reqEditors ...RequestEditorFn) (*SetPluginRulesResponse, error)
+
 	// ListMCPServersWithResponse List MCP tool sources with status, tools, and masked values. Secret values are never returned.
 	//
 	// Returns a wrapper object for the known response body format(s).
@@ -37335,7 +45437,7 @@ type ClientWithResponsesInterface interface {
 
 	// AddMCPServerWithBodyWithResponse Check a tool source connects and list its tools, then store it and add the tools
 	//
-	// Send a gallery entry ({"preset", "values"}), a spec ({"spec", "values"}), or a server from another app ({"import": {"app", "name"}}). redirect_base is the address the browser uses, for a sign-in. When the service needs a sign-in, the source is stored and sign_in_url is returned.
+	// Send a gallery entry ({"preset", "values"}), a spec ({"spec", "values"}), or a server from another app ({"import": {"app", "name"}}), or a bundle file's id ({"bundle", "values"}, contract 1.210). redirect_base is the address the browser uses, for a sign-in. When the service needs a sign-in, the source is stored and sign_in_url is returned.
 	//
 	// Takes any type of body and a specified content type, and returns a wrapper object for the known response body format(s).
 	//
@@ -37344,7 +45446,7 @@ type ClientWithResponsesInterface interface {
 
 	// AddMCPServerWithResponse Check a tool source connects and list its tools, then store it and add the tools
 	//
-	// Send a gallery entry ({"preset", "values"}), a spec ({"spec", "values"}), or a server from another app ({"import": {"app", "name"}}). redirect_base is the address the browser uses, for a sign-in. When the service needs a sign-in, the source is stored and sign_in_url is returned.
+	// Send a gallery entry ({"preset", "values"}), a spec ({"spec", "values"}), or a server from another app ({"import": {"app", "name"}}), or a bundle file's id ({"bundle", "values"}, contract 1.210). redirect_base is the address the browser uses, for a sign-in. When the service needs a sign-in, the source is stored and sign_in_url is returned.
 	//
 	// Takes a body of the `application/json` content type, and returns a wrapper object for the known response body format(s).
 	//
@@ -37462,6 +45564,20 @@ type ClientWithResponsesInterface interface {
 	//
 	// Corresponds with GET /api/v1/mcp/share (the `McpShare` operationId).
 	McpShareWithResponse(ctx context.Context, reqEditors ...RequestEditorFn) (*McpShareResponse, error)
+
+	// FinishMCPSignInWithBodyWithResponse Finish a sign-in with the address the browser ended on, from a browser on another computer (contract 1.168)
+	//
+	// Takes any type of body and a specified content type, and returns a wrapper object for the known response body format(s).
+	//
+	// Corresponds with POST /api/v1/mcp/sign-in/finish (the `FinishMCPSignIn` operationId).
+	FinishMCPSignInWithBodyWithResponse(ctx context.Context, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*FinishMCPSignInResponse, error)
+
+	// FinishMCPSignInWithResponse Finish a sign-in with the address the browser ended on, from a browser on another computer (contract 1.168)
+	//
+	// Takes a body of the `application/json` content type, and returns a wrapper object for the known response body format(s).
+	//
+	// Corresponds with POST /api/v1/mcp/sign-in/finish (the `FinishMCPSignIn` operationId).
+	FinishMCPSignInWithResponse(ctx context.Context, body FinishMCPSignInJSONRequestBody, reqEditors ...RequestEditorFn) (*FinishMCPSignInResponse, error)
 
 	// GetMeWithResponse Who the request is from (#206)
 	//
@@ -37723,6 +45839,27 @@ type ClientWithResponsesInterface interface {
 	// Corresponds with POST /api/v1/memory/restore (the `RestoreMemory` operationId).
 	RestoreMemoryWithResponse(ctx context.Context, body RestoreMemoryJSONRequestBody, reqEditors ...RequestEditorFn) (*RestoreMemoryResponse, error)
 
+	// ForgetLearnedServicesWithResponse Forget what was learned about every service
+	//
+	// Returns a wrapper object for the known response body format(s).
+	//
+	// Corresponds with DELETE /api/v1/memory/services (the `ForgetLearnedServices` operationId).
+	ForgetLearnedServicesWithResponse(ctx context.Context, reqEditors ...RequestEditorFn) (*ForgetLearnedServicesResponse, error)
+
+	// ListLearnedServicesWithResponse Which connected services the person uses for what, by their own words (#192, contract 1.195)
+	//
+	// Returns a wrapper object for the known response body format(s).
+	//
+	// Corresponds with GET /api/v1/memory/services (the `ListLearnedServices` operationId).
+	ListLearnedServicesWithResponse(ctx context.Context, reqEditors ...RequestEditorFn) (*ListLearnedServicesResponse, error)
+
+	// ForgetLearnedServiceWithResponse Forget what was learned about one service
+	//
+	// Returns a wrapper object for the known response body format(s).
+	//
+	// Corresponds with DELETE /api/v1/memory/services/{service} (the `ForgetLearnedService` operationId).
+	ForgetLearnedServiceWithResponse(ctx context.Context, service string, reqEditors ...RequestEditorFn) (*ForgetLearnedServiceResponse, error)
+
 	// DeleteMemoryWithResponse Delete a memory
 	//
 	// Returns a wrapper object for the known response body format(s).
@@ -37785,21 +45922,21 @@ type ClientWithResponsesInterface interface {
 
 	// FindModelsInOtherAppsWithResponse Models other local AI apps keep on this computer
 	//
-	// GGUF models LM Studio, Ollama (through its manifests), llama.cpp, and GPT4All already downloaded, to add with POST /api/v1/models/import without downloading them again. Only headers and Ollama's manifests are read; incomplete files and vision projectors are left out (#467). GGUF files put in Toskar's own models folder by hand that aren't models yet come first, as app toskar; one is always added in place (#763).
+	// GGUF models LM Studio, Ollama (through its manifests), llama.cpp, and GPT4All already downloaded, to add with POST /api/v1/models/import without downloading them again. Only headers and Ollama's manifests are read; incomplete files and vision projectors are left out (#467). GGUF files put in Toskar's own models folder by hand that aren't models yet come first, as app toskar; one is always added in place (#763). Models in Apple's MLX format are listed too, from the same folders and Hugging Face's cache, with why one can't run here as unsupported (#72, contract 1.169).
 	//
 	// Returns a wrapper object for the known response body format(s).
 	//
 	// Corresponds with GET /api/v1/models/import/found (the `FindModelsInOtherApps` operationId).
 	FindModelsInOtherAppsWithResponse(ctx context.Context, reqEditors ...RequestEditorFn) (*FindModelsInOtherAppsResponse, error)
 
-	// InstallModelFromURLWithBodyWithResponse Download a GGUF from a URL
+	// InstallModelFromURLWithBodyWithResponse Download a GGUF from a URL, or an MLX model from its Hugging Face repository
 	//
 	// Takes any type of body and a specified content type, and returns a wrapper object for the known response body format(s).
 	//
 	// Corresponds with POST /api/v1/models/install-from-url (the `InstallModelFromURL` operationId).
 	InstallModelFromURLWithBodyWithResponse(ctx context.Context, params *InstallModelFromURLParams, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*InstallModelFromURLResponse, error)
 
-	// InstallModelFromURLWithResponse Download a GGUF from a URL
+	// InstallModelFromURLWithResponse Download a GGUF from a URL, or an MLX model from its Hugging Face repository
 	//
 	// Takes a body of the `application/json` content type, and returns a wrapper object for the known response body format(s).
 	//
@@ -38086,6 +46223,74 @@ type ClientWithResponsesInterface interface {
 	// Corresponds with POST /api/v1/models/{id}/stop (the `StopModel` operationId).
 	StopModelWithResponse(ctx context.Context, id string, body StopModelJSONRequestBody, reqEditors ...RequestEditorFn) (*StopModelResponse, error)
 
+	// StopMoveWithResponse Stop a move to this computer, or take back the permission for one from it (Admin)
+	//
+	// Returns a wrapper object for the known response body format(s).
+	//
+	// Corresponds with DELETE /api/v1/move (the `StopMove` operationId).
+	StopMoveWithResponse(ctx context.Context, reqEditors ...RequestEditorFn) (*StopMoveResponse, error)
+
+	// GetMoveWithResponse This computer's part in moving Toskar to a new computer (Admin)
+	//
+	// Returns a wrapper object for the known response body format(s).
+	//
+	// Corresponds with GET /api/v1/move (the `GetMove` operationId).
+	GetMoveWithResponse(ctx context.Context, reqEditors ...RequestEditorFn) (*GetMoveResponse, error)
+
+	// StartMoveWithBodyWithResponse Move a paired computer's Toskar here (Admin)
+	//
+	// Asks the paired computer, where an Admin has to allow it. This one then copies its models and data, and starts again as that computer's Toskar. What was here goes to a pre-restore folder. The other one sets its data aside and starts fresh. GET /move shows how far it is. While its data is handed over, the other one refuses every change with 503 MOVING (contract 1.176,
+	//
+	// Takes any type of body and a specified content type, and returns a wrapper object for the known response body format(s).
+	//
+	// Corresponds with POST /api/v1/move (the `StartMove` operationId).
+	StartMoveWithBodyWithResponse(ctx context.Context, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*StartMoveResponse, error)
+
+	// StartMoveWithResponse Move a paired computer's Toskar here (Admin)
+	//
+	// Asks the paired computer, where an Admin has to allow it. This one then copies its models and data, and starts again as that computer's Toskar. What was here goes to a pre-restore folder. The other one sets its data aside and starts fresh. GET /move shows how far it is. While its data is handed over, the other one refuses every change with 503 MOVING (contract 1.176,
+	//
+	// Takes a body of the `application/json` content type, and returns a wrapper object for the known response body format(s).
+	//
+	// Corresponds with POST /api/v1/move (the `StartMove` operationId).
+	StartMoveWithResponse(ctx context.Context, body StartMoveJSONRequestBody, reqEditors ...RequestEditorFn) (*StartMoveResponse, error)
+
+	// AnswerMoveWithBodyWithResponse Allow or refuse the paired computer that asked to take over (Admin)
+	//
+	// Allowing gives that computer everything here, including every person's chats and the saved keys.
+	//
+	// Takes any type of body and a specified content type, and returns a wrapper object for the known response body format(s).
+	//
+	// Corresponds with POST /api/v1/move/answer (the `AnswerMove` operationId).
+	AnswerMoveWithBodyWithResponse(ctx context.Context, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*AnswerMoveResponse, error)
+
+	// AnswerMoveWithResponse Allow or refuse the paired computer that asked to take over (Admin)
+	//
+	// Allowing gives that computer everything here, including every person's chats and the saved keys.
+	//
+	// Takes a body of the `application/json` content type, and returns a wrapper object for the known response body format(s).
+	//
+	// Corresponds with POST /api/v1/move/answer (the `AnswerMove` operationId).
+	AnswerMoveWithResponse(ctx context.Context, body AnswerMoveJSONRequestBody, reqEditors ...RequestEditorFn) (*AnswerMoveResponse, error)
+
+	// DeleteMovedModelsWithResponse Delete the models left on the computer Toskar moved from (Admin)
+	//
+	// Deletes the model files the new computer copied, when they are still here as they were and no model installed here now uses them. Nothing else in the models folder is touched (contract 1.176,
+	//
+	// Returns a wrapper object for the known response body format(s).
+	//
+	// Corresponds with DELETE /api/v1/move/models (the `DeleteMovedModels` operationId).
+	DeleteMovedModelsWithResponse(ctx context.Context, reqEditors ...RequestEditorFn) (*DeleteMovedModelsResponse, error)
+
+	// TakeBackMoveWithResponse Use this computer again after its Toskar moved (Admin)
+	//
+	// Puts the data that was set aside back and starts again with it. The computer it moved to keeps its copy.
+	//
+	// Returns a wrapper object for the known response body format(s).
+	//
+	// Corresponds with POST /api/v1/move/take-back (the `TakeBackMove` operationId).
+	TakeBackMoveWithResponse(ctx context.Context, reqEditors ...RequestEditorFn) (*TakeBackMoveResponse, error)
+
 	// GetNetworkWithResponse This computer's network, its Bifrost address and fingerprint, and the computers it trusts
 	//
 	// Returns a wrapper object for the known response body format(s).
@@ -38127,7 +46332,7 @@ type ClientWithResponsesInterface interface {
 	// Returns a wrapper object for the known response body format(s).
 	//
 	// Corresponds with GET /api/v1/news (the `GetNews` operationId).
-	GetNewsWithResponse(ctx context.Context, reqEditors ...RequestEditorFn) (*GetNewsResponse, error)
+	GetNewsWithResponse(ctx context.Context, params *GetNewsParams, reqEditors ...RequestEditorFn) (*GetNewsResponse, error)
 
 	// ListNodesWithResponse List local and discovered computers
 	//
@@ -38199,6 +46404,24 @@ type ClientWithResponsesInterface interface {
 	// Corresponds with POST /api/v1/nodes/refresh (the `RefreshNodes` operationId).
 	RefreshNodesWithResponse(ctx context.Context, reqEditors ...RequestEditorFn) (*RefreshNodesResponse, error)
 
+	// UpdateNodeWithBodyWithResponse Change how a paired computer is used
+	//
+	// Sets whether Toskar wakes the computer over the network when it sleeps and only it has the model a chat needs (#1362, contract 1.164).
+	//
+	// Takes any type of body and a specified content type, and returns a wrapper object for the known response body format(s).
+	//
+	// Corresponds with PATCH /api/v1/nodes/{id} (the `UpdateNode` operationId).
+	UpdateNodeWithBodyWithResponse(ctx context.Context, id string, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*UpdateNodeResponse, error)
+
+	// UpdateNodeWithResponse Change how a paired computer is used
+	//
+	// Sets whether Toskar wakes the computer over the network when it sleeps and only it has the model a chat needs (#1362, contract 1.164).
+	//
+	// Takes a body of the `application/json` content type, and returns a wrapper object for the known response body format(s).
+	//
+	// Corresponds with PATCH /api/v1/nodes/{id} (the `UpdateNode` operationId).
+	UpdateNodeWithResponse(ctx context.Context, id string, body UpdateNodeJSONRequestBody, reqEditors ...RequestEditorFn) (*UpdateNodeResponse, error)
+
 	// ApprovePairingWithBodyWithResponse Approve a pairing offer
 	//
 	// Takes any type of body and a specified content type, and returns a wrapper object for the known response body format(s).
@@ -38219,6 +46442,15 @@ type ClientWithResponsesInterface interface {
 	//
 	// Corresponds with POST /api/v1/nodes/{id}/revoke (the `RevokeNode` operationId).
 	RevokeNodeWithResponse(ctx context.Context, id string, reqEditors ...RequestEditorFn) (*RevokeNodeResponse, error)
+
+	// WakeNodeWithResponse Wake a sleeping paired computer
+	//
+	// Sends a Wake-on-LAN packet for up to 90 seconds, until the computer answers; listNodes says when it's online. Admins may wake any computer, others one with wake_when_needed (#1362, contract 1.164).
+	//
+	// Returns a wrapper object for the known response body format(s).
+	//
+	// Corresponds with POST /api/v1/nodes/{id}/wake (the `WakeNode` operationId).
+	WakeNodeWithResponse(ctx context.Context, id string, reqEditors ...RequestEditorFn) (*WakeNodeResponse, error)
 
 	// ListNotificationsWithResponse List notifications that were not dismissed, newest first
 	//
@@ -38363,6 +46595,15 @@ type ClientWithResponsesInterface interface {
 	//
 	// Corresponds with GET /api/v1/oidc/start (the `StartOIDC` operationId).
 	StartOIDCWithResponse(ctx context.Context, params *StartOIDCParams, reqEditors ...RequestEditorFn) (*StartOIDCResponse, error)
+
+	// GetPageFrameWithResponse What a page's frame loads
+	//
+	// The address in a ToolPage's frame, good for ten minutes (#587, contract 1.216). Needs no key, since a frame can't send one: the address is the proof. The page is its source's code. Its Content-Security-Policy gives it an origin of its own and lets it reach only the websites its source names, never Toskar.
+	//
+	// Returns a wrapper object for the known response body format(s).
+	//
+	// Corresponds with GET /api/v1/page-frames/{token} (the `GetPageFrame` operationId).
+	GetPageFrameWithResponse(ctx context.Context, token string, reqEditors ...RequestEditorFn) (*GetPageFrameResponse, error)
 
 	// ListPeopleWithResponse Everyone who uses this Toskar (Admins and the Owner)
 	//
@@ -38727,6 +46968,145 @@ type ClientWithResponsesInterface interface {
 	// Corresponds with POST /api/v1/privacy/delete-runs (the `DeleteRunRecords` operationId).
 	DeleteRunRecordsWithResponse(ctx context.Context, reqEditors ...RequestEditorFn) (*DeleteRunRecordsResponse, error)
 
+	// SetNothingLeavesWithBodyWithResponse Turn "Nothing leaves this computer" on or off, and set the addresses still allowed (#232, contract 1.189)
+	//
+	// While it's on, Toskar connects to no other computer but the allowed ones: names, IP addresses, and ranges such as 192.168.1.0/24. What was refused fails with NOTHING_LEAVES. GET /api/v1/privacy returns it as nothing_leaves, and GET /api/v1/settings whether it's on.
+	//
+	// Takes any type of body and a specified content type, and returns a wrapper object for the known response body format(s).
+	//
+	// Corresponds with PUT /api/v1/privacy/nothing-leaves (the `SetNothingLeaves` operationId).
+	SetNothingLeavesWithBodyWithResponse(ctx context.Context, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*SetNothingLeavesResponse, error)
+
+	// SetNothingLeavesWithResponse Turn "Nothing leaves this computer" on or off, and set the addresses still allowed (#232, contract 1.189)
+	//
+	// While it's on, Toskar connects to no other computer but the allowed ones: names, IP addresses, and ranges such as 192.168.1.0/24. What was refused fails with NOTHING_LEAVES. GET /api/v1/privacy returns it as nothing_leaves, and GET /api/v1/settings whether it's on.
+	//
+	// Takes a body of the `application/json` content type, and returns a wrapper object for the known response body format(s).
+	//
+	// Corresponds with PUT /api/v1/privacy/nothing-leaves (the `SetNothingLeaves` operationId).
+	SetNothingLeavesWithResponse(ctx context.Context, body SetNothingLeavesJSONRequestBody, reqEditors ...RequestEditorFn) (*SetNothingLeavesResponse, error)
+
+	// StartPrivateOverWithResponse Delete all your private items and their key, for a lost passphrase (#453)
+	//
+	// Returns a wrapper object for the known response body format(s).
+	//
+	// Corresponds with DELETE /api/v1/private (the `StartPrivateOver` operationId).
+	StartPrivateOverWithResponse(ctx context.Context, reqEditors ...RequestEditorFn) (*StartPrivateOverResponse, error)
+
+	// GetPrivateStatusWithResponse Whether your private items are locked (#453)
+	//
+	// Private items are encrypted, and only their own person reads them, whatever anyone's role. Members and up, from a browser or a phone; a key made in API Access is refused with KEY_NOT_PRIVATE (contract 1.188).
+	//
+	// Returns a wrapper object for the known response body format(s).
+	//
+	// Corresponds with GET /api/v1/private (the `GetPrivateStatus` operationId).
+	GetPrivateStatusWithResponse(ctx context.Context, reqEditors ...RequestEditorFn) (*GetPrivateStatusResponse, error)
+
+	// ListPrivateItemsWithResponse Your private items, pinned first, then what changed last (#453)
+	//
+	// Returns a wrapper object for the known response body format(s).
+	//
+	// Corresponds with GET /api/v1/private/items (the `ListPrivateItems` operationId).
+	ListPrivateItemsWithResponse(ctx context.Context, reqEditors ...RequestEditorFn) (*ListPrivateItemsResponse, error)
+
+	// CreatePrivateItemWithBodyWithResponse Keep a private note, checklist, or table (#453)
+	//
+	// Takes any type of body and a specified content type, and returns a wrapper object for the known response body format(s).
+	//
+	// Corresponds with POST /api/v1/private/items (the `CreatePrivateItem` operationId).
+	CreatePrivateItemWithBodyWithResponse(ctx context.Context, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*CreatePrivateItemResponse, error)
+
+	// CreatePrivateItemWithResponse Keep a private note, checklist, or table (#453)
+	//
+	// Takes a body of the `application/json` content type, and returns a wrapper object for the known response body format(s).
+	//
+	// Corresponds with POST /api/v1/private/items (the `CreatePrivateItem` operationId).
+	CreatePrivateItemWithResponse(ctx context.Context, body CreatePrivateItemJSONRequestBody, reqEditors ...RequestEditorFn) (*CreatePrivateItemResponse, error)
+
+	// DeletePrivateItemsWithBodyWithResponse Delete several private items (#453)
+	//
+	// Takes any type of body and a specified content type, and returns a wrapper object for the known response body format(s).
+	//
+	// Corresponds with POST /api/v1/private/items/delete (the `DeletePrivateItems` operationId).
+	DeletePrivateItemsWithBodyWithResponse(ctx context.Context, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*DeletePrivateItemsResponse, error)
+
+	// DeletePrivateItemsWithResponse Delete several private items (#453)
+	//
+	// Takes a body of the `application/json` content type, and returns a wrapper object for the known response body format(s).
+	//
+	// Corresponds with POST /api/v1/private/items/delete (the `DeletePrivateItems` operationId).
+	DeletePrivateItemsWithResponse(ctx context.Context, body DeletePrivateItemsJSONRequestBody, reqEditors ...RequestEditorFn) (*DeletePrivateItemsResponse, error)
+
+	// DeletePrivateItemWithResponse Delete a private item (#453)
+	//
+	// Returns a wrapper object for the known response body format(s).
+	//
+	// Corresponds with DELETE /api/v1/private/items/{id} (the `DeletePrivateItem` operationId).
+	DeletePrivateItemWithResponse(ctx context.Context, id string, reqEditors ...RequestEditorFn) (*DeletePrivateItemResponse, error)
+
+	// GetPrivateItemWithResponse One private item (#453)
+	//
+	// Returns a wrapper object for the known response body format(s).
+	//
+	// Corresponds with GET /api/v1/private/items/{id} (the `GetPrivateItem` operationId).
+	GetPrivateItemWithResponse(ctx context.Context, id string, reqEditors ...RequestEditorFn) (*GetPrivateItemResponse, error)
+
+	// UpdatePrivateItemWithBodyWithResponse Replace a private item's contents (#453)
+	//
+	// Takes any type of body and a specified content type, and returns a wrapper object for the known response body format(s).
+	//
+	// Corresponds with PUT /api/v1/private/items/{id} (the `UpdatePrivateItem` operationId).
+	UpdatePrivateItemWithBodyWithResponse(ctx context.Context, id string, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*UpdatePrivateItemResponse, error)
+
+	// UpdatePrivateItemWithResponse Replace a private item's contents (#453)
+	//
+	// Takes a body of the `application/json` content type, and returns a wrapper object for the known response body format(s).
+	//
+	// Corresponds with PUT /api/v1/private/items/{id} (the `UpdatePrivateItem` operationId).
+	UpdatePrivateItemWithResponse(ctx context.Context, id string, body UpdatePrivateItemJSONRequestBody, reqEditors ...RequestEditorFn) (*UpdatePrivateItemResponse, error)
+
+	// LockPrivateWithResponse Lock your private items now, on every device (#453)
+	//
+	// Returns a wrapper object for the known response body format(s).
+	//
+	// Corresponds with POST /api/v1/private/lock (the `LockPrivate` operationId).
+	LockPrivateWithResponse(ctx context.Context, reqEditors ...RequestEditorFn) (*LockPrivateResponse, error)
+
+	// RemovePrivatePassphraseWithResponse Keep your private items without a passphrase (#453)
+	//
+	// Returns a wrapper object for the known response body format(s).
+	//
+	// Corresponds with DELETE /api/v1/private/passphrase (the `RemovePrivatePassphrase` operationId).
+	RemovePrivatePassphraseWithResponse(ctx context.Context, reqEditors ...RequestEditorFn) (*RemovePrivatePassphraseResponse, error)
+
+	// SetPrivatePassphraseWithBodyWithResponse Lock your private items with a passphrase, or change it (#453)
+	//
+	// Takes any type of body and a specified content type, and returns a wrapper object for the known response body format(s).
+	//
+	// Corresponds with PUT /api/v1/private/passphrase (the `SetPrivatePassphrase` operationId).
+	SetPrivatePassphraseWithBodyWithResponse(ctx context.Context, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*SetPrivatePassphraseResponse, error)
+
+	// SetPrivatePassphraseWithResponse Lock your private items with a passphrase, or change it (#453)
+	//
+	// Takes a body of the `application/json` content type, and returns a wrapper object for the known response body format(s).
+	//
+	// Corresponds with PUT /api/v1/private/passphrase (the `SetPrivatePassphrase` operationId).
+	SetPrivatePassphraseWithResponse(ctx context.Context, body SetPrivatePassphraseJSONRequestBody, reqEditors ...RequestEditorFn) (*SetPrivatePassphraseResponse, error)
+
+	// UnlockPrivateWithBodyWithResponse Unlock your private items with the passphrase or the recovery code (#453)
+	//
+	// Takes any type of body and a specified content type, and returns a wrapper object for the known response body format(s).
+	//
+	// Corresponds with POST /api/v1/private/unlock (the `UnlockPrivate` operationId).
+	UnlockPrivateWithBodyWithResponse(ctx context.Context, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*UnlockPrivateResponse, error)
+
+	// UnlockPrivateWithResponse Unlock your private items with the passphrase or the recovery code (#453)
+	//
+	// Takes a body of the `application/json` content type, and returns a wrapper object for the known response body format(s).
+	//
+	// Corresponds with POST /api/v1/private/unlock (the `UnlockPrivate` operationId).
+	UnlockPrivateWithResponse(ctx context.Context, body UnlockPrivateJSONRequestBody, reqEditors ...RequestEditorFn) (*UnlockPrivateResponse, error)
+
 	// GetProfilePinsWithResponse The profiles each pinnable role is kept to (#345)
 	//
 	// Returns a wrapper object for the known response body format(s).
@@ -38897,6 +47277,24 @@ type ClientWithResponsesInterface interface {
 	// Corresponds with PATCH /api/v1/projects/{id} (the `UpdateProject` operationId).
 	UpdateProjectWithResponse(ctx context.Context, id string, body UpdateProjectJSONRequestBody, reqEditors ...RequestEditorFn) (*UpdateProjectResponse, error)
 
+	// ListProjectChatsWithResponse Every person's chats in a project
+	//
+	// Newest first, for anyone in the project (contract 1.174,
+	//
+	// Returns a wrapper object for the known response body format(s).
+	//
+	// Corresponds with GET /api/v1/projects/{id}/chats (the `ListProjectChats` operationId).
+	ListProjectChatsWithResponse(ctx context.Context, id string, reqEditors ...RequestEditorFn) (*ListProjectChatsResponse, error)
+
+	// GetProjectChatWithResponse Read a chat in a project
+	//
+	// Its title and what was said, without files or steps. Only its own person can go on with it.
+	//
+	// Returns a wrapper object for the known response body format(s).
+	//
+	// Corresponds with GET /api/v1/projects/{id}/chats/{chat} (the `GetProjectChat` operationId).
+	GetProjectChatWithResponse(ctx context.Context, id string, chat string, reqEditors ...RequestEditorFn) (*GetProjectChatResponse, error)
+
 	// AddProjectFileWithBodyWithResponse Add a file to a project
 	//
 	// The file joins the project's knowledge, which its chats search. A file with the same name is replaced. One that can't be read is refused.
@@ -38921,6 +47319,42 @@ type ClientWithResponsesInterface interface {
 	//
 	// Corresponds with DELETE /api/v1/projects/{id}/files/{name} (the `RemoveProjectFile` operationId).
 	RemoveProjectFileWithResponse(ctx context.Context, id string, name string, reqEditors ...RequestEditorFn) (*RemoveProjectFileResponse, error)
+
+	// ListProjectMembersWithResponse Who a project can be shared with
+	//
+	// Every Member, Admin, and the Owner but the caller, with the access each has now, empty for none. For the person who made the project (contract 1.174,
+	//
+	// Returns a wrapper object for the known response body format(s).
+	//
+	// Corresponds with GET /api/v1/projects/{id}/members (the `ListProjectMembers` operationId).
+	ListProjectMembersWithResponse(ctx context.Context, id string, reqEditors ...RequestEditorFn) (*ListProjectMembersResponse, error)
+
+	// ShareProjectWithBodyWithResponse Share a project
+	//
+	// Replaces who the project is shared with, for `view` or `chat`. Everyone in it reads all its chats. The chats of someone left out move out of it and stay theirs.
+	//
+	// Takes any type of body and a specified content type, and returns a wrapper object for the known response body format(s).
+	//
+	// Corresponds with PUT /api/v1/projects/{id}/members (the `ShareProject` operationId).
+	ShareProjectWithBodyWithResponse(ctx context.Context, id string, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*ShareProjectResponse, error)
+
+	// ShareProjectWithResponse Share a project
+	//
+	// Replaces who the project is shared with, for `view` or `chat`. Everyone in it reads all its chats. The chats of someone left out move out of it and stay theirs.
+	//
+	// Takes a body of the `application/json` content type, and returns a wrapper object for the known response body format(s).
+	//
+	// Corresponds with PUT /api/v1/projects/{id}/members (the `ShareProject` operationId).
+	ShareProjectWithResponse(ctx context.Context, id string, body ShareProjectJSONRequestBody, reqEditors ...RequestEditorFn) (*ShareProjectResponse, error)
+
+	// LeaveProjectWithResponse Leave a project shared with the caller
+	//
+	// The caller's chats move out of it and stay theirs.
+	//
+	// Returns a wrapper object for the known response body format(s).
+	//
+	// Corresponds with DELETE /api/v1/projects/{id}/members/me (the `LeaveProject` operationId).
+	LeaveProjectWithResponse(ctx context.Context, id string, reqEditors ...RequestEditorFn) (*LeaveProjectResponse, error)
 
 	// GetCommunityRatingsWithResponse Everyone's ratings of the models here, from hardware like this computer's and overall
 	//
@@ -39144,6 +47578,13 @@ type ClientWithResponsesInterface interface {
 	//
 	// Corresponds with POST /api/v1/settings/reset (the `ResetApp` operationId).
 	ResetAppWithResponse(ctx context.Context, params *ResetAppParams, body ResetAppJSONRequestBody, reqEditors ...RequestEditorFn) (*ResetAppResponse, error)
+
+	// ListSharedChatsWithResponse The caller's chats that are shared now, newest first (#1824, contract 1.221)
+	//
+	// Returns a wrapper object for the known response body format(s).
+	//
+	// Corresponds with GET /api/v1/shared (the `ListSharedChats` operationId).
+	ListSharedChatsWithResponse(ctx context.Context, reqEditors ...RequestEditorFn) (*ListSharedChatsResponse, error)
 
 	// GetSharedChatWithResponse A shared chat's page, for anyone on the network with the link (#1585)
 	//
@@ -39401,7 +47842,7 @@ type ClientWithResponsesInterface interface {
 
 	// GetToolAccessWithResponse Who gets each connected source's tools (Admin)
 	//
-	// A source not listed is everyone's. Sources are webapi:<id> and mcp:<id>.
+	// A source not listed is everyone's. Sources are webapi:<id>, mcp:<id> and, for a knowledge source, knowledge:<id>.
 	//
 	// Returns a wrapper object for the known response body format(s).
 	//
@@ -39919,12 +48360,12 @@ type ClientWithResponsesInterface interface {
 
 	// VoiceRealtimeWithResponse Live voice mode, over a WebSocket (#795)
 	//
-	// Upgrades to a WebSocket that speaks a subset of OpenAI's Realtime protocol, one JSON event per text message (docs/voice.md; subprotocol realtime). Audio is pcm16, mono, 24 kHz, base64 in input_audio_buffer.append and response.audio.delta. The server finds the end of each turn (server_vad), transcribes it with Whisper, answers it in a chat of the caller's, and speaks the answer with Piper a sentence at a time; talking over an answer stops it. response.done's metadata.toskar_latency has stt_ms, llm_first_token_ms, first_audio_ms, and end_to_end_ms. Visitors and paired devices may use it, with the voice capability (contract 1.100). 426 WEBSOCKET_REQUIRED without an upgrade; 503 SPEECH_UNAVAILABLE when speech isn't set up.
+	// Upgrades to a WebSocket that speaks a subset of OpenAI's Realtime protocol, one JSON event per text message (docs/voice.md; subprotocol realtime). Audio is pcm16, mono, 24 kHz, base64 in input_audio_buffer.append and response.audio.delta. The server finds the end of each turn (server_vad), transcribes it with Whisper, answers it in a chat of the caller's, and speaks the answer with Piper a sentence at a time; talking over an answer stops it. response.done's metadata.toskar_latency has stt_ms, llm_first_token_ms, first_audio_ms, and end_to_end_ms. With mouth_shapes=1 in the query, or mouth_shapes true in session.update, each response.audio.delta has mouth, the shapes a voice avatar's mouth takes through its audio (contract 1.198). Visitors and paired devices may use it, with the voice capability (contract 1.100). 426 WEBSOCKET_REQUIRED without an upgrade; 503 SPEECH_UNAVAILABLE when speech isn't set up.
 	//
 	// Returns a wrapper object for the known response body format(s).
 	//
 	// Corresponds with GET /api/v1/voice/realtime (the `VoiceRealtime` operationId).
-	VoiceRealtimeWithResponse(ctx context.Context, reqEditors ...RequestEditorFn) (*VoiceRealtimeResponse, error)
+	VoiceRealtimeWithResponse(ctx context.Context, params *VoiceRealtimeParams, reqEditors ...RequestEditorFn) (*VoiceRealtimeResponse, error)
 
 	// VoiceTurnWithBodyWithResponse One tap-to-talk voice turn, over plain HTTPS (#1509)
 	//
@@ -40113,6 +48554,24 @@ type ClientWithResponsesInterface interface {
 	//
 	// Corresponds with POST /v1/chat/completions (the `OpenaiChatCompletions` operationId).
 	OpenaiChatCompletionsWithResponse(ctx context.Context, body OpenaiChatCompletionsJSONRequestBody, reqEditors ...RequestEditorFn) (*OpenaiChatCompletionsResponse, error)
+
+	// OpenaiCompletionsWithBodyWithResponse OpenAI-compatible text completions, for editors' autocomplete
+	//
+	// Goes on from the prompt with a model on this computer, with no chat template (#1119, contract 1.172). With a suffix, the model writes what belongs between prompt and suffix, when its entry in /v1/models has fill_in_the_middle. Always raw: model is raw:<model id>, and the key needs raw access, as on /v1/chat/completions. OpenAI's other sampling fields apply too.
+	//
+	// Takes any type of body and a specified content type, and returns a wrapper object for the known response body format(s).
+	//
+	// Corresponds with POST /v1/completions (the `OpenaiCompletions` operationId).
+	OpenaiCompletionsWithBodyWithResponse(ctx context.Context, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*OpenaiCompletionsResponse, error)
+
+	// OpenaiCompletionsWithResponse OpenAI-compatible text completions, for editors' autocomplete
+	//
+	// Goes on from the prompt with a model on this computer, with no chat template (#1119, contract 1.172). With a suffix, the model writes what belongs between prompt and suffix, when its entry in /v1/models has fill_in_the_middle. Always raw: model is raw:<model id>, and the key needs raw access, as on /v1/chat/completions. OpenAI's other sampling fields apply too.
+	//
+	// Takes a body of the `application/json` content type, and returns a wrapper object for the known response body format(s).
+	//
+	// Corresponds with POST /v1/completions (the `OpenaiCompletions` operationId).
+	OpenaiCompletionsWithResponse(ctx context.Context, body OpenaiCompletionsJSONRequestBody, reqEditors ...RequestEditorFn) (*OpenaiCompletionsResponse, error)
 
 	// OpenaiEmbeddingsWithBodyWithResponse OpenAI Embeddings
 	//
@@ -40700,6 +49159,163 @@ func (r OllamaTagsResponse) StatusCode() int {
 
 // ContentType is a convenience method to retrieve the Content-Type value from the HTTP response headers
 func (r OllamaTagsResponse) ContentType() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Header.Get("Content-Type")
+	}
+	return ""
+}
+
+type GetAccessRecordResponse struct {
+	Body         []byte
+	HTTPResponse *http.Response
+	// JSON200 the response for an HTTP 200 `application/json` response
+	JSON200 *AccessRecordPage
+}
+
+// GetJSON200 returns the response for an HTTP 200 `application/json` response
+func (r GetAccessRecordResponse) GetJSON200() *AccessRecordPage {
+	return r.JSON200
+}
+
+// GetBody returns the raw response body bytes
+func (r GetAccessRecordResponse) GetBody() []byte {
+	return r.Body
+}
+
+// Status returns HTTPResponse.Status
+func (r GetAccessRecordResponse) Status() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Status
+	}
+	return http.StatusText(0)
+}
+
+// StatusCode returns HTTPResponse.StatusCode
+func (r GetAccessRecordResponse) StatusCode() int {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.StatusCode
+	}
+	return 0
+}
+
+// ContentType is a convenience method to retrieve the Content-Type value from the HTTP response headers
+func (r GetAccessRecordResponse) ContentType() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Header.Get("Content-Type")
+	}
+	return ""
+}
+
+type SetAccessRecordResponse struct {
+	Body         []byte
+	HTTPResponse *http.Response
+}
+
+// GetBody returns the raw response body bytes
+func (r SetAccessRecordResponse) GetBody() []byte {
+	return r.Body
+}
+
+// Status returns HTTPResponse.Status
+func (r SetAccessRecordResponse) Status() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Status
+	}
+	return http.StatusText(0)
+}
+
+// StatusCode returns HTTPResponse.StatusCode
+func (r SetAccessRecordResponse) StatusCode() int {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.StatusCode
+	}
+	return 0
+}
+
+// ContentType is a convenience method to retrieve the Content-Type value from the HTTP response headers
+func (r SetAccessRecordResponse) ContentType() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Header.Get("Content-Type")
+	}
+	return ""
+}
+
+type ListAnimalAlertsResponse struct {
+	Body         []byte
+	HTTPResponse *http.Response
+	// JSON200 the response for an HTTP 200 `application/json` response
+	JSON200 *AnimalAlerts
+}
+
+// GetJSON200 returns the response for an HTTP 200 `application/json` response
+func (r ListAnimalAlertsResponse) GetJSON200() *AnimalAlerts {
+	return r.JSON200
+}
+
+// GetBody returns the raw response body bytes
+func (r ListAnimalAlertsResponse) GetBody() []byte {
+	return r.Body
+}
+
+// Status returns HTTPResponse.Status
+func (r ListAnimalAlertsResponse) Status() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Status
+	}
+	return http.StatusText(0)
+}
+
+// StatusCode returns HTTPResponse.StatusCode
+func (r ListAnimalAlertsResponse) StatusCode() int {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.StatusCode
+	}
+	return 0
+}
+
+// ContentType is a convenience method to retrieve the Content-Type value from the HTTP response headers
+func (r ListAnimalAlertsResponse) ContentType() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Header.Get("Content-Type")
+	}
+	return ""
+}
+
+type SetAnimalAlertResponse struct {
+	Body         []byte
+	HTTPResponse *http.Response
+	// JSON200 the response for an HTTP 200 `application/json` response
+	JSON200 *AnimalAlerts
+}
+
+// GetJSON200 returns the response for an HTTP 200 `application/json` response
+func (r SetAnimalAlertResponse) GetJSON200() *AnimalAlerts {
+	return r.JSON200
+}
+
+// GetBody returns the raw response body bytes
+func (r SetAnimalAlertResponse) GetBody() []byte {
+	return r.Body
+}
+
+// Status returns HTTPResponse.Status
+func (r SetAnimalAlertResponse) Status() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Status
+	}
+	return http.StatusText(0)
+}
+
+// StatusCode returns HTTPResponse.StatusCode
+func (r SetAnimalAlertResponse) StatusCode() int {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.StatusCode
+	}
+	return 0
+}
+
+// ContentType is a convenience method to retrieve the Content-Type value from the HTTP response headers
+func (r SetAnimalAlertResponse) ContentType() string {
 	if r.HTTPResponse != nil {
 		return r.HTTPResponse.Header.Get("Content-Type")
 	}
@@ -42248,6 +50864,95 @@ func (r StartBenchmarkResponse) ContentType() string {
 	return ""
 }
 
+type ListSharedBenchmarksResponse struct {
+	Body         []byte
+	HTTPResponse *http.Response
+	// JSON200 the response for an HTTP 200 `application/json` response
+	JSON200 *[]SharedBenchmark
+}
+
+// GetJSON200 returns the response for an HTTP 200 `application/json` response
+func (r ListSharedBenchmarksResponse) GetJSON200() *[]SharedBenchmark {
+	return r.JSON200
+}
+
+// GetBody returns the raw response body bytes
+func (r ListSharedBenchmarksResponse) GetBody() []byte {
+	return r.Body
+}
+
+// Status returns HTTPResponse.Status
+func (r ListSharedBenchmarksResponse) Status() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Status
+	}
+	return http.StatusText(0)
+}
+
+// StatusCode returns HTTPResponse.StatusCode
+func (r ListSharedBenchmarksResponse) StatusCode() int {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.StatusCode
+	}
+	return 0
+}
+
+// ContentType is a convenience method to retrieve the Content-Type value from the HTTP response headers
+func (r ListSharedBenchmarksResponse) ContentType() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Header.Get("Content-Type")
+	}
+	return ""
+}
+
+type WithdrawSharedBenchmarksResponse struct {
+	Body         []byte
+	HTTPResponse *http.Response
+	// JSON404 the response for an HTTP 404 `application/json` response
+	JSON404 *Error
+	// JSON502 the response for an HTTP 502 `application/json` response
+	JSON502 *Error
+}
+
+// GetJSON404 returns the response for an HTTP 404 `application/json` response
+func (r WithdrawSharedBenchmarksResponse) GetJSON404() *Error {
+	return r.JSON404
+}
+
+// GetJSON502 returns the response for an HTTP 502 `application/json` response
+func (r WithdrawSharedBenchmarksResponse) GetJSON502() *Error {
+	return r.JSON502
+}
+
+// GetBody returns the raw response body bytes
+func (r WithdrawSharedBenchmarksResponse) GetBody() []byte {
+	return r.Body
+}
+
+// Status returns HTTPResponse.Status
+func (r WithdrawSharedBenchmarksResponse) Status() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Status
+	}
+	return http.StatusText(0)
+}
+
+// StatusCode returns HTTPResponse.StatusCode
+func (r WithdrawSharedBenchmarksResponse) StatusCode() int {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.StatusCode
+	}
+	return 0
+}
+
+// ContentType is a convenience method to retrieve the Content-Type value from the HTTP response headers
+func (r WithdrawSharedBenchmarksResponse) ContentType() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Header.Get("Content-Type")
+	}
+	return ""
+}
+
 type ListBenchmarkWorkloadsResponse struct {
 	Body         []byte
 	HTTPResponse *http.Response
@@ -42371,6 +51076,116 @@ func (r CancelBenchmarkResponse) ContentType() string {
 	return ""
 }
 
+type PreviewBenchmarkShareResponse struct {
+	Body         []byte
+	HTTPResponse *http.Response
+	// JSON200 the response for an HTTP 200 `application/json` response
+	JSON200 *[]BenchmarkShare
+	// JSON409 the response for an HTTP 409 `application/json` response
+	JSON409 *Error
+}
+
+// GetJSON200 returns the response for an HTTP 200 `application/json` response
+func (r PreviewBenchmarkShareResponse) GetJSON200() *[]BenchmarkShare {
+	return r.JSON200
+}
+
+// GetJSON409 returns the response for an HTTP 409 `application/json` response
+func (r PreviewBenchmarkShareResponse) GetJSON409() *Error {
+	return r.JSON409
+}
+
+// GetBody returns the raw response body bytes
+func (r PreviewBenchmarkShareResponse) GetBody() []byte {
+	return r.Body
+}
+
+// Status returns HTTPResponse.Status
+func (r PreviewBenchmarkShareResponse) Status() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Status
+	}
+	return http.StatusText(0)
+}
+
+// StatusCode returns HTTPResponse.StatusCode
+func (r PreviewBenchmarkShareResponse) StatusCode() int {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.StatusCode
+	}
+	return 0
+}
+
+// ContentType is a convenience method to retrieve the Content-Type value from the HTTP response headers
+func (r PreviewBenchmarkShareResponse) ContentType() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Header.Get("Content-Type")
+	}
+	return ""
+}
+
+type ShareBenchmarkResponse struct {
+	Body         []byte
+	HTTPResponse *http.Response
+	// JSON200 the response for an HTTP 200 `application/json` response
+	JSON200 *[]BenchmarkShare
+	// JSON409 the response for an HTTP 409 `application/json` response
+	JSON409 *Error
+	// JSON422 the response for an HTTP 422 `application/json` response
+	JSON422 *Error
+	// JSON502 the response for an HTTP 502 `application/json` response
+	JSON502 *Error
+}
+
+// GetJSON200 returns the response for an HTTP 200 `application/json` response
+func (r ShareBenchmarkResponse) GetJSON200() *[]BenchmarkShare {
+	return r.JSON200
+}
+
+// GetJSON409 returns the response for an HTTP 409 `application/json` response
+func (r ShareBenchmarkResponse) GetJSON409() *Error {
+	return r.JSON409
+}
+
+// GetJSON422 returns the response for an HTTP 422 `application/json` response
+func (r ShareBenchmarkResponse) GetJSON422() *Error {
+	return r.JSON422
+}
+
+// GetJSON502 returns the response for an HTTP 502 `application/json` response
+func (r ShareBenchmarkResponse) GetJSON502() *Error {
+	return r.JSON502
+}
+
+// GetBody returns the raw response body bytes
+func (r ShareBenchmarkResponse) GetBody() []byte {
+	return r.Body
+}
+
+// Status returns HTTPResponse.Status
+func (r ShareBenchmarkResponse) Status() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Status
+	}
+	return http.StatusText(0)
+}
+
+// StatusCode returns HTTPResponse.StatusCode
+func (r ShareBenchmarkResponse) StatusCode() int {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.StatusCode
+	}
+	return 0
+}
+
+// ContentType is a convenience method to retrieve the Content-Type value from the HTTP response headers
+func (r ShareBenchmarkResponse) ContentType() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Header.Get("Content-Type")
+	}
+	return ""
+}
+
 type ListCachesResponse struct {
 	Body         []byte
 	HTTPResponse *http.Response
@@ -42447,6 +51262,115 @@ func (r ClearCacheResponse) StatusCode() int {
 
 // ContentType is a convenience method to retrieve the Content-Type value from the HTTP response headers
 func (r ClearCacheResponse) ContentType() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Header.Get("Content-Type")
+	}
+	return ""
+}
+
+type ListCameraMotionsResponse struct {
+	Body         []byte
+	HTTPResponse *http.Response
+	// JSON200 the response for an HTTP 200 `application/json` response
+	JSON200 *CameraMotions
+}
+
+// GetJSON200 returns the response for an HTTP 200 `application/json` response
+func (r ListCameraMotionsResponse) GetJSON200() *CameraMotions {
+	return r.JSON200
+}
+
+// GetBody returns the raw response body bytes
+func (r ListCameraMotionsResponse) GetBody() []byte {
+	return r.Body
+}
+
+// Status returns HTTPResponse.Status
+func (r ListCameraMotionsResponse) Status() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Status
+	}
+	return http.StatusText(0)
+}
+
+// StatusCode returns HTTPResponse.StatusCode
+func (r ListCameraMotionsResponse) StatusCode() int {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.StatusCode
+	}
+	return 0
+}
+
+// ContentType is a convenience method to retrieve the Content-Type value from the HTTP response headers
+func (r ListCameraMotionsResponse) ContentType() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Header.Get("Content-Type")
+	}
+	return ""
+}
+
+type MoveCameraResponse struct {
+	Body         []byte
+	HTTPResponse *http.Response
+}
+
+// GetBody returns the raw response body bytes
+func (r MoveCameraResponse) GetBody() []byte {
+	return r.Body
+}
+
+// Status returns HTTPResponse.Status
+func (r MoveCameraResponse) Status() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Status
+	}
+	return http.StatusText(0)
+}
+
+// StatusCode returns HTTPResponse.StatusCode
+func (r MoveCameraResponse) StatusCode() int {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.StatusCode
+	}
+	return 0
+}
+
+// ContentType is a convenience method to retrieve the Content-Type value from the HTTP response headers
+func (r MoveCameraResponse) ContentType() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Header.Get("Content-Type")
+	}
+	return ""
+}
+
+type GetCameraPictureResponse struct {
+	Body         []byte
+	HTTPResponse *http.Response
+}
+
+// GetBody returns the raw response body bytes
+func (r GetCameraPictureResponse) GetBody() []byte {
+	return r.Body
+}
+
+// Status returns HTTPResponse.Status
+func (r GetCameraPictureResponse) Status() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Status
+	}
+	return http.StatusText(0)
+}
+
+// StatusCode returns HTTPResponse.StatusCode
+func (r GetCameraPictureResponse) StatusCode() int {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.StatusCode
+	}
+	return 0
+}
+
+// ContentType is a convenience method to retrieve the Content-Type value from the HTTP response headers
+func (r GetCameraPictureResponse) ContentType() string {
 	if r.HTTPResponse != nil {
 		return r.HTTPResponse.Header.Get("Content-Type")
 	}
@@ -42918,6 +51842,47 @@ func (r DeleteComfyWorkflowResponse) ContentType() string {
 	return ""
 }
 
+type UseComfyWorkflowResponse struct {
+	Body         []byte
+	HTTPResponse *http.Response
+	// JSON200 the response for an HTTP 200 `application/json` response
+	JSON200 *ComfyWorkflow
+}
+
+// GetJSON200 returns the response for an HTTP 200 `application/json` response
+func (r UseComfyWorkflowResponse) GetJSON200() *ComfyWorkflow {
+	return r.JSON200
+}
+
+// GetBody returns the raw response body bytes
+func (r UseComfyWorkflowResponse) GetBody() []byte {
+	return r.Body
+}
+
+// Status returns HTTPResponse.Status
+func (r UseComfyWorkflowResponse) Status() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Status
+	}
+	return http.StatusText(0)
+}
+
+// StatusCode returns HTTPResponse.StatusCode
+func (r UseComfyWorkflowResponse) StatusCode() int {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.StatusCode
+	}
+	return 0
+}
+
+// ContentType is a convenience method to retrieve the Content-Type value from the HTTP response headers
+func (r UseComfyWorkflowResponse) ContentType() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Header.Get("Content-Type")
+	}
+	return ""
+}
+
 type ListConnectorsResponse struct {
 	Body         []byte
 	HTTPResponse *http.Response
@@ -42953,6 +51918,129 @@ func (r ListConnectorsResponse) StatusCode() int {
 
 // ContentType is a convenience method to retrieve the Content-Type value from the HTTP response headers
 func (r ListConnectorsResponse) ContentType() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Header.Get("Content-Type")
+	}
+	return ""
+}
+
+type AddReolinkCameraResponse struct {
+	Body         []byte
+	HTTPResponse *http.Response
+	// JSON200 the response for an HTTP 200 `application/json` response
+	JSON200 *ConnectorStatus
+}
+
+// GetJSON200 returns the response for an HTTP 200 `application/json` response
+func (r AddReolinkCameraResponse) GetJSON200() *ConnectorStatus {
+	return r.JSON200
+}
+
+// GetBody returns the raw response body bytes
+func (r AddReolinkCameraResponse) GetBody() []byte {
+	return r.Body
+}
+
+// Status returns HTTPResponse.Status
+func (r AddReolinkCameraResponse) Status() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Status
+	}
+	return http.StatusText(0)
+}
+
+// StatusCode returns HTTPResponse.StatusCode
+func (r AddReolinkCameraResponse) StatusCode() int {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.StatusCode
+	}
+	return 0
+}
+
+// ContentType is a convenience method to retrieve the Content-Type value from the HTTP response headers
+func (r AddReolinkCameraResponse) ContentType() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Header.Get("Content-Type")
+	}
+	return ""
+}
+
+type RemoveReolinkCameraResponse struct {
+	Body         []byte
+	HTTPResponse *http.Response
+	// JSON200 the response for an HTTP 200 `application/json` response
+	JSON200 *ConnectorStatus
+}
+
+// GetJSON200 returns the response for an HTTP 200 `application/json` response
+func (r RemoveReolinkCameraResponse) GetJSON200() *ConnectorStatus {
+	return r.JSON200
+}
+
+// GetBody returns the raw response body bytes
+func (r RemoveReolinkCameraResponse) GetBody() []byte {
+	return r.Body
+}
+
+// Status returns HTTPResponse.Status
+func (r RemoveReolinkCameraResponse) Status() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Status
+	}
+	return http.StatusText(0)
+}
+
+// StatusCode returns HTTPResponse.StatusCode
+func (r RemoveReolinkCameraResponse) StatusCode() int {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.StatusCode
+	}
+	return 0
+}
+
+// ContentType is a convenience method to retrieve the Content-Type value from the HTTP response headers
+func (r RemoveReolinkCameraResponse) ContentType() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Header.Get("Content-Type")
+	}
+	return ""
+}
+
+type UpdateReolinkCameraResponse struct {
+	Body         []byte
+	HTTPResponse *http.Response
+	// JSON200 the response for an HTTP 200 `application/json` response
+	JSON200 *ConnectorStatus
+}
+
+// GetJSON200 returns the response for an HTTP 200 `application/json` response
+func (r UpdateReolinkCameraResponse) GetJSON200() *ConnectorStatus {
+	return r.JSON200
+}
+
+// GetBody returns the raw response body bytes
+func (r UpdateReolinkCameraResponse) GetBody() []byte {
+	return r.Body
+}
+
+// Status returns HTTPResponse.Status
+func (r UpdateReolinkCameraResponse) Status() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Status
+	}
+	return http.StatusText(0)
+}
+
+// StatusCode returns HTTPResponse.StatusCode
+func (r UpdateReolinkCameraResponse) StatusCode() int {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.StatusCode
+	}
+	return 0
+}
+
+// ContentType is a convenience method to retrieve the Content-Type value from the HTTP response headers
+func (r UpdateReolinkCameraResponse) ContentType() string {
 	if r.HTTPResponse != nil {
 		return r.HTTPResponse.Header.Get("Content-Type")
 	}
@@ -43396,6 +52484,238 @@ func (r ListConversationArtifactsResponse) ContentType() string {
 	return ""
 }
 
+type CreateDraftedAutomationResponse struct {
+	Body         []byte
+	HTTPResponse *http.Response
+	// JSON201 the response for an HTTP 201 `application/json` response
+	JSON201 *Automation
+}
+
+// GetJSON201 returns the response for an HTTP 201 `application/json` response
+func (r CreateDraftedAutomationResponse) GetJSON201() *Automation {
+	return r.JSON201
+}
+
+// GetBody returns the raw response body bytes
+func (r CreateDraftedAutomationResponse) GetBody() []byte {
+	return r.Body
+}
+
+// Status returns HTTPResponse.Status
+func (r CreateDraftedAutomationResponse) Status() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Status
+	}
+	return http.StatusText(0)
+}
+
+// StatusCode returns HTTPResponse.StatusCode
+func (r CreateDraftedAutomationResponse) StatusCode() int {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.StatusCode
+	}
+	return 0
+}
+
+// ContentType is a convenience method to retrieve the Content-Type value from the HTTP response headers
+func (r CreateDraftedAutomationResponse) ContentType() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Header.Get("Content-Type")
+	}
+	return ""
+}
+
+type CloseChatBrowserResponse struct {
+	Body         []byte
+	HTTPResponse *http.Response
+}
+
+// GetBody returns the raw response body bytes
+func (r CloseChatBrowserResponse) GetBody() []byte {
+	return r.Body
+}
+
+// Status returns HTTPResponse.Status
+func (r CloseChatBrowserResponse) Status() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Status
+	}
+	return http.StatusText(0)
+}
+
+// StatusCode returns HTTPResponse.StatusCode
+func (r CloseChatBrowserResponse) StatusCode() int {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.StatusCode
+	}
+	return 0
+}
+
+// ContentType is a convenience method to retrieve the Content-Type value from the HTTP response headers
+func (r CloseChatBrowserResponse) ContentType() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Header.Get("Content-Type")
+	}
+	return ""
+}
+
+type GetChatBrowserResponse struct {
+	Body         []byte
+	HTTPResponse *http.Response
+	// JSON200 the response for an HTTP 200 `application/json` response
+	JSON200 *BrowserView
+}
+
+// GetJSON200 returns the response for an HTTP 200 `application/json` response
+func (r GetChatBrowserResponse) GetJSON200() *BrowserView {
+	return r.JSON200
+}
+
+// GetBody returns the raw response body bytes
+func (r GetChatBrowserResponse) GetBody() []byte {
+	return r.Body
+}
+
+// Status returns HTTPResponse.Status
+func (r GetChatBrowserResponse) Status() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Status
+	}
+	return http.StatusText(0)
+}
+
+// StatusCode returns HTTPResponse.StatusCode
+func (r GetChatBrowserResponse) StatusCode() int {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.StatusCode
+	}
+	return 0
+}
+
+// ContentType is a convenience method to retrieve the Content-Type value from the HTTP response headers
+func (r GetChatBrowserResponse) ContentType() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Header.Get("Content-Type")
+	}
+	return ""
+}
+
+type HandBackChatBrowserResponse struct {
+	Body         []byte
+	HTTPResponse *http.Response
+	// JSON200 the response for an HTTP 200 `application/json` response
+	JSON200 *BrowserView
+}
+
+// GetJSON200 returns the response for an HTTP 200 `application/json` response
+func (r HandBackChatBrowserResponse) GetJSON200() *BrowserView {
+	return r.JSON200
+}
+
+// GetBody returns the raw response body bytes
+func (r HandBackChatBrowserResponse) GetBody() []byte {
+	return r.Body
+}
+
+// Status returns HTTPResponse.Status
+func (r HandBackChatBrowserResponse) Status() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Status
+	}
+	return http.StatusText(0)
+}
+
+// StatusCode returns HTTPResponse.StatusCode
+func (r HandBackChatBrowserResponse) StatusCode() int {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.StatusCode
+	}
+	return 0
+}
+
+// ContentType is a convenience method to retrieve the Content-Type value from the HTTP response headers
+func (r HandBackChatBrowserResponse) ContentType() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Header.Get("Content-Type")
+	}
+	return ""
+}
+
+type SendChatBrowserInputResponse struct {
+	Body         []byte
+	HTTPResponse *http.Response
+}
+
+// GetBody returns the raw response body bytes
+func (r SendChatBrowserInputResponse) GetBody() []byte {
+	return r.Body
+}
+
+// Status returns HTTPResponse.Status
+func (r SendChatBrowserInputResponse) Status() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Status
+	}
+	return http.StatusText(0)
+}
+
+// StatusCode returns HTTPResponse.StatusCode
+func (r SendChatBrowserInputResponse) StatusCode() int {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.StatusCode
+	}
+	return 0
+}
+
+// ContentType is a convenience method to retrieve the Content-Type value from the HTTP response headers
+func (r SendChatBrowserInputResponse) ContentType() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Header.Get("Content-Type")
+	}
+	return ""
+}
+
+type TakeOverChatBrowserResponse struct {
+	Body         []byte
+	HTTPResponse *http.Response
+	// JSON200 the response for an HTTP 200 `application/json` response
+	JSON200 *BrowserView
+}
+
+// GetJSON200 returns the response for an HTTP 200 `application/json` response
+func (r TakeOverChatBrowserResponse) GetJSON200() *BrowserView {
+	return r.JSON200
+}
+
+// GetBody returns the raw response body bytes
+func (r TakeOverChatBrowserResponse) GetBody() []byte {
+	return r.Body
+}
+
+// Status returns HTTPResponse.Status
+func (r TakeOverChatBrowserResponse) Status() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Status
+	}
+	return http.StatusText(0)
+}
+
+// StatusCode returns HTTPResponse.StatusCode
+func (r TakeOverChatBrowserResponse) StatusCode() int {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.StatusCode
+	}
+	return 0
+}
+
+// ContentType is a convenience method to retrieve the Content-Type value from the HTTP response headers
+func (r TakeOverChatBrowserResponse) ContentType() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Header.Get("Content-Type")
+	}
+	return ""
+}
+
 type CompactConversationResponse struct {
 	Body         []byte
 	HTTPResponse *http.Response
@@ -43554,6 +52874,129 @@ func (r ShowMessageVersionResponse) StatusCode() int {
 
 // ContentType is a convenience method to retrieve the Content-Type value from the HTTP response headers
 func (r ShowMessageVersionResponse) ContentType() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Header.Get("Content-Type")
+	}
+	return ""
+}
+
+type GetToolPageResponse struct {
+	Body         []byte
+	HTTPResponse *http.Response
+	// JSON200 the response for an HTTP 200 `application/json` response
+	JSON200 *ToolPage
+}
+
+// GetJSON200 returns the response for an HTTP 200 `application/json` response
+func (r GetToolPageResponse) GetJSON200() *ToolPage {
+	return r.JSON200
+}
+
+// GetBody returns the raw response body bytes
+func (r GetToolPageResponse) GetBody() []byte {
+	return r.Body
+}
+
+// Status returns HTTPResponse.Status
+func (r GetToolPageResponse) Status() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Status
+	}
+	return http.StatusText(0)
+}
+
+// StatusCode returns HTTPResponse.StatusCode
+func (r GetToolPageResponse) StatusCode() int {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.StatusCode
+	}
+	return 0
+}
+
+// ContentType is a convenience method to retrieve the Content-Type value from the HTTP response headers
+func (r GetToolPageResponse) ContentType() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Header.Get("Content-Type")
+	}
+	return ""
+}
+
+type CallPageToolResponse struct {
+	Body         []byte
+	HTTPResponse *http.Response
+	// JSON200 the response for an HTTP 200 `application/json` response
+	JSON200 *MCPToolResult
+}
+
+// GetJSON200 returns the response for an HTTP 200 `application/json` response
+func (r CallPageToolResponse) GetJSON200() *MCPToolResult {
+	return r.JSON200
+}
+
+// GetBody returns the raw response body bytes
+func (r CallPageToolResponse) GetBody() []byte {
+	return r.Body
+}
+
+// Status returns HTTPResponse.Status
+func (r CallPageToolResponse) Status() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Status
+	}
+	return http.StatusText(0)
+}
+
+// StatusCode returns HTTPResponse.StatusCode
+func (r CallPageToolResponse) StatusCode() int {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.StatusCode
+	}
+	return 0
+}
+
+// ContentType is a convenience method to retrieve the Content-Type value from the HTTP response headers
+func (r CallPageToolResponse) ContentType() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Header.Get("Content-Type")
+	}
+	return ""
+}
+
+type ReadPageResourceResponse struct {
+	Body         []byte
+	HTTPResponse *http.Response
+	// JSON200 the response for an HTTP 200 `application/json` response
+	JSON200 *MCPResourceResult
+}
+
+// GetJSON200 returns the response for an HTTP 200 `application/json` response
+func (r ReadPageResourceResponse) GetJSON200() *MCPResourceResult {
+	return r.JSON200
+}
+
+// GetBody returns the raw response body bytes
+func (r ReadPageResourceResponse) GetBody() []byte {
+	return r.Body
+}
+
+// Status returns HTTPResponse.Status
+func (r ReadPageResourceResponse) Status() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Status
+	}
+	return http.StatusText(0)
+}
+
+// StatusCode returns HTTPResponse.StatusCode
+func (r ReadPageResourceResponse) StatusCode() int {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.StatusCode
+	}
+	return 0
+}
+
+// ContentType is a convenience method to retrieve the Content-Type value from the HTTP response headers
+func (r ReadPageResourceResponse) ContentType() string {
 	if r.HTTPResponse != nil {
 		return r.HTTPResponse.Header.Get("Content-Type")
 	}
@@ -43821,6 +53264,47 @@ func (r GetChatTurnResponse) StatusCode() int {
 
 // ContentType is a convenience method to retrieve the Content-Type value from the HTTP response headers
 func (r GetChatTurnResponse) ContentType() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Header.Get("Content-Type")
+	}
+	return ""
+}
+
+type GetDashboardResponse struct {
+	Body         []byte
+	HTTPResponse *http.Response
+	// JSON200 the response for an HTTP 200 `application/json` response
+	JSON200 *Dashboard
+}
+
+// GetJSON200 returns the response for an HTTP 200 `application/json` response
+func (r GetDashboardResponse) GetJSON200() *Dashboard {
+	return r.JSON200
+}
+
+// GetBody returns the raw response body bytes
+func (r GetDashboardResponse) GetBody() []byte {
+	return r.Body
+}
+
+// Status returns HTTPResponse.Status
+func (r GetDashboardResponse) Status() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Status
+	}
+	return http.StatusText(0)
+}
+
+// StatusCode returns HTTPResponse.StatusCode
+func (r GetDashboardResponse) StatusCode() int {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.StatusCode
+	}
+	return 0
+}
+
+// ContentType is a convenience method to retrieve the Content-Type value from the HTTP response headers
+func (r GetDashboardResponse) ContentType() string {
 	if r.HTTPResponse != nil {
 		return r.HTTPResponse.Header.Get("Content-Type")
 	}
@@ -44348,6 +53832,81 @@ func (r GetGPUSetupResponse) StatusCode() int {
 
 // ContentType is a convenience method to retrieve the Content-Type value from the HTTP response headers
 func (r GetGPUSetupResponse) ContentType() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Header.Get("Content-Type")
+	}
+	return ""
+}
+
+type DismissLastStopResponse struct {
+	Body         []byte
+	HTTPResponse *http.Response
+}
+
+// GetBody returns the raw response body bytes
+func (r DismissLastStopResponse) GetBody() []byte {
+	return r.Body
+}
+
+// Status returns HTTPResponse.Status
+func (r DismissLastStopResponse) Status() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Status
+	}
+	return http.StatusText(0)
+}
+
+// StatusCode returns HTTPResponse.StatusCode
+func (r DismissLastStopResponse) StatusCode() int {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.StatusCode
+	}
+	return 0
+}
+
+// ContentType is a convenience method to retrieve the Content-Type value from the HTTP response headers
+func (r DismissLastStopResponse) ContentType() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Header.Get("Content-Type")
+	}
+	return ""
+}
+
+type GetLastStopResponse struct {
+	Body         []byte
+	HTTPResponse *http.Response
+	// JSON200 the response for an HTTP 200 `application/json` response
+	JSON200 *LastStop
+}
+
+// GetJSON200 returns the response for an HTTP 200 `application/json` response
+func (r GetLastStopResponse) GetJSON200() *LastStop {
+	return r.JSON200
+}
+
+// GetBody returns the raw response body bytes
+func (r GetLastStopResponse) GetBody() []byte {
+	return r.Body
+}
+
+// Status returns HTTPResponse.Status
+func (r GetLastStopResponse) Status() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Status
+	}
+	return http.StatusText(0)
+}
+
+// StatusCode returns HTTPResponse.StatusCode
+func (r GetLastStopResponse) StatusCode() int {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.StatusCode
+	}
+	return 0
+}
+
+// ContentType is a convenience method to retrieve the Content-Type value from the HTTP response headers
+func (r GetLastStopResponse) ContentType() string {
 	if r.HTTPResponse != nil {
 		return r.HTTPResponse.Header.Get("Content-Type")
 	}
@@ -46202,6 +55761,405 @@ func (r PutLicenseResponse) ContentType() string {
 	return ""
 }
 
+type ListSharedListsResponse struct {
+	Body         []byte
+	HTTPResponse *http.Response
+	// JSON200 the response for an HTTP 200 `application/json` response
+	JSON200 *[]SharedList
+	// JSON403 the response for an HTTP 403 `application/json` response
+	JSON403 *Error
+}
+
+// GetJSON200 returns the response for an HTTP 200 `application/json` response
+func (r ListSharedListsResponse) GetJSON200() *[]SharedList {
+	return r.JSON200
+}
+
+// GetJSON403 returns the response for an HTTP 403 `application/json` response
+func (r ListSharedListsResponse) GetJSON403() *Error {
+	return r.JSON403
+}
+
+// GetBody returns the raw response body bytes
+func (r ListSharedListsResponse) GetBody() []byte {
+	return r.Body
+}
+
+// Status returns HTTPResponse.Status
+func (r ListSharedListsResponse) Status() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Status
+	}
+	return http.StatusText(0)
+}
+
+// StatusCode returns HTTPResponse.StatusCode
+func (r ListSharedListsResponse) StatusCode() int {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.StatusCode
+	}
+	return 0
+}
+
+// ContentType is a convenience method to retrieve the Content-Type value from the HTTP response headers
+func (r ListSharedListsResponse) ContentType() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Header.Get("Content-Type")
+	}
+	return ""
+}
+
+type CreateSharedListResponse struct {
+	Body         []byte
+	HTTPResponse *http.Response
+	// JSON201 the response for an HTTP 201 `application/json` response
+	JSON201 *SharedList
+	// JSON400 the response for an HTTP 400 `application/json` response
+	JSON400 *Error
+	// JSON403 the response for an HTTP 403 `application/json` response
+	JSON403 *Error
+	// JSON409 the response for an HTTP 409 `application/json` response
+	JSON409 *Error
+}
+
+// GetJSON201 returns the response for an HTTP 201 `application/json` response
+func (r CreateSharedListResponse) GetJSON201() *SharedList {
+	return r.JSON201
+}
+
+// GetJSON400 returns the response for an HTTP 400 `application/json` response
+func (r CreateSharedListResponse) GetJSON400() *Error {
+	return r.JSON400
+}
+
+// GetJSON403 returns the response for an HTTP 403 `application/json` response
+func (r CreateSharedListResponse) GetJSON403() *Error {
+	return r.JSON403
+}
+
+// GetJSON409 returns the response for an HTTP 409 `application/json` response
+func (r CreateSharedListResponse) GetJSON409() *Error {
+	return r.JSON409
+}
+
+// GetBody returns the raw response body bytes
+func (r CreateSharedListResponse) GetBody() []byte {
+	return r.Body
+}
+
+// Status returns HTTPResponse.Status
+func (r CreateSharedListResponse) Status() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Status
+	}
+	return http.StatusText(0)
+}
+
+// StatusCode returns HTTPResponse.StatusCode
+func (r CreateSharedListResponse) StatusCode() int {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.StatusCode
+	}
+	return 0
+}
+
+// ContentType is a convenience method to retrieve the Content-Type value from the HTTP response headers
+func (r CreateSharedListResponse) ContentType() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Header.Get("Content-Type")
+	}
+	return ""
+}
+
+type DeleteSharedListResponse struct {
+	Body         []byte
+	HTTPResponse *http.Response
+	// JSON403 the response for an HTTP 403 `application/json` response
+	JSON403 *Error
+	// JSON404 the response for an HTTP 404 `application/json` response
+	JSON404 *Error
+	// JSON409 the response for an HTTP 409 `application/json` response
+	JSON409 *Error
+}
+
+// GetJSON403 returns the response for an HTTP 403 `application/json` response
+func (r DeleteSharedListResponse) GetJSON403() *Error {
+	return r.JSON403
+}
+
+// GetJSON404 returns the response for an HTTP 404 `application/json` response
+func (r DeleteSharedListResponse) GetJSON404() *Error {
+	return r.JSON404
+}
+
+// GetJSON409 returns the response for an HTTP 409 `application/json` response
+func (r DeleteSharedListResponse) GetJSON409() *Error {
+	return r.JSON409
+}
+
+// GetBody returns the raw response body bytes
+func (r DeleteSharedListResponse) GetBody() []byte {
+	return r.Body
+}
+
+// Status returns HTTPResponse.Status
+func (r DeleteSharedListResponse) Status() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Status
+	}
+	return http.StatusText(0)
+}
+
+// StatusCode returns HTTPResponse.StatusCode
+func (r DeleteSharedListResponse) StatusCode() int {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.StatusCode
+	}
+	return 0
+}
+
+// ContentType is a convenience method to retrieve the Content-Type value from the HTTP response headers
+func (r DeleteSharedListResponse) ContentType() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Header.Get("Content-Type")
+	}
+	return ""
+}
+
+type RemoveDoneSharedListItemsResponse struct {
+	Body         []byte
+	HTTPResponse *http.Response
+	// JSON403 the response for an HTTP 403 `application/json` response
+	JSON403 *Error
+	// JSON404 the response for an HTTP 404 `application/json` response
+	JSON404 *Error
+}
+
+// GetJSON403 returns the response for an HTTP 403 `application/json` response
+func (r RemoveDoneSharedListItemsResponse) GetJSON403() *Error {
+	return r.JSON403
+}
+
+// GetJSON404 returns the response for an HTTP 404 `application/json` response
+func (r RemoveDoneSharedListItemsResponse) GetJSON404() *Error {
+	return r.JSON404
+}
+
+// GetBody returns the raw response body bytes
+func (r RemoveDoneSharedListItemsResponse) GetBody() []byte {
+	return r.Body
+}
+
+// Status returns HTTPResponse.Status
+func (r RemoveDoneSharedListItemsResponse) Status() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Status
+	}
+	return http.StatusText(0)
+}
+
+// StatusCode returns HTTPResponse.StatusCode
+func (r RemoveDoneSharedListItemsResponse) StatusCode() int {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.StatusCode
+	}
+	return 0
+}
+
+// ContentType is a convenience method to retrieve the Content-Type value from the HTTP response headers
+func (r RemoveDoneSharedListItemsResponse) ContentType() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Header.Get("Content-Type")
+	}
+	return ""
+}
+
+type AddSharedListItemResponse struct {
+	Body         []byte
+	HTTPResponse *http.Response
+	// JSON200 the response for an HTTP 200 `application/json` response
+	JSON200 *SharedListItem
+	// JSON201 the response for an HTTP 201 `application/json` response
+	JSON201 *SharedListItem
+	// JSON400 the response for an HTTP 400 `application/json` response
+	JSON400 *Error
+	// JSON403 the response for an HTTP 403 `application/json` response
+	JSON403 *Error
+	// JSON404 the response for an HTTP 404 `application/json` response
+	JSON404 *Error
+	// JSON409 the response for an HTTP 409 `application/json` response
+	JSON409 *Error
+}
+
+// GetJSON200 returns the response for an HTTP 200 `application/json` response
+func (r AddSharedListItemResponse) GetJSON200() *SharedListItem {
+	return r.JSON200
+}
+
+// GetJSON201 returns the response for an HTTP 201 `application/json` response
+func (r AddSharedListItemResponse) GetJSON201() *SharedListItem {
+	return r.JSON201
+}
+
+// GetJSON400 returns the response for an HTTP 400 `application/json` response
+func (r AddSharedListItemResponse) GetJSON400() *Error {
+	return r.JSON400
+}
+
+// GetJSON403 returns the response for an HTTP 403 `application/json` response
+func (r AddSharedListItemResponse) GetJSON403() *Error {
+	return r.JSON403
+}
+
+// GetJSON404 returns the response for an HTTP 404 `application/json` response
+func (r AddSharedListItemResponse) GetJSON404() *Error {
+	return r.JSON404
+}
+
+// GetJSON409 returns the response for an HTTP 409 `application/json` response
+func (r AddSharedListItemResponse) GetJSON409() *Error {
+	return r.JSON409
+}
+
+// GetBody returns the raw response body bytes
+func (r AddSharedListItemResponse) GetBody() []byte {
+	return r.Body
+}
+
+// Status returns HTTPResponse.Status
+func (r AddSharedListItemResponse) Status() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Status
+	}
+	return http.StatusText(0)
+}
+
+// StatusCode returns HTTPResponse.StatusCode
+func (r AddSharedListItemResponse) StatusCode() int {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.StatusCode
+	}
+	return 0
+}
+
+// ContentType is a convenience method to retrieve the Content-Type value from the HTTP response headers
+func (r AddSharedListItemResponse) ContentType() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Header.Get("Content-Type")
+	}
+	return ""
+}
+
+type RemoveSharedListItemResponse struct {
+	Body         []byte
+	HTTPResponse *http.Response
+	// JSON403 the response for an HTTP 403 `application/json` response
+	JSON403 *Error
+	// JSON404 the response for an HTTP 404 `application/json` response
+	JSON404 *Error
+}
+
+// GetJSON403 returns the response for an HTTP 403 `application/json` response
+func (r RemoveSharedListItemResponse) GetJSON403() *Error {
+	return r.JSON403
+}
+
+// GetJSON404 returns the response for an HTTP 404 `application/json` response
+func (r RemoveSharedListItemResponse) GetJSON404() *Error {
+	return r.JSON404
+}
+
+// GetBody returns the raw response body bytes
+func (r RemoveSharedListItemResponse) GetBody() []byte {
+	return r.Body
+}
+
+// Status returns HTTPResponse.Status
+func (r RemoveSharedListItemResponse) Status() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Status
+	}
+	return http.StatusText(0)
+}
+
+// StatusCode returns HTTPResponse.StatusCode
+func (r RemoveSharedListItemResponse) StatusCode() int {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.StatusCode
+	}
+	return 0
+}
+
+// ContentType is a convenience method to retrieve the Content-Type value from the HTTP response headers
+func (r RemoveSharedListItemResponse) ContentType() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Header.Get("Content-Type")
+	}
+	return ""
+}
+
+type UpdateSharedListItemResponse struct {
+	Body         []byte
+	HTTPResponse *http.Response
+	// JSON200 the response for an HTTP 200 `application/json` response
+	JSON200 *SharedListItem
+	// JSON400 the response for an HTTP 400 `application/json` response
+	JSON400 *Error
+	// JSON403 the response for an HTTP 403 `application/json` response
+	JSON403 *Error
+	// JSON404 the response for an HTTP 404 `application/json` response
+	JSON404 *Error
+}
+
+// GetJSON200 returns the response for an HTTP 200 `application/json` response
+func (r UpdateSharedListItemResponse) GetJSON200() *SharedListItem {
+	return r.JSON200
+}
+
+// GetJSON400 returns the response for an HTTP 400 `application/json` response
+func (r UpdateSharedListItemResponse) GetJSON400() *Error {
+	return r.JSON400
+}
+
+// GetJSON403 returns the response for an HTTP 403 `application/json` response
+func (r UpdateSharedListItemResponse) GetJSON403() *Error {
+	return r.JSON403
+}
+
+// GetJSON404 returns the response for an HTTP 404 `application/json` response
+func (r UpdateSharedListItemResponse) GetJSON404() *Error {
+	return r.JSON404
+}
+
+// GetBody returns the raw response body bytes
+func (r UpdateSharedListItemResponse) GetBody() []byte {
+	return r.Body
+}
+
+// Status returns HTTPResponse.Status
+func (r UpdateSharedListItemResponse) Status() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Status
+	}
+	return http.StatusText(0)
+}
+
+// StatusCode returns HTTPResponse.StatusCode
+func (r UpdateSharedListItemResponse) StatusCode() int {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.StatusCode
+	}
+	return 0
+}
+
+// ContentType is a convenience method to retrieve the Content-Type value from the HTTP response headers
+func (r UpdateSharedListItemResponse) ContentType() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Header.Get("Content-Type")
+	}
+	return ""
+}
+
 type ListLogsResponse struct {
 	Body         []byte
 	HTTPResponse *http.Response
@@ -46278,6 +56236,129 @@ func (r GetLogResponse) StatusCode() int {
 
 // ContentType is a convenience method to retrieve the Content-Type value from the HTTP response headers
 func (r GetLogResponse) ContentType() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Header.Get("Content-Type")
+	}
+	return ""
+}
+
+type ReadMCPBundleResponse struct {
+	Body         []byte
+	HTTPResponse *http.Response
+	// JSON200 the response for an HTTP 200 `application/json` response
+	JSON200 *MCPBundle
+}
+
+// GetJSON200 returns the response for an HTTP 200 `application/json` response
+func (r ReadMCPBundleResponse) GetJSON200() *MCPBundle {
+	return r.JSON200
+}
+
+// GetBody returns the raw response body bytes
+func (r ReadMCPBundleResponse) GetBody() []byte {
+	return r.Body
+}
+
+// Status returns HTTPResponse.Status
+func (r ReadMCPBundleResponse) Status() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Status
+	}
+	return http.StatusText(0)
+}
+
+// StatusCode returns HTTPResponse.StatusCode
+func (r ReadMCPBundleResponse) StatusCode() int {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.StatusCode
+	}
+	return 0
+}
+
+// ContentType is a convenience method to retrieve the Content-Type value from the HTTP response headers
+func (r ReadMCPBundleResponse) ContentType() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Header.Get("Content-Type")
+	}
+	return ""
+}
+
+type SearchPluginDirectoryResponse struct {
+	Body         []byte
+	HTTPResponse *http.Response
+	// JSON200 the response for an HTTP 200 `application/json` response
+	JSON200 *PluginDirectory
+}
+
+// GetJSON200 returns the response for an HTTP 200 `application/json` response
+func (r SearchPluginDirectoryResponse) GetJSON200() *PluginDirectory {
+	return r.JSON200
+}
+
+// GetBody returns the raw response body bytes
+func (r SearchPluginDirectoryResponse) GetBody() []byte {
+	return r.Body
+}
+
+// Status returns HTTPResponse.Status
+func (r SearchPluginDirectoryResponse) Status() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Status
+	}
+	return http.StatusText(0)
+}
+
+// StatusCode returns HTTPResponse.StatusCode
+func (r SearchPluginDirectoryResponse) StatusCode() int {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.StatusCode
+	}
+	return 0
+}
+
+// ContentType is a convenience method to retrieve the Content-Type value from the HTTP response headers
+func (r SearchPluginDirectoryResponse) ContentType() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Header.Get("Content-Type")
+	}
+	return ""
+}
+
+type ReadListedPluginResponse struct {
+	Body         []byte
+	HTTPResponse *http.Response
+	// JSON200 the response for an HTTP 200 `application/json` response
+	JSON200 *MCPBundle
+}
+
+// GetJSON200 returns the response for an HTTP 200 `application/json` response
+func (r ReadListedPluginResponse) GetJSON200() *MCPBundle {
+	return r.JSON200
+}
+
+// GetBody returns the raw response body bytes
+func (r ReadListedPluginResponse) GetBody() []byte {
+	return r.Body
+}
+
+// Status returns HTTPResponse.Status
+func (r ReadListedPluginResponse) Status() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Status
+	}
+	return http.StatusText(0)
+}
+
+// StatusCode returns HTTPResponse.StatusCode
+func (r ReadListedPluginResponse) StatusCode() int {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.StatusCode
+	}
+	return 0
+}
+
+// ContentType is a convenience method to retrieve the Content-Type value from the HTTP response headers
+func (r ReadListedPluginResponse) ContentType() string {
 	if r.HTTPResponse != nil {
 		return r.HTTPResponse.Header.Get("Content-Type")
 	}
@@ -46380,6 +56461,88 @@ func (r ParseMCPResponse) StatusCode() int {
 
 // ContentType is a convenience method to retrieve the Content-Type value from the HTTP response headers
 func (r ParseMCPResponse) ContentType() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Header.Get("Content-Type")
+	}
+	return ""
+}
+
+type GetPluginRulesResponse struct {
+	Body         []byte
+	HTTPResponse *http.Response
+	// JSON200 the response for an HTTP 200 `application/json` response
+	JSON200 *PluginRules
+}
+
+// GetJSON200 returns the response for an HTTP 200 `application/json` response
+func (r GetPluginRulesResponse) GetJSON200() *PluginRules {
+	return r.JSON200
+}
+
+// GetBody returns the raw response body bytes
+func (r GetPluginRulesResponse) GetBody() []byte {
+	return r.Body
+}
+
+// Status returns HTTPResponse.Status
+func (r GetPluginRulesResponse) Status() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Status
+	}
+	return http.StatusText(0)
+}
+
+// StatusCode returns HTTPResponse.StatusCode
+func (r GetPluginRulesResponse) StatusCode() int {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.StatusCode
+	}
+	return 0
+}
+
+// ContentType is a convenience method to retrieve the Content-Type value from the HTTP response headers
+func (r GetPluginRulesResponse) ContentType() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Header.Get("Content-Type")
+	}
+	return ""
+}
+
+type SetPluginRulesResponse struct {
+	Body         []byte
+	HTTPResponse *http.Response
+	// JSON200 the response for an HTTP 200 `application/json` response
+	JSON200 *PluginRules
+}
+
+// GetJSON200 returns the response for an HTTP 200 `application/json` response
+func (r SetPluginRulesResponse) GetJSON200() *PluginRules {
+	return r.JSON200
+}
+
+// GetBody returns the raw response body bytes
+func (r SetPluginRulesResponse) GetBody() []byte {
+	return r.Body
+}
+
+// Status returns HTTPResponse.Status
+func (r SetPluginRulesResponse) Status() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Status
+	}
+	return http.StatusText(0)
+}
+
+// StatusCode returns HTTPResponse.StatusCode
+func (r SetPluginRulesResponse) StatusCode() int {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.StatusCode
+	}
+	return 0
+}
+
+// ContentType is a convenience method to retrieve the Content-Type value from the HTTP response headers
+func (r SetPluginRulesResponse) ContentType() string {
 	if r.HTTPResponse != nil {
 		return r.HTTPResponse.Header.Get("Content-Type")
 	}
@@ -46863,6 +57026,40 @@ func (r McpShareResponse) StatusCode() int {
 
 // ContentType is a convenience method to retrieve the Content-Type value from the HTTP response headers
 func (r McpShareResponse) ContentType() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Header.Get("Content-Type")
+	}
+	return ""
+}
+
+type FinishMCPSignInResponse struct {
+	Body         []byte
+	HTTPResponse *http.Response
+}
+
+// GetBody returns the raw response body bytes
+func (r FinishMCPSignInResponse) GetBody() []byte {
+	return r.Body
+}
+
+// Status returns HTTPResponse.Status
+func (r FinishMCPSignInResponse) Status() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Status
+	}
+	return http.StatusText(0)
+}
+
+// StatusCode returns HTTPResponse.StatusCode
+func (r FinishMCPSignInResponse) StatusCode() int {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.StatusCode
+	}
+	return 0
+}
+
+// ContentType is a convenience method to retrieve the Content-Type value from the HTTP response headers
+func (r FinishMCPSignInResponse) ContentType() string {
 	if r.HTTPResponse != nil {
 		return r.HTTPResponse.Header.Get("Content-Type")
 	}
@@ -47602,6 +57799,8 @@ type AddMemoryResponse struct {
 	JSON201 *Memory
 	// JSON400 the response for an HTTP 400 `application/json` response
 	JSON400 *Error
+	// JSON403 the response for an HTTP 403 `application/json` response
+	JSON403 *Error
 }
 
 // GetJSON200 returns the response for an HTTP 200 `application/json` response
@@ -47617,6 +57816,11 @@ func (r AddMemoryResponse) GetJSON201() *Memory {
 // GetJSON400 returns the response for an HTTP 400 `application/json` response
 func (r AddMemoryResponse) GetJSON400() *Error {
 	return r.JSON400
+}
+
+// GetJSON403 returns the response for an HTTP 403 `application/json` response
+func (r AddMemoryResponse) GetJSON403() *Error {
+	return r.JSON403
 }
 
 // GetBody returns the raw response body bytes
@@ -47936,11 +58140,127 @@ func (r RestoreMemoryResponse) ContentType() string {
 	return ""
 }
 
+type ForgetLearnedServicesResponse struct {
+	Body         []byte
+	HTTPResponse *http.Response
+}
+
+// GetBody returns the raw response body bytes
+func (r ForgetLearnedServicesResponse) GetBody() []byte {
+	return r.Body
+}
+
+// Status returns HTTPResponse.Status
+func (r ForgetLearnedServicesResponse) Status() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Status
+	}
+	return http.StatusText(0)
+}
+
+// StatusCode returns HTTPResponse.StatusCode
+func (r ForgetLearnedServicesResponse) StatusCode() int {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.StatusCode
+	}
+	return 0
+}
+
+// ContentType is a convenience method to retrieve the Content-Type value from the HTTP response headers
+func (r ForgetLearnedServicesResponse) ContentType() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Header.Get("Content-Type")
+	}
+	return ""
+}
+
+type ListLearnedServicesResponse struct {
+	Body         []byte
+	HTTPResponse *http.Response
+	// JSON200 the response for an HTTP 200 `application/json` response
+	JSON200 *LearnedServices
+}
+
+// GetJSON200 returns the response for an HTTP 200 `application/json` response
+func (r ListLearnedServicesResponse) GetJSON200() *LearnedServices {
+	return r.JSON200
+}
+
+// GetBody returns the raw response body bytes
+func (r ListLearnedServicesResponse) GetBody() []byte {
+	return r.Body
+}
+
+// Status returns HTTPResponse.Status
+func (r ListLearnedServicesResponse) Status() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Status
+	}
+	return http.StatusText(0)
+}
+
+// StatusCode returns HTTPResponse.StatusCode
+func (r ListLearnedServicesResponse) StatusCode() int {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.StatusCode
+	}
+	return 0
+}
+
+// ContentType is a convenience method to retrieve the Content-Type value from the HTTP response headers
+func (r ListLearnedServicesResponse) ContentType() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Header.Get("Content-Type")
+	}
+	return ""
+}
+
+type ForgetLearnedServiceResponse struct {
+	Body         []byte
+	HTTPResponse *http.Response
+}
+
+// GetBody returns the raw response body bytes
+func (r ForgetLearnedServiceResponse) GetBody() []byte {
+	return r.Body
+}
+
+// Status returns HTTPResponse.Status
+func (r ForgetLearnedServiceResponse) Status() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Status
+	}
+	return http.StatusText(0)
+}
+
+// StatusCode returns HTTPResponse.StatusCode
+func (r ForgetLearnedServiceResponse) StatusCode() int {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.StatusCode
+	}
+	return 0
+}
+
+// ContentType is a convenience method to retrieve the Content-Type value from the HTTP response headers
+func (r ForgetLearnedServiceResponse) ContentType() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Header.Get("Content-Type")
+	}
+	return ""
+}
+
 type DeleteMemoryResponse struct {
 	Body         []byte
 	HTTPResponse *http.Response
+	// JSON403 the response for an HTTP 403 `application/json` response
+	JSON403 *Error
 	// JSON404 the response for an HTTP 404 `application/json` response
 	JSON404 *Error
+}
+
+// GetJSON403 returns the response for an HTTP 403 `application/json` response
+func (r DeleteMemoryResponse) GetJSON403() *Error {
+	return r.JSON403
 }
 
 // GetJSON404 returns the response for an HTTP 404 `application/json` response
@@ -47984,6 +58304,8 @@ type UpdateMemoryResponse struct {
 	JSON200 *Memory
 	// JSON400 the response for an HTTP 400 `application/json` response
 	JSON400 *Error
+	// JSON403 the response for an HTTP 403 `application/json` response
+	JSON403 *Error
 	// JSON404 the response for an HTTP 404 `application/json` response
 	JSON404 *Error
 }
@@ -47996,6 +58318,11 @@ func (r UpdateMemoryResponse) GetJSON200() *Memory {
 // GetJSON400 returns the response for an HTTP 400 `application/json` response
 func (r UpdateMemoryResponse) GetJSON400() *Error {
 	return r.JSON400
+}
+
+// GetJSON403 returns the response for an HTTP 403 `application/json` response
+func (r UpdateMemoryResponse) GetJSON403() *Error {
+	return r.JSON403
 }
 
 // GetJSON404 returns the response for an HTTP 404 `application/json` response
@@ -49153,6 +59480,280 @@ func (r StopModelResponse) ContentType() string {
 	return ""
 }
 
+type StopMoveResponse struct {
+	Body         []byte
+	HTTPResponse *http.Response
+	// JSON200 the response for an HTTP 200 `application/json` response
+	JSON200 *MoveStatus
+}
+
+// GetJSON200 returns the response for an HTTP 200 `application/json` response
+func (r StopMoveResponse) GetJSON200() *MoveStatus {
+	return r.JSON200
+}
+
+// GetBody returns the raw response body bytes
+func (r StopMoveResponse) GetBody() []byte {
+	return r.Body
+}
+
+// Status returns HTTPResponse.Status
+func (r StopMoveResponse) Status() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Status
+	}
+	return http.StatusText(0)
+}
+
+// StatusCode returns HTTPResponse.StatusCode
+func (r StopMoveResponse) StatusCode() int {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.StatusCode
+	}
+	return 0
+}
+
+// ContentType is a convenience method to retrieve the Content-Type value from the HTTP response headers
+func (r StopMoveResponse) ContentType() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Header.Get("Content-Type")
+	}
+	return ""
+}
+
+type GetMoveResponse struct {
+	Body         []byte
+	HTTPResponse *http.Response
+	// JSON200 the response for an HTTP 200 `application/json` response
+	JSON200 *MoveStatus
+}
+
+// GetJSON200 returns the response for an HTTP 200 `application/json` response
+func (r GetMoveResponse) GetJSON200() *MoveStatus {
+	return r.JSON200
+}
+
+// GetBody returns the raw response body bytes
+func (r GetMoveResponse) GetBody() []byte {
+	return r.Body
+}
+
+// Status returns HTTPResponse.Status
+func (r GetMoveResponse) Status() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Status
+	}
+	return http.StatusText(0)
+}
+
+// StatusCode returns HTTPResponse.StatusCode
+func (r GetMoveResponse) StatusCode() int {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.StatusCode
+	}
+	return 0
+}
+
+// ContentType is a convenience method to retrieve the Content-Type value from the HTTP response headers
+func (r GetMoveResponse) ContentType() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Header.Get("Content-Type")
+	}
+	return ""
+}
+
+type StartMoveResponse struct {
+	Body         []byte
+	HTTPResponse *http.Response
+	// JSON202 the response for an HTTP 202 `application/json` response
+	JSON202 *MoveStatus
+	// JSON400 the response for an HTTP 400 `application/json` response
+	JSON400 *Error
+}
+
+// GetJSON202 returns the response for an HTTP 202 `application/json` response
+func (r StartMoveResponse) GetJSON202() *MoveStatus {
+	return r.JSON202
+}
+
+// GetJSON400 returns the response for an HTTP 400 `application/json` response
+func (r StartMoveResponse) GetJSON400() *Error {
+	return r.JSON400
+}
+
+// GetBody returns the raw response body bytes
+func (r StartMoveResponse) GetBody() []byte {
+	return r.Body
+}
+
+// Status returns HTTPResponse.Status
+func (r StartMoveResponse) Status() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Status
+	}
+	return http.StatusText(0)
+}
+
+// StatusCode returns HTTPResponse.StatusCode
+func (r StartMoveResponse) StatusCode() int {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.StatusCode
+	}
+	return 0
+}
+
+// ContentType is a convenience method to retrieve the Content-Type value from the HTTP response headers
+func (r StartMoveResponse) ContentType() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Header.Get("Content-Type")
+	}
+	return ""
+}
+
+type AnswerMoveResponse struct {
+	Body         []byte
+	HTTPResponse *http.Response
+	// JSON200 the response for an HTTP 200 `application/json` response
+	JSON200 *MoveStatus
+	// JSON400 the response for an HTTP 400 `application/json` response
+	JSON400 *Error
+}
+
+// GetJSON200 returns the response for an HTTP 200 `application/json` response
+func (r AnswerMoveResponse) GetJSON200() *MoveStatus {
+	return r.JSON200
+}
+
+// GetJSON400 returns the response for an HTTP 400 `application/json` response
+func (r AnswerMoveResponse) GetJSON400() *Error {
+	return r.JSON400
+}
+
+// GetBody returns the raw response body bytes
+func (r AnswerMoveResponse) GetBody() []byte {
+	return r.Body
+}
+
+// Status returns HTTPResponse.Status
+func (r AnswerMoveResponse) Status() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Status
+	}
+	return http.StatusText(0)
+}
+
+// StatusCode returns HTTPResponse.StatusCode
+func (r AnswerMoveResponse) StatusCode() int {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.StatusCode
+	}
+	return 0
+}
+
+// ContentType is a convenience method to retrieve the Content-Type value from the HTTP response headers
+func (r AnswerMoveResponse) ContentType() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Header.Get("Content-Type")
+	}
+	return ""
+}
+
+type DeleteMovedModelsResponse struct {
+	Body         []byte
+	HTTPResponse *http.Response
+	// JSON200 the response for an HTTP 200 `application/json` response
+	JSON200 *MoveStatus
+	// JSON400 the response for an HTTP 400 `application/json` response
+	JSON400 *Error
+}
+
+// GetJSON200 returns the response for an HTTP 200 `application/json` response
+func (r DeleteMovedModelsResponse) GetJSON200() *MoveStatus {
+	return r.JSON200
+}
+
+// GetJSON400 returns the response for an HTTP 400 `application/json` response
+func (r DeleteMovedModelsResponse) GetJSON400() *Error {
+	return r.JSON400
+}
+
+// GetBody returns the raw response body bytes
+func (r DeleteMovedModelsResponse) GetBody() []byte {
+	return r.Body
+}
+
+// Status returns HTTPResponse.Status
+func (r DeleteMovedModelsResponse) Status() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Status
+	}
+	return http.StatusText(0)
+}
+
+// StatusCode returns HTTPResponse.StatusCode
+func (r DeleteMovedModelsResponse) StatusCode() int {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.StatusCode
+	}
+	return 0
+}
+
+// ContentType is a convenience method to retrieve the Content-Type value from the HTTP response headers
+func (r DeleteMovedModelsResponse) ContentType() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Header.Get("Content-Type")
+	}
+	return ""
+}
+
+type TakeBackMoveResponse struct {
+	Body         []byte
+	HTTPResponse *http.Response
+	// JSON200 the response for an HTTP 200 `application/json` response
+	JSON200 *MoveStatus
+	// JSON400 the response for an HTTP 400 `application/json` response
+	JSON400 *Error
+}
+
+// GetJSON200 returns the response for an HTTP 200 `application/json` response
+func (r TakeBackMoveResponse) GetJSON200() *MoveStatus {
+	return r.JSON200
+}
+
+// GetJSON400 returns the response for an HTTP 400 `application/json` response
+func (r TakeBackMoveResponse) GetJSON400() *Error {
+	return r.JSON400
+}
+
+// GetBody returns the raw response body bytes
+func (r TakeBackMoveResponse) GetBody() []byte {
+	return r.Body
+}
+
+// Status returns HTTPResponse.Status
+func (r TakeBackMoveResponse) Status() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Status
+	}
+	return http.StatusText(0)
+}
+
+// StatusCode returns HTTPResponse.StatusCode
+func (r TakeBackMoveResponse) StatusCode() int {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.StatusCode
+	}
+	return 0
+}
+
+// ContentType is a convenience method to retrieve the Content-Type value from the HTTP response headers
+func (r TakeBackMoveResponse) ContentType() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Header.Get("Content-Type")
+	}
+	return ""
+}
+
 type GetNetworkResponse struct {
 	Body         []byte
 	HTTPResponse *http.Response
@@ -49646,6 +60247,54 @@ func (r RefreshNodesResponse) ContentType() string {
 	return ""
 }
 
+type UpdateNodeResponse struct {
+	Body         []byte
+	HTTPResponse *http.Response
+	// JSON200 the response for an HTTP 200 `application/json` response
+	JSON200 *Node
+	// JSON404 the response for an HTTP 404 `application/json` response
+	JSON404 *Error
+}
+
+// GetJSON200 returns the response for an HTTP 200 `application/json` response
+func (r UpdateNodeResponse) GetJSON200() *Node {
+	return r.JSON200
+}
+
+// GetJSON404 returns the response for an HTTP 404 `application/json` response
+func (r UpdateNodeResponse) GetJSON404() *Error {
+	return r.JSON404
+}
+
+// GetBody returns the raw response body bytes
+func (r UpdateNodeResponse) GetBody() []byte {
+	return r.Body
+}
+
+// Status returns HTTPResponse.Status
+func (r UpdateNodeResponse) Status() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Status
+	}
+	return http.StatusText(0)
+}
+
+// StatusCode returns HTTPResponse.StatusCode
+func (r UpdateNodeResponse) StatusCode() int {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.StatusCode
+	}
+	return 0
+}
+
+// ContentType is a convenience method to retrieve the Content-Type value from the HTTP response headers
+func (r UpdateNodeResponse) ContentType() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Header.Get("Content-Type")
+	}
+	return ""
+}
+
 type ApprovePairingResponse struct {
 	Body         []byte
 	HTTPResponse *http.Response
@@ -49729,6 +60378,61 @@ func (r RevokeNodeResponse) StatusCode() int {
 
 // ContentType is a convenience method to retrieve the Content-Type value from the HTTP response headers
 func (r RevokeNodeResponse) ContentType() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Header.Get("Content-Type")
+	}
+	return ""
+}
+
+type WakeNodeResponse struct {
+	Body         []byte
+	HTTPResponse *http.Response
+	// JSON403 the response for an HTTP 403 `application/json` response
+	JSON403 *Error
+	// JSON404 the response for an HTTP 404 `application/json` response
+	JSON404 *Error
+	// JSON409 the response for an HTTP 409 `application/json` response
+	JSON409 *Error
+}
+
+// GetJSON403 returns the response for an HTTP 403 `application/json` response
+func (r WakeNodeResponse) GetJSON403() *Error {
+	return r.JSON403
+}
+
+// GetJSON404 returns the response for an HTTP 404 `application/json` response
+func (r WakeNodeResponse) GetJSON404() *Error {
+	return r.JSON404
+}
+
+// GetJSON409 returns the response for an HTTP 409 `application/json` response
+func (r WakeNodeResponse) GetJSON409() *Error {
+	return r.JSON409
+}
+
+// GetBody returns the raw response body bytes
+func (r WakeNodeResponse) GetBody() []byte {
+	return r.Body
+}
+
+// Status returns HTTPResponse.Status
+func (r WakeNodeResponse) Status() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Status
+	}
+	return http.StatusText(0)
+}
+
+// StatusCode returns HTTPResponse.StatusCode
+func (r WakeNodeResponse) StatusCode() int {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.StatusCode
+	}
+	return 0
+}
+
+// ContentType is a convenience method to retrieve the Content-Type value from the HTTP response headers
+func (r WakeNodeResponse) ContentType() string {
 	if r.HTTPResponse != nil {
 		return r.HTTPResponse.Header.Get("Content-Type")
 	}
@@ -50364,6 +61068,40 @@ func (r StartOIDCResponse) StatusCode() int {
 
 // ContentType is a convenience method to retrieve the Content-Type value from the HTTP response headers
 func (r StartOIDCResponse) ContentType() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Header.Get("Content-Type")
+	}
+	return ""
+}
+
+type GetPageFrameResponse struct {
+	Body         []byte
+	HTTPResponse *http.Response
+}
+
+// GetBody returns the raw response body bytes
+func (r GetPageFrameResponse) GetBody() []byte {
+	return r.Body
+}
+
+// Status returns HTTPResponse.Status
+func (r GetPageFrameResponse) Status() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Status
+	}
+	return http.StatusText(0)
+}
+
+// StatusCode returns HTTPResponse.StatusCode
+func (r GetPageFrameResponse) StatusCode() int {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.StatusCode
+	}
+	return 0
+}
+
+// ContentType is a convenience method to retrieve the Content-Type value from the HTTP response headers
+func (r GetPageFrameResponse) ContentType() string {
 	if r.HTTPResponse != nil {
 		return r.HTTPResponse.Header.Get("Content-Type")
 	}
@@ -51742,6 +62480,644 @@ func (r DeleteRunRecordsResponse) ContentType() string {
 	return ""
 }
 
+type SetNothingLeavesResponse struct {
+	Body         []byte
+	HTTPResponse *http.Response
+}
+
+// GetBody returns the raw response body bytes
+func (r SetNothingLeavesResponse) GetBody() []byte {
+	return r.Body
+}
+
+// Status returns HTTPResponse.Status
+func (r SetNothingLeavesResponse) Status() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Status
+	}
+	return http.StatusText(0)
+}
+
+// StatusCode returns HTTPResponse.StatusCode
+func (r SetNothingLeavesResponse) StatusCode() int {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.StatusCode
+	}
+	return 0
+}
+
+// ContentType is a convenience method to retrieve the Content-Type value from the HTTP response headers
+func (r SetNothingLeavesResponse) ContentType() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Header.Get("Content-Type")
+	}
+	return ""
+}
+
+type StartPrivateOverResponse struct {
+	Body         []byte
+	HTTPResponse *http.Response
+	// JSON200 the response for an HTTP 200 `application/json` response
+	JSON200 *PrivateStatus
+}
+
+// GetJSON200 returns the response for an HTTP 200 `application/json` response
+func (r StartPrivateOverResponse) GetJSON200() *PrivateStatus {
+	return r.JSON200
+}
+
+// GetBody returns the raw response body bytes
+func (r StartPrivateOverResponse) GetBody() []byte {
+	return r.Body
+}
+
+// Status returns HTTPResponse.Status
+func (r StartPrivateOverResponse) Status() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Status
+	}
+	return http.StatusText(0)
+}
+
+// StatusCode returns HTTPResponse.StatusCode
+func (r StartPrivateOverResponse) StatusCode() int {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.StatusCode
+	}
+	return 0
+}
+
+// ContentType is a convenience method to retrieve the Content-Type value from the HTTP response headers
+func (r StartPrivateOverResponse) ContentType() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Header.Get("Content-Type")
+	}
+	return ""
+}
+
+type GetPrivateStatusResponse struct {
+	Body         []byte
+	HTTPResponse *http.Response
+	// JSON200 the response for an HTTP 200 `application/json` response
+	JSON200 *PrivateStatus
+}
+
+// GetJSON200 returns the response for an HTTP 200 `application/json` response
+func (r GetPrivateStatusResponse) GetJSON200() *PrivateStatus {
+	return r.JSON200
+}
+
+// GetBody returns the raw response body bytes
+func (r GetPrivateStatusResponse) GetBody() []byte {
+	return r.Body
+}
+
+// Status returns HTTPResponse.Status
+func (r GetPrivateStatusResponse) Status() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Status
+	}
+	return http.StatusText(0)
+}
+
+// StatusCode returns HTTPResponse.StatusCode
+func (r GetPrivateStatusResponse) StatusCode() int {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.StatusCode
+	}
+	return 0
+}
+
+// ContentType is a convenience method to retrieve the Content-Type value from the HTTP response headers
+func (r GetPrivateStatusResponse) ContentType() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Header.Get("Content-Type")
+	}
+	return ""
+}
+
+type ListPrivateItemsResponse struct {
+	Body         []byte
+	HTTPResponse *http.Response
+	// JSON200 the response for an HTTP 200 `application/json` response
+	JSON200 *[]PrivateItem
+	// JSON423 the response for an HTTP 423 `application/json` response
+	JSON423 *Error
+}
+
+// GetJSON200 returns the response for an HTTP 200 `application/json` response
+func (r ListPrivateItemsResponse) GetJSON200() *[]PrivateItem {
+	return r.JSON200
+}
+
+// GetJSON423 returns the response for an HTTP 423 `application/json` response
+func (r ListPrivateItemsResponse) GetJSON423() *Error {
+	return r.JSON423
+}
+
+// GetBody returns the raw response body bytes
+func (r ListPrivateItemsResponse) GetBody() []byte {
+	return r.Body
+}
+
+// Status returns HTTPResponse.Status
+func (r ListPrivateItemsResponse) Status() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Status
+	}
+	return http.StatusText(0)
+}
+
+// StatusCode returns HTTPResponse.StatusCode
+func (r ListPrivateItemsResponse) StatusCode() int {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.StatusCode
+	}
+	return 0
+}
+
+// ContentType is a convenience method to retrieve the Content-Type value from the HTTP response headers
+func (r ListPrivateItemsResponse) ContentType() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Header.Get("Content-Type")
+	}
+	return ""
+}
+
+type CreatePrivateItemResponse struct {
+	Body         []byte
+	HTTPResponse *http.Response
+	// JSON201 the response for an HTTP 201 `application/json` response
+	JSON201 *PrivateItem
+	// JSON400 the response for an HTTP 400 `application/json` response
+	JSON400 *Error
+	// JSON409 the response for an HTTP 409 `application/json` response
+	JSON409 *Error
+	// JSON423 the response for an HTTP 423 `application/json` response
+	JSON423 *Error
+}
+
+// GetJSON201 returns the response for an HTTP 201 `application/json` response
+func (r CreatePrivateItemResponse) GetJSON201() *PrivateItem {
+	return r.JSON201
+}
+
+// GetJSON400 returns the response for an HTTP 400 `application/json` response
+func (r CreatePrivateItemResponse) GetJSON400() *Error {
+	return r.JSON400
+}
+
+// GetJSON409 returns the response for an HTTP 409 `application/json` response
+func (r CreatePrivateItemResponse) GetJSON409() *Error {
+	return r.JSON409
+}
+
+// GetJSON423 returns the response for an HTTP 423 `application/json` response
+func (r CreatePrivateItemResponse) GetJSON423() *Error {
+	return r.JSON423
+}
+
+// GetBody returns the raw response body bytes
+func (r CreatePrivateItemResponse) GetBody() []byte {
+	return r.Body
+}
+
+// Status returns HTTPResponse.Status
+func (r CreatePrivateItemResponse) Status() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Status
+	}
+	return http.StatusText(0)
+}
+
+// StatusCode returns HTTPResponse.StatusCode
+func (r CreatePrivateItemResponse) StatusCode() int {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.StatusCode
+	}
+	return 0
+}
+
+// ContentType is a convenience method to retrieve the Content-Type value from the HTTP response headers
+func (r CreatePrivateItemResponse) ContentType() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Header.Get("Content-Type")
+	}
+	return ""
+}
+
+type DeletePrivateItemsResponse struct {
+	Body         []byte
+	HTTPResponse *http.Response
+	// JSON200 the response for an HTTP 200 `application/json` response
+	JSON200 *PrivateDeleted
+	// JSON423 the response for an HTTP 423 `application/json` response
+	JSON423 *Error
+}
+
+// GetJSON200 returns the response for an HTTP 200 `application/json` response
+func (r DeletePrivateItemsResponse) GetJSON200() *PrivateDeleted {
+	return r.JSON200
+}
+
+// GetJSON423 returns the response for an HTTP 423 `application/json` response
+func (r DeletePrivateItemsResponse) GetJSON423() *Error {
+	return r.JSON423
+}
+
+// GetBody returns the raw response body bytes
+func (r DeletePrivateItemsResponse) GetBody() []byte {
+	return r.Body
+}
+
+// Status returns HTTPResponse.Status
+func (r DeletePrivateItemsResponse) Status() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Status
+	}
+	return http.StatusText(0)
+}
+
+// StatusCode returns HTTPResponse.StatusCode
+func (r DeletePrivateItemsResponse) StatusCode() int {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.StatusCode
+	}
+	return 0
+}
+
+// ContentType is a convenience method to retrieve the Content-Type value from the HTTP response headers
+func (r DeletePrivateItemsResponse) ContentType() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Header.Get("Content-Type")
+	}
+	return ""
+}
+
+type DeletePrivateItemResponse struct {
+	Body         []byte
+	HTTPResponse *http.Response
+	// JSON404 the response for an HTTP 404 `application/json` response
+	JSON404 *Error
+	// JSON423 the response for an HTTP 423 `application/json` response
+	JSON423 *Error
+}
+
+// GetJSON404 returns the response for an HTTP 404 `application/json` response
+func (r DeletePrivateItemResponse) GetJSON404() *Error {
+	return r.JSON404
+}
+
+// GetJSON423 returns the response for an HTTP 423 `application/json` response
+func (r DeletePrivateItemResponse) GetJSON423() *Error {
+	return r.JSON423
+}
+
+// GetBody returns the raw response body bytes
+func (r DeletePrivateItemResponse) GetBody() []byte {
+	return r.Body
+}
+
+// Status returns HTTPResponse.Status
+func (r DeletePrivateItemResponse) Status() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Status
+	}
+	return http.StatusText(0)
+}
+
+// StatusCode returns HTTPResponse.StatusCode
+func (r DeletePrivateItemResponse) StatusCode() int {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.StatusCode
+	}
+	return 0
+}
+
+// ContentType is a convenience method to retrieve the Content-Type value from the HTTP response headers
+func (r DeletePrivateItemResponse) ContentType() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Header.Get("Content-Type")
+	}
+	return ""
+}
+
+type GetPrivateItemResponse struct {
+	Body         []byte
+	HTTPResponse *http.Response
+	// JSON200 the response for an HTTP 200 `application/json` response
+	JSON200 *PrivateItem
+	// JSON404 the response for an HTTP 404 `application/json` response
+	JSON404 *Error
+	// JSON423 the response for an HTTP 423 `application/json` response
+	JSON423 *Error
+}
+
+// GetJSON200 returns the response for an HTTP 200 `application/json` response
+func (r GetPrivateItemResponse) GetJSON200() *PrivateItem {
+	return r.JSON200
+}
+
+// GetJSON404 returns the response for an HTTP 404 `application/json` response
+func (r GetPrivateItemResponse) GetJSON404() *Error {
+	return r.JSON404
+}
+
+// GetJSON423 returns the response for an HTTP 423 `application/json` response
+func (r GetPrivateItemResponse) GetJSON423() *Error {
+	return r.JSON423
+}
+
+// GetBody returns the raw response body bytes
+func (r GetPrivateItemResponse) GetBody() []byte {
+	return r.Body
+}
+
+// Status returns HTTPResponse.Status
+func (r GetPrivateItemResponse) Status() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Status
+	}
+	return http.StatusText(0)
+}
+
+// StatusCode returns HTTPResponse.StatusCode
+func (r GetPrivateItemResponse) StatusCode() int {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.StatusCode
+	}
+	return 0
+}
+
+// ContentType is a convenience method to retrieve the Content-Type value from the HTTP response headers
+func (r GetPrivateItemResponse) ContentType() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Header.Get("Content-Type")
+	}
+	return ""
+}
+
+type UpdatePrivateItemResponse struct {
+	Body         []byte
+	HTTPResponse *http.Response
+	// JSON200 the response for an HTTP 200 `application/json` response
+	JSON200 *PrivateItem
+	// JSON400 the response for an HTTP 400 `application/json` response
+	JSON400 *Error
+	// JSON404 the response for an HTTP 404 `application/json` response
+	JSON404 *Error
+	// JSON423 the response for an HTTP 423 `application/json` response
+	JSON423 *Error
+}
+
+// GetJSON200 returns the response for an HTTP 200 `application/json` response
+func (r UpdatePrivateItemResponse) GetJSON200() *PrivateItem {
+	return r.JSON200
+}
+
+// GetJSON400 returns the response for an HTTP 400 `application/json` response
+func (r UpdatePrivateItemResponse) GetJSON400() *Error {
+	return r.JSON400
+}
+
+// GetJSON404 returns the response for an HTTP 404 `application/json` response
+func (r UpdatePrivateItemResponse) GetJSON404() *Error {
+	return r.JSON404
+}
+
+// GetJSON423 returns the response for an HTTP 423 `application/json` response
+func (r UpdatePrivateItemResponse) GetJSON423() *Error {
+	return r.JSON423
+}
+
+// GetBody returns the raw response body bytes
+func (r UpdatePrivateItemResponse) GetBody() []byte {
+	return r.Body
+}
+
+// Status returns HTTPResponse.Status
+func (r UpdatePrivateItemResponse) Status() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Status
+	}
+	return http.StatusText(0)
+}
+
+// StatusCode returns HTTPResponse.StatusCode
+func (r UpdatePrivateItemResponse) StatusCode() int {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.StatusCode
+	}
+	return 0
+}
+
+// ContentType is a convenience method to retrieve the Content-Type value from the HTTP response headers
+func (r UpdatePrivateItemResponse) ContentType() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Header.Get("Content-Type")
+	}
+	return ""
+}
+
+type LockPrivateResponse struct {
+	Body         []byte
+	HTTPResponse *http.Response
+	// JSON200 the response for an HTTP 200 `application/json` response
+	JSON200 *PrivateStatus
+}
+
+// GetJSON200 returns the response for an HTTP 200 `application/json` response
+func (r LockPrivateResponse) GetJSON200() *PrivateStatus {
+	return r.JSON200
+}
+
+// GetBody returns the raw response body bytes
+func (r LockPrivateResponse) GetBody() []byte {
+	return r.Body
+}
+
+// Status returns HTTPResponse.Status
+func (r LockPrivateResponse) Status() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Status
+	}
+	return http.StatusText(0)
+}
+
+// StatusCode returns HTTPResponse.StatusCode
+func (r LockPrivateResponse) StatusCode() int {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.StatusCode
+	}
+	return 0
+}
+
+// ContentType is a convenience method to retrieve the Content-Type value from the HTTP response headers
+func (r LockPrivateResponse) ContentType() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Header.Get("Content-Type")
+	}
+	return ""
+}
+
+type RemovePrivatePassphraseResponse struct {
+	Body         []byte
+	HTTPResponse *http.Response
+	// JSON200 the response for an HTTP 200 `application/json` response
+	JSON200 *PrivateStatus
+	// JSON423 the response for an HTTP 423 `application/json` response
+	JSON423 *Error
+}
+
+// GetJSON200 returns the response for an HTTP 200 `application/json` response
+func (r RemovePrivatePassphraseResponse) GetJSON200() *PrivateStatus {
+	return r.JSON200
+}
+
+// GetJSON423 returns the response for an HTTP 423 `application/json` response
+func (r RemovePrivatePassphraseResponse) GetJSON423() *Error {
+	return r.JSON423
+}
+
+// GetBody returns the raw response body bytes
+func (r RemovePrivatePassphraseResponse) GetBody() []byte {
+	return r.Body
+}
+
+// Status returns HTTPResponse.Status
+func (r RemovePrivatePassphraseResponse) Status() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Status
+	}
+	return http.StatusText(0)
+}
+
+// StatusCode returns HTTPResponse.StatusCode
+func (r RemovePrivatePassphraseResponse) StatusCode() int {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.StatusCode
+	}
+	return 0
+}
+
+// ContentType is a convenience method to retrieve the Content-Type value from the HTTP response headers
+func (r RemovePrivatePassphraseResponse) ContentType() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Header.Get("Content-Type")
+	}
+	return ""
+}
+
+type SetPrivatePassphraseResponse struct {
+	Body         []byte
+	HTTPResponse *http.Response
+	// JSON200 the response for an HTTP 200 `application/json` response
+	JSON200 *PrivateRecovery
+	// JSON400 the response for an HTTP 400 `application/json` response
+	JSON400 *Error
+	// JSON423 the response for an HTTP 423 `application/json` response
+	JSON423 *Error
+}
+
+// GetJSON200 returns the response for an HTTP 200 `application/json` response
+func (r SetPrivatePassphraseResponse) GetJSON200() *PrivateRecovery {
+	return r.JSON200
+}
+
+// GetJSON400 returns the response for an HTTP 400 `application/json` response
+func (r SetPrivatePassphraseResponse) GetJSON400() *Error {
+	return r.JSON400
+}
+
+// GetJSON423 returns the response for an HTTP 423 `application/json` response
+func (r SetPrivatePassphraseResponse) GetJSON423() *Error {
+	return r.JSON423
+}
+
+// GetBody returns the raw response body bytes
+func (r SetPrivatePassphraseResponse) GetBody() []byte {
+	return r.Body
+}
+
+// Status returns HTTPResponse.Status
+func (r SetPrivatePassphraseResponse) Status() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Status
+	}
+	return http.StatusText(0)
+}
+
+// StatusCode returns HTTPResponse.StatusCode
+func (r SetPrivatePassphraseResponse) StatusCode() int {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.StatusCode
+	}
+	return 0
+}
+
+// ContentType is a convenience method to retrieve the Content-Type value from the HTTP response headers
+func (r SetPrivatePassphraseResponse) ContentType() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Header.Get("Content-Type")
+	}
+	return ""
+}
+
+type UnlockPrivateResponse struct {
+	Body         []byte
+	HTTPResponse *http.Response
+	// JSON200 the response for an HTTP 200 `application/json` response
+	JSON200 *PrivateStatus
+	// JSON403 the response for an HTTP 403 `application/json` response
+	JSON403 *Error
+	// JSON429 the response for an HTTP 429 `application/json` response
+	JSON429 *Error
+}
+
+// GetJSON200 returns the response for an HTTP 200 `application/json` response
+func (r UnlockPrivateResponse) GetJSON200() *PrivateStatus {
+	return r.JSON200
+}
+
+// GetJSON403 returns the response for an HTTP 403 `application/json` response
+func (r UnlockPrivateResponse) GetJSON403() *Error {
+	return r.JSON403
+}
+
+// GetJSON429 returns the response for an HTTP 429 `application/json` response
+func (r UnlockPrivateResponse) GetJSON429() *Error {
+	return r.JSON429
+}
+
+// GetBody returns the raw response body bytes
+func (r UnlockPrivateResponse) GetBody() []byte {
+	return r.Body
+}
+
+// Status returns HTTPResponse.Status
+func (r UnlockPrivateResponse) Status() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Status
+	}
+	return http.StatusText(0)
+}
+
+// StatusCode returns HTTPResponse.StatusCode
+func (r UnlockPrivateResponse) StatusCode() int {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.StatusCode
+	}
+	return 0
+}
+
+// ContentType is a convenience method to retrieve the Content-Type value from the HTTP response headers
+func (r UnlockPrivateResponse) ContentType() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Header.Get("Content-Type")
+	}
+	return ""
+}
+
 type GetProfilePinsResponse struct {
 	Body         []byte
 	HTTPResponse *http.Response
@@ -52447,6 +63823,102 @@ func (r UpdateProjectResponse) ContentType() string {
 	return ""
 }
 
+type ListProjectChatsResponse struct {
+	Body         []byte
+	HTTPResponse *http.Response
+	// JSON200 the response for an HTTP 200 `application/json` response
+	JSON200 *[]ProjectChat
+	// JSON404 the response for an HTTP 404 `application/json` response
+	JSON404 *Error
+}
+
+// GetJSON200 returns the response for an HTTP 200 `application/json` response
+func (r ListProjectChatsResponse) GetJSON200() *[]ProjectChat {
+	return r.JSON200
+}
+
+// GetJSON404 returns the response for an HTTP 404 `application/json` response
+func (r ListProjectChatsResponse) GetJSON404() *Error {
+	return r.JSON404
+}
+
+// GetBody returns the raw response body bytes
+func (r ListProjectChatsResponse) GetBody() []byte {
+	return r.Body
+}
+
+// Status returns HTTPResponse.Status
+func (r ListProjectChatsResponse) Status() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Status
+	}
+	return http.StatusText(0)
+}
+
+// StatusCode returns HTTPResponse.StatusCode
+func (r ListProjectChatsResponse) StatusCode() int {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.StatusCode
+	}
+	return 0
+}
+
+// ContentType is a convenience method to retrieve the Content-Type value from the HTTP response headers
+func (r ListProjectChatsResponse) ContentType() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Header.Get("Content-Type")
+	}
+	return ""
+}
+
+type GetProjectChatResponse struct {
+	Body         []byte
+	HTTPResponse *http.Response
+	// JSON200 the response for an HTTP 200 `application/json` response
+	JSON200 *ProjectChatView
+	// JSON404 the response for an HTTP 404 `application/json` response
+	JSON404 *Error
+}
+
+// GetJSON200 returns the response for an HTTP 200 `application/json` response
+func (r GetProjectChatResponse) GetJSON200() *ProjectChatView {
+	return r.JSON200
+}
+
+// GetJSON404 returns the response for an HTTP 404 `application/json` response
+func (r GetProjectChatResponse) GetJSON404() *Error {
+	return r.JSON404
+}
+
+// GetBody returns the raw response body bytes
+func (r GetProjectChatResponse) GetBody() []byte {
+	return r.Body
+}
+
+// Status returns HTTPResponse.Status
+func (r GetProjectChatResponse) Status() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Status
+	}
+	return http.StatusText(0)
+}
+
+// StatusCode returns HTTPResponse.StatusCode
+func (r GetProjectChatResponse) StatusCode() int {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.StatusCode
+	}
+	return 0
+}
+
+// ContentType is a convenience method to retrieve the Content-Type value from the HTTP response headers
+func (r GetProjectChatResponse) ContentType() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Header.Get("Content-Type")
+	}
+	return ""
+}
+
 type AddProjectFileResponse struct {
 	Body         []byte
 	HTTPResponse *http.Response
@@ -52537,6 +64009,164 @@ func (r RemoveProjectFileResponse) StatusCode() int {
 
 // ContentType is a convenience method to retrieve the Content-Type value from the HTTP response headers
 func (r RemoveProjectFileResponse) ContentType() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Header.Get("Content-Type")
+	}
+	return ""
+}
+
+type ListProjectMembersResponse struct {
+	Body         []byte
+	HTTPResponse *http.Response
+	// JSON200 the response for an HTTP 200 `application/json` response
+	JSON200 *[]ProjectMember
+	// JSON403 the response for an HTTP 403 `application/json` response
+	JSON403 *Error
+	// JSON404 the response for an HTTP 404 `application/json` response
+	JSON404 *Error
+}
+
+// GetJSON200 returns the response for an HTTP 200 `application/json` response
+func (r ListProjectMembersResponse) GetJSON200() *[]ProjectMember {
+	return r.JSON200
+}
+
+// GetJSON403 returns the response for an HTTP 403 `application/json` response
+func (r ListProjectMembersResponse) GetJSON403() *Error {
+	return r.JSON403
+}
+
+// GetJSON404 returns the response for an HTTP 404 `application/json` response
+func (r ListProjectMembersResponse) GetJSON404() *Error {
+	return r.JSON404
+}
+
+// GetBody returns the raw response body bytes
+func (r ListProjectMembersResponse) GetBody() []byte {
+	return r.Body
+}
+
+// Status returns HTTPResponse.Status
+func (r ListProjectMembersResponse) Status() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Status
+	}
+	return http.StatusText(0)
+}
+
+// StatusCode returns HTTPResponse.StatusCode
+func (r ListProjectMembersResponse) StatusCode() int {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.StatusCode
+	}
+	return 0
+}
+
+// ContentType is a convenience method to retrieve the Content-Type value from the HTTP response headers
+func (r ListProjectMembersResponse) ContentType() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Header.Get("Content-Type")
+	}
+	return ""
+}
+
+type ShareProjectResponse struct {
+	Body         []byte
+	HTTPResponse *http.Response
+	// JSON200 the response for an HTTP 200 `application/json` response
+	JSON200 *Project
+	// JSON400 the response for an HTTP 400 `application/json` response
+	JSON400 *Error
+	// JSON403 the response for an HTTP 403 `application/json` response
+	JSON403 *Error
+	// JSON404 the response for an HTTP 404 `application/json` response
+	JSON404 *Error
+}
+
+// GetJSON200 returns the response for an HTTP 200 `application/json` response
+func (r ShareProjectResponse) GetJSON200() *Project {
+	return r.JSON200
+}
+
+// GetJSON400 returns the response for an HTTP 400 `application/json` response
+func (r ShareProjectResponse) GetJSON400() *Error {
+	return r.JSON400
+}
+
+// GetJSON403 returns the response for an HTTP 403 `application/json` response
+func (r ShareProjectResponse) GetJSON403() *Error {
+	return r.JSON403
+}
+
+// GetJSON404 returns the response for an HTTP 404 `application/json` response
+func (r ShareProjectResponse) GetJSON404() *Error {
+	return r.JSON404
+}
+
+// GetBody returns the raw response body bytes
+func (r ShareProjectResponse) GetBody() []byte {
+	return r.Body
+}
+
+// Status returns HTTPResponse.Status
+func (r ShareProjectResponse) Status() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Status
+	}
+	return http.StatusText(0)
+}
+
+// StatusCode returns HTTPResponse.StatusCode
+func (r ShareProjectResponse) StatusCode() int {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.StatusCode
+	}
+	return 0
+}
+
+// ContentType is a convenience method to retrieve the Content-Type value from the HTTP response headers
+func (r ShareProjectResponse) ContentType() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Header.Get("Content-Type")
+	}
+	return ""
+}
+
+type LeaveProjectResponse struct {
+	Body         []byte
+	HTTPResponse *http.Response
+	// JSON404 the response for an HTTP 404 `application/json` response
+	JSON404 *Error
+}
+
+// GetJSON404 returns the response for an HTTP 404 `application/json` response
+func (r LeaveProjectResponse) GetJSON404() *Error {
+	return r.JSON404
+}
+
+// GetBody returns the raw response body bytes
+func (r LeaveProjectResponse) GetBody() []byte {
+	return r.Body
+}
+
+// Status returns HTTPResponse.Status
+func (r LeaveProjectResponse) Status() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Status
+	}
+	return http.StatusText(0)
+}
+
+// StatusCode returns HTTPResponse.StatusCode
+func (r LeaveProjectResponse) StatusCode() int {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.StatusCode
+	}
+	return 0
+}
+
+// ContentType is a convenience method to retrieve the Content-Type value from the HTTP response headers
+func (r LeaveProjectResponse) ContentType() string {
 	if r.HTTPResponse != nil {
 		return r.HTTPResponse.Header.Get("Content-Type")
 	}
@@ -53376,6 +65006,47 @@ func (r ResetAppResponse) StatusCode() int {
 
 // ContentType is a convenience method to retrieve the Content-Type value from the HTTP response headers
 func (r ResetAppResponse) ContentType() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Header.Get("Content-Type")
+	}
+	return ""
+}
+
+type ListSharedChatsResponse struct {
+	Body         []byte
+	HTTPResponse *http.Response
+	// JSON200 the response for an HTTP 200 `application/json` response
+	JSON200 *[]SharedChatLink
+}
+
+// GetJSON200 returns the response for an HTTP 200 `application/json` response
+func (r ListSharedChatsResponse) GetJSON200() *[]SharedChatLink {
+	return r.JSON200
+}
+
+// GetBody returns the raw response body bytes
+func (r ListSharedChatsResponse) GetBody() []byte {
+	return r.Body
+}
+
+// Status returns HTTPResponse.Status
+func (r ListSharedChatsResponse) Status() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Status
+	}
+	return http.StatusText(0)
+}
+
+// StatusCode returns HTTPResponse.StatusCode
+func (r ListSharedChatsResponse) StatusCode() int {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.StatusCode
+	}
+	return 0
+}
+
+// ContentType is a convenience method to retrieve the Content-Type value from the HTTP response headers
+func (r ListSharedChatsResponse) ContentType() string {
 	if r.HTTPResponse != nil {
 		return r.HTTPResponse.Header.Get("Content-Type")
 	}
@@ -57705,6 +69376,47 @@ func (r OpenaiChatCompletionsResponse) ContentType() string {
 	return ""
 }
 
+type OpenaiCompletionsResponse struct {
+	Body         []byte
+	HTTPResponse *http.Response
+	// JSON200 the response for an HTTP 200 `application/json` response
+	JSON200 *OpenAICompletion
+}
+
+// GetJSON200 returns the response for an HTTP 200 `application/json` response
+func (r OpenaiCompletionsResponse) GetJSON200() *OpenAICompletion {
+	return r.JSON200
+}
+
+// GetBody returns the raw response body bytes
+func (r OpenaiCompletionsResponse) GetBody() []byte {
+	return r.Body
+}
+
+// Status returns HTTPResponse.Status
+func (r OpenaiCompletionsResponse) Status() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Status
+	}
+	return http.StatusText(0)
+}
+
+// StatusCode returns HTTPResponse.StatusCode
+func (r OpenaiCompletionsResponse) StatusCode() int {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.StatusCode
+	}
+	return 0
+}
+
+// ContentType is a convenience method to retrieve the Content-Type value from the HTTP response headers
+func (r OpenaiCompletionsResponse) ContentType() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Header.Get("Content-Type")
+	}
+	return ""
+}
+
 type OpenaiEmbeddingsResponse struct {
 	Body         []byte
 	HTTPResponse *http.Response
@@ -58017,7 +69729,7 @@ func (c *ClientWithResponses) OllamaPsWithResponse(ctx context.Context, reqEdito
 
 // OllamaPullWithResponse Ollama model management
 //
-// Ollama's API, for apps that offer only Ollama (#1356, contract 1.120). Keys and permissions are as on /v1/chat/completions, and errors are Ollama's {"error": message}. pull, push, create, copy, and delete answer 403: Toskar manages its models on its Models page.
+// Ollama's API, for apps that offer only Ollama (#1356, contract 1.120). Keys and permissions are as on /v1/chat/completions, and errors are Ollama's {"error": message}. Downloads nothing: a name /api/tags lists answers status success, and any other answers 404, with the names to pick from in its error (#1463).
 //
 // Returns a wrapper object for the known response body format(s).
 //
@@ -58073,6 +69785,92 @@ func (c *ClientWithResponses) OllamaTagsWithResponse(ctx context.Context, reqEdi
 		return nil, err
 	}
 	return ParseOllamaTagsResponse(rsp)
+}
+
+// GetAccessRecordWithResponse Who signed in, opened, changed, or deleted what, newest first (#232, contract 1.190)
+//
+// For Admins. on and keep_days are the record's settings, entries is a page of it, and next is the before that lists the entries after these. An entry has names and IDs, never what a chat or file says. Reading the record is an entry too.
+//
+// Returns a wrapper object for the known response body format(s).
+//
+// Corresponds with GET /api/v1/access-record (the `GetAccessRecord` operationId).
+func (c *ClientWithResponses) GetAccessRecordWithResponse(ctx context.Context, params *GetAccessRecordParams, reqEditors ...RequestEditorFn) (*GetAccessRecordResponse, error) {
+	rsp, err := c.GetAccessRecord(ctx, params, reqEditors...)
+	if err != nil {
+		return nil, err
+	}
+	return ParseGetAccessRecordResponse(rsp)
+}
+
+// SetAccessRecordWithBodyWithResponse Turn the access record on or off, and set how long it's kept (contract 1.190)
+//
+// Takes any type of body and a specified content type, and returns a wrapper object for the known response body format(s).
+//
+// Corresponds with PUT /api/v1/access-record (the `SetAccessRecord` operationId).
+func (c *ClientWithResponses) SetAccessRecordWithBodyWithResponse(ctx context.Context, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*SetAccessRecordResponse, error) {
+	rsp, err := c.SetAccessRecordWithBody(ctx, contentType, body, reqEditors...)
+	if err != nil {
+		return nil, err
+	}
+	return ParseSetAccessRecordResponse(rsp)
+}
+
+// SetAccessRecordWithResponse Turn the access record on or off, and set how long it's kept (contract 1.190)
+//
+// Takes a body of the `application/json` content type, and returns a wrapper object for the known response body format(s).
+//
+// Corresponds with PUT /api/v1/access-record (the `SetAccessRecord` operationId).
+func (c *ClientWithResponses) SetAccessRecordWithResponse(ctx context.Context, body SetAccessRecordJSONRequestBody, reqEditors ...RequestEditorFn) (*SetAccessRecordResponse, error) {
+	rsp, err := c.SetAccessRecord(ctx, body, reqEditors...)
+	if err != nil {
+		return nil, err
+	}
+	return ParseSetAccessRecordResponse(rsp)
+}
+
+// ListAnimalAlertsWithResponse The cameras that can tell about animals, and each one's alert (#1508)
+//
+// The connected cameras that say when they notice motion. An alert is an automation with an alert; model is the one that looks at the pictures. Admins only (contract 1.165).
+//
+// Returns a wrapper object for the known response body format(s).
+//
+// Corresponds with GET /api/v1/animal-alerts (the `ListAnimalAlerts` operationId).
+func (c *ClientWithResponses) ListAnimalAlertsWithResponse(ctx context.Context, reqEditors ...RequestEditorFn) (*ListAnimalAlertsResponse, error) {
+	rsp, err := c.ListAnimalAlerts(ctx, reqEditors...)
+	if err != nil {
+		return nil, err
+	}
+	return ParseListAnimalAlertsResponse(rsp)
+}
+
+// SetAnimalAlertWithBodyWithResponse Turn a camera's animal alert on or off, and set its animals (#1508)
+//
+// Turning one on also starts downloading a model that can see pictures when none is installed and one fits. Turning it off keeps the automation, paused. Admins only (contract 1.165).
+//
+// Takes any type of body and a specified content type, and returns a wrapper object for the known response body format(s).
+//
+// Corresponds with PUT /api/v1/animal-alerts (the `SetAnimalAlert` operationId).
+func (c *ClientWithResponses) SetAnimalAlertWithBodyWithResponse(ctx context.Context, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*SetAnimalAlertResponse, error) {
+	rsp, err := c.SetAnimalAlertWithBody(ctx, contentType, body, reqEditors...)
+	if err != nil {
+		return nil, err
+	}
+	return ParseSetAnimalAlertResponse(rsp)
+}
+
+// SetAnimalAlertWithResponse Turn a camera's animal alert on or off, and set its animals (#1508)
+//
+// Turning one on also starts downloading a model that can see pictures when none is installed and one fits. Turning it off keeps the automation, paused. Admins only (contract 1.165).
+//
+// Takes a body of the `application/json` content type, and returns a wrapper object for the known response body format(s).
+//
+// Corresponds with PUT /api/v1/animal-alerts (the `SetAnimalAlert` operationId).
+func (c *ClientWithResponses) SetAnimalAlertWithResponse(ctx context.Context, body SetAnimalAlertJSONRequestBody, reqEditors ...RequestEditorFn) (*SetAnimalAlertResponse, error) {
+	rsp, err := c.SetAnimalAlert(ctx, body, reqEditors...)
+	if err != nil {
+		return nil, err
+	}
+	return ParseSetAnimalAlertResponse(rsp)
 }
 
 // ListAPIKeysWithResponse API keys, without their secrets
@@ -58654,6 +70452,36 @@ func (c *ClientWithResponses) StartBenchmarkWithResponse(ctx context.Context, bo
 	return ParseStartBenchmarkResponse(rsp)
 }
 
+// ListSharedBenchmarksWithResponse The benchmarks shared with the community from this computer
+//
+// Newest first, each with exactly what was sent (contract 1.194, #964). Admins only.
+//
+// Returns a wrapper object for the known response body format(s).
+//
+// Corresponds with GET /api/v1/benchmarks/shared (the `ListSharedBenchmarks` operationId).
+func (c *ClientWithResponses) ListSharedBenchmarksWithResponse(ctx context.Context, reqEditors ...RequestEditorFn) (*ListSharedBenchmarksResponse, error) {
+	rsp, err := c.ListSharedBenchmarks(ctx, reqEditors...)
+	if err != nil {
+		return nil, err
+	}
+	return ParseListSharedBenchmarksResponse(rsp)
+}
+
+// WithdrawSharedBenchmarksWithResponse Take back every shared benchmark of a model
+//
+// The ratings service deletes them (contract 1.194). Admins only.
+//
+// Returns a wrapper object for the known response body format(s).
+//
+// Corresponds with DELETE /api/v1/benchmarks/shared/{model} (the `WithdrawSharedBenchmarks` operationId).
+func (c *ClientWithResponses) WithdrawSharedBenchmarksWithResponse(ctx context.Context, model string, reqEditors ...RequestEditorFn) (*WithdrawSharedBenchmarksResponse, error) {
+	rsp, err := c.WithdrawSharedBenchmarks(ctx, model, reqEditors...)
+	if err != nil {
+		return nil, err
+	}
+	return ParseWithdrawSharedBenchmarksResponse(rsp)
+}
+
 // ListBenchmarkWorkloadsWithResponse List benchmark workload categories
 //
 // Returns a wrapper object for the known response body format(s).
@@ -58693,6 +70521,51 @@ func (c *ClientWithResponses) CancelBenchmarkWithResponse(ctx context.Context, i
 	return ParseCancelBenchmarkResponse(rsp)
 }
 
+// PreviewBenchmarkShareWithResponse What sharing a finished benchmark would send, model by model
+//
+// Sends nothing (contract 1.194, #964). Admins only.
+//
+// Returns a wrapper object for the known response body format(s).
+//
+// Corresponds with GET /api/v1/benchmarks/{id}/share (the `PreviewBenchmarkShare` operationId).
+func (c *ClientWithResponses) PreviewBenchmarkShareWithResponse(ctx context.Context, id string, reqEditors ...RequestEditorFn) (*PreviewBenchmarkShareResponse, error) {
+	rsp, err := c.PreviewBenchmarkShare(ctx, id, reqEditors...)
+	if err != nil {
+		return nil, err
+	}
+	return ParsePreviewBenchmarkShareResponse(rsp)
+}
+
+// ShareBenchmarkWithBodyWithResponse Share a finished benchmark's speeds with the community
+//
+// Sends exactly what the preview says and a random rating ID to the ratings service, and answers as the preview does. Sharing the same model and setup again replaces what was shared. The share_benchmarks setting does this for every benchmark that finishes. Admins only (contract 1.194, #964).
+//
+// Takes any type of body and a specified content type, and returns a wrapper object for the known response body format(s).
+//
+// Corresponds with POST /api/v1/benchmarks/{id}/share (the `ShareBenchmark` operationId).
+func (c *ClientWithResponses) ShareBenchmarkWithBodyWithResponse(ctx context.Context, id string, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*ShareBenchmarkResponse, error) {
+	rsp, err := c.ShareBenchmarkWithBody(ctx, id, contentType, body, reqEditors...)
+	if err != nil {
+		return nil, err
+	}
+	return ParseShareBenchmarkResponse(rsp)
+}
+
+// ShareBenchmarkWithResponse Share a finished benchmark's speeds with the community
+//
+// Sends exactly what the preview says and a random rating ID to the ratings service, and answers as the preview does. Sharing the same model and setup again replaces what was shared. The share_benchmarks setting does this for every benchmark that finishes. Admins only (contract 1.194, #964).
+//
+// Takes a body of the `application/json` content type, and returns a wrapper object for the known response body format(s).
+//
+// Corresponds with POST /api/v1/benchmarks/{id}/share (the `ShareBenchmark` operationId).
+func (c *ClientWithResponses) ShareBenchmarkWithResponse(ctx context.Context, id string, body ShareBenchmarkJSONRequestBody, reqEditors ...RequestEditorFn) (*ShareBenchmarkResponse, error) {
+	rsp, err := c.ShareBenchmark(ctx, id, body, reqEditors...)
+	if err != nil {
+		return nil, err
+	}
+	return ParseShareBenchmarkResponse(rsp)
+}
+
 // ListCachesWithResponse Caches with their declared policies and sizes
 //
 // Returns a wrapper object for the known response body format(s).
@@ -58717,6 +70590,66 @@ func (c *ClientWithResponses) ClearCacheWithResponse(ctx context.Context, name s
 		return nil, err
 	}
 	return ParseClearCacheResponse(rsp)
+}
+
+// ListCameraMotionsWithResponse The connected cameras that turn, and how (#1476)
+//
+// Admins only (contract 1.166). A camera that doesn't answer is left out.
+//
+// Returns a wrapper object for the known response body format(s).
+//
+// Corresponds with GET /api/v1/cameras/motion (the `ListCameraMotions` operationId).
+func (c *ClientWithResponses) ListCameraMotionsWithResponse(ctx context.Context, reqEditors ...RequestEditorFn) (*ListCameraMotionsResponse, error) {
+	rsp, err := c.ListCameraMotions(ctx, reqEditors...)
+	if err != nil {
+		return nil, err
+	}
+	return ParseListCameraMotionsResponse(rsp)
+}
+
+// MoveCameraWithBodyWithResponse Turn a camera a step or to a saved position, save or remove a position, or have it follow what it sees (#1476)
+//
+// Admins only (contract 1.166). A step turns the camera for half a second, and always stops it.
+//
+// Takes any type of body and a specified content type, and returns a wrapper object for the known response body format(s).
+//
+// Corresponds with POST /api/v1/cameras/move (the `MoveCamera` operationId).
+func (c *ClientWithResponses) MoveCameraWithBodyWithResponse(ctx context.Context, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*MoveCameraResponse, error) {
+	rsp, err := c.MoveCameraWithBody(ctx, contentType, body, reqEditors...)
+	if err != nil {
+		return nil, err
+	}
+	return ParseMoveCameraResponse(rsp)
+}
+
+// MoveCameraWithResponse Turn a camera a step or to a saved position, save or remove a position, or have it follow what it sees (#1476)
+//
+// Admins only (contract 1.166). A step turns the camera for half a second, and always stops it.
+//
+// Takes a body of the `application/json` content type, and returns a wrapper object for the known response body format(s).
+//
+// Corresponds with POST /api/v1/cameras/move (the `MoveCamera` operationId).
+func (c *ClientWithResponses) MoveCameraWithResponse(ctx context.Context, body MoveCameraJSONRequestBody, reqEditors ...RequestEditorFn) (*MoveCameraResponse, error) {
+	rsp, err := c.MoveCamera(ctx, body, reqEditors...)
+	if err != nil {
+		return nil, err
+	}
+	return ParseMoveCameraResponse(rsp)
+}
+
+// GetCameraPictureWithResponse What a Reolink camera sees now (#1476)
+//
+// Admins only (contract 1.166). The picture isn't kept.
+//
+// Returns a wrapper object for the known response body format(s).
+//
+// Corresponds with GET /api/v1/cameras/picture (the `GetCameraPicture` operationId).
+func (c *ClientWithResponses) GetCameraPictureWithResponse(ctx context.Context, params *GetCameraPictureParams, reqEditors ...RequestEditorFn) (*GetCameraPictureResponse, error) {
+	rsp, err := c.GetCameraPicture(ctx, params, reqEditors...)
+	if err != nil {
+		return nil, err
+	}
+	return ParseGetCameraPictureResponse(rsp)
 }
 
 // GetCapabilitiesWithResponse Capability inventory: what Toskar can do right now
@@ -58958,6 +70891,36 @@ func (c *ClientWithResponses) DeleteComfyWorkflowWithResponse(ctx context.Contex
 	return ParseDeleteComfyWorkflowResponse(rsp)
 }
 
+// UseComfyWorkflowWithBodyWithResponse Use a ComfyUI workflow for new pictures or clips (Admin)
+//
+// The workflow then makes image.generate's pictures or video.generate's clips in place of the built-in engine, unless a profile chooses otherwise. Another workflow with that use loses it. Empty runs it only by name. The workflow must take a prompt.
+//
+// Takes any type of body and a specified content type, and returns a wrapper object for the known response body format(s).
+//
+// Corresponds with PATCH /api/v1/comfyui/workflows/{name} (the `UseComfyWorkflow` operationId).
+func (c *ClientWithResponses) UseComfyWorkflowWithBodyWithResponse(ctx context.Context, name string, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*UseComfyWorkflowResponse, error) {
+	rsp, err := c.UseComfyWorkflowWithBody(ctx, name, contentType, body, reqEditors...)
+	if err != nil {
+		return nil, err
+	}
+	return ParseUseComfyWorkflowResponse(rsp)
+}
+
+// UseComfyWorkflowWithResponse Use a ComfyUI workflow for new pictures or clips (Admin)
+//
+// The workflow then makes image.generate's pictures or video.generate's clips in place of the built-in engine, unless a profile chooses otherwise. Another workflow with that use loses it. Empty runs it only by name. The workflow must take a prompt.
+//
+// Takes a body of the `application/json` content type, and returns a wrapper object for the known response body format(s).
+//
+// Corresponds with PATCH /api/v1/comfyui/workflows/{name} (the `UseComfyWorkflow` operationId).
+func (c *ClientWithResponses) UseComfyWorkflowWithResponse(ctx context.Context, name string, body UseComfyWorkflowJSONRequestBody, reqEditors ...RequestEditorFn) (*UseComfyWorkflowResponse, error) {
+	rsp, err := c.UseComfyWorkflow(ctx, name, body, reqEditors...)
+	if err != nil {
+		return nil, err
+	}
+	return ParseUseComfyWorkflowResponse(rsp)
+}
+
 // ListConnectorsWithResponse List connected services and their status. Secret values are never returned.
 //
 // Returns a wrapper object for the known response body format(s).
@@ -58969,6 +70932,75 @@ func (c *ClientWithResponses) ListConnectorsWithResponse(ctx context.Context, re
 		return nil, err
 	}
 	return ParseListConnectorsResponse(rsp)
+}
+
+// AddReolinkCameraWithBodyWithResponse Connect a Reolink camera with an address of its own beside the connection's (#1476)
+//
+// Takes the same values as the connection. Its devices have its ID after the @, such as person@c1, or person@c1.4 for channel 4 when it's a hub. Admins only (contract 1.166).
+//
+// Takes any type of body and a specified content type, and returns a wrapper object for the known response body format(s).
+//
+// Corresponds with POST /api/v1/connectors/reolink/cameras (the `AddReolinkCamera` operationId).
+func (c *ClientWithResponses) AddReolinkCameraWithBodyWithResponse(ctx context.Context, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*AddReolinkCameraResponse, error) {
+	rsp, err := c.AddReolinkCameraWithBody(ctx, contentType, body, reqEditors...)
+	if err != nil {
+		return nil, err
+	}
+	return ParseAddReolinkCameraResponse(rsp)
+}
+
+// AddReolinkCameraWithResponse Connect a Reolink camera with an address of its own beside the connection's (#1476)
+//
+// Takes the same values as the connection. Its devices have its ID after the @, such as person@c1, or person@c1.4 for channel 4 when it's a hub. Admins only (contract 1.166).
+//
+// Takes a body of the `application/json` content type, and returns a wrapper object for the known response body format(s).
+//
+// Corresponds with POST /api/v1/connectors/reolink/cameras (the `AddReolinkCamera` operationId).
+func (c *ClientWithResponses) AddReolinkCameraWithResponse(ctx context.Context, body AddReolinkCameraJSONRequestBody, reqEditors ...RequestEditorFn) (*AddReolinkCameraResponse, error) {
+	rsp, err := c.AddReolinkCamera(ctx, body, reqEditors...)
+	if err != nil {
+		return nil, err
+	}
+	return ParseAddReolinkCameraResponse(rsp)
+}
+
+// RemoveReolinkCameraWithResponse Remove a camera beside the connection's (#1476)
+//
+// Returns a wrapper object for the known response body format(s).
+//
+// Corresponds with DELETE /api/v1/connectors/reolink/cameras/{camera} (the `RemoveReolinkCamera` operationId).
+func (c *ClientWithResponses) RemoveReolinkCameraWithResponse(ctx context.Context, camera string, reqEditors ...RequestEditorFn) (*RemoveReolinkCameraResponse, error) {
+	rsp, err := c.RemoveReolinkCamera(ctx, camera, reqEditors...)
+	if err != nil {
+		return nil, err
+	}
+	return ParseRemoveReolinkCameraResponse(rsp)
+}
+
+// UpdateReolinkCameraWithBodyWithResponse Change a camera beside the connection's; a blank password keeps the stored one (#1476)
+//
+// Takes any type of body and a specified content type, and returns a wrapper object for the known response body format(s).
+//
+// Corresponds with PUT /api/v1/connectors/reolink/cameras/{camera} (the `UpdateReolinkCamera` operationId).
+func (c *ClientWithResponses) UpdateReolinkCameraWithBodyWithResponse(ctx context.Context, camera string, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*UpdateReolinkCameraResponse, error) {
+	rsp, err := c.UpdateReolinkCameraWithBody(ctx, camera, contentType, body, reqEditors...)
+	if err != nil {
+		return nil, err
+	}
+	return ParseUpdateReolinkCameraResponse(rsp)
+}
+
+// UpdateReolinkCameraWithResponse Change a camera beside the connection's; a blank password keeps the stored one (#1476)
+//
+// Takes a body of the `application/json` content type, and returns a wrapper object for the known response body format(s).
+//
+// Corresponds with PUT /api/v1/connectors/reolink/cameras/{camera} (the `UpdateReolinkCamera` operationId).
+func (c *ClientWithResponses) UpdateReolinkCameraWithResponse(ctx context.Context, camera string, body UpdateReolinkCameraJSONRequestBody, reqEditors ...RequestEditorFn) (*UpdateReolinkCameraResponse, error) {
+	rsp, err := c.UpdateReolinkCamera(ctx, camera, body, reqEditors...)
+	if err != nil {
+		return nil, err
+	}
+	return ParseUpdateReolinkCameraResponse(rsp)
 }
 
 // DisconnectServiceWithResponse Delete the stored credential and remove the service's tools
@@ -59174,6 +71206,126 @@ func (c *ClientWithResponses) ListConversationArtifactsWithResponse(ctx context.
 	return ParseListConversationArtifactsResponse(rsp)
 }
 
+// CreateDraftedAutomationWithResponse Create the automation an answer drafted, as it was drafted
+//
+// For the card under an answer with meta.automation (contract 1.185). The request can't change the draft, so a phone's key may make it. Creating it again returns the automation it already made.
+//
+// Returns a wrapper object for the known response body format(s).
+//
+// Corresponds with POST /api/v1/conversations/{id}/automation-drafts/{draft_id} (the `CreateDraftedAutomation` operationId).
+func (c *ClientWithResponses) CreateDraftedAutomationWithResponse(ctx context.Context, id string, draftId string, reqEditors ...RequestEditorFn) (*CreateDraftedAutomationResponse, error) {
+	rsp, err := c.CreateDraftedAutomation(ctx, id, draftId, reqEditors...)
+	if err != nil {
+		return nil, err
+	}
+	return ParseCreateDraftedAutomationResponse(rsp)
+}
+
+// CloseChatBrowserWithResponse Stop the turn and close the chat's browser
+//
+// Forgets the page and its sign-ins (contract 1.177).
+//
+// Returns a wrapper object for the known response body format(s).
+//
+// Corresponds with DELETE /api/v1/conversations/{id}/browser (the `CloseChatBrowser` operationId).
+func (c *ClientWithResponses) CloseChatBrowserWithResponse(ctx context.Context, id string, reqEditors ...RequestEditorFn) (*CloseChatBrowserResponse, error) {
+	rsp, err := c.CloseChatBrowser(ctx, id, reqEditors...)
+	if err != nil {
+		return nil, err
+	}
+	return ParseCloseChatBrowserResponse(rsp)
+}
+
+// GetChatBrowserWithResponse What the chat's browser shows, live
+//
+// For watching Toskar in its browser (contract 1.177, #1370). With after, the version last seen, it waits up to 20 seconds for something newer, so ask again and again to follow it. A picture comes only when it's newer than after.
+//
+// Returns a wrapper object for the known response body format(s).
+//
+// Corresponds with GET /api/v1/conversations/{id}/browser (the `GetChatBrowser` operationId).
+func (c *ClientWithResponses) GetChatBrowserWithResponse(ctx context.Context, id string, params *GetChatBrowserParams, reqEditors ...RequestEditorFn) (*GetChatBrowserResponse, error) {
+	rsp, err := c.GetChatBrowser(ctx, id, params, reqEditors...)
+	if err != nil {
+		return nil, err
+	}
+	return ParseGetChatBrowserResponse(rsp)
+}
+
+// HandBackChatBrowserWithBodyWithResponse Hand the page back to Toskar
+//
+// Toskar reads the page again and goes on. It also answers browser.handover, the tool Toskar asks for help with (contract 1.177).
+//
+// Takes any type of body and a specified content type, and returns a wrapper object for the known response body format(s).
+//
+// Corresponds with POST /api/v1/conversations/{id}/browser/hand-back (the `HandBackChatBrowser` operationId).
+func (c *ClientWithResponses) HandBackChatBrowserWithBodyWithResponse(ctx context.Context, id string, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*HandBackChatBrowserResponse, error) {
+	rsp, err := c.HandBackChatBrowserWithBody(ctx, id, contentType, body, reqEditors...)
+	if err != nil {
+		return nil, err
+	}
+	return ParseHandBackChatBrowserResponse(rsp)
+}
+
+// HandBackChatBrowserWithResponse Hand the page back to Toskar
+//
+// Toskar reads the page again and goes on. It also answers browser.handover, the tool Toskar asks for help with (contract 1.177).
+//
+// Takes a body of the `application/json` content type, and returns a wrapper object for the known response body format(s).
+//
+// Corresponds with POST /api/v1/conversations/{id}/browser/hand-back (the `HandBackChatBrowser` operationId).
+func (c *ClientWithResponses) HandBackChatBrowserWithResponse(ctx context.Context, id string, body HandBackChatBrowserJSONRequestBody, reqEditors ...RequestEditorFn) (*HandBackChatBrowserResponse, error) {
+	rsp, err := c.HandBackChatBrowser(ctx, id, body, reqEditors...)
+	if err != nil {
+		return nil, err
+	}
+	return ParseHandBackChatBrowserResponse(rsp)
+}
+
+// SendChatBrowserInputWithBodyWithResponse Click and type on a page taken over
+//
+// In order, on the page itself. What is typed is neither kept nor logged (contract 1.177).
+//
+// Takes any type of body and a specified content type, and returns a wrapper object for the known response body format(s).
+//
+// Corresponds with POST /api/v1/conversations/{id}/browser/input (the `SendChatBrowserInput` operationId).
+func (c *ClientWithResponses) SendChatBrowserInputWithBodyWithResponse(ctx context.Context, id string, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*SendChatBrowserInputResponse, error) {
+	rsp, err := c.SendChatBrowserInputWithBody(ctx, id, contentType, body, reqEditors...)
+	if err != nil {
+		return nil, err
+	}
+	return ParseSendChatBrowserInputResponse(rsp)
+}
+
+// SendChatBrowserInputWithResponse Click and type on a page taken over
+//
+// In order, on the page itself. What is typed is neither kept nor logged (contract 1.177).
+//
+// Takes a body of the `application/json` content type, and returns a wrapper object for the known response body format(s).
+//
+// Corresponds with POST /api/v1/conversations/{id}/browser/input (the `SendChatBrowserInput` operationId).
+func (c *ClientWithResponses) SendChatBrowserInputWithResponse(ctx context.Context, id string, body SendChatBrowserInputJSONRequestBody, reqEditors ...RequestEditorFn) (*SendChatBrowserInputResponse, error) {
+	rsp, err := c.SendChatBrowserInput(ctx, id, body, reqEditors...)
+	if err != nil {
+		return nil, err
+	}
+	return ParseSendChatBrowserInputResponse(rsp)
+}
+
+// TakeOverChatBrowserWithResponse Take over the page
+//
+// Toskar finishes the step it is on, then waits until the page is handed back (contract 1.177).
+//
+// Returns a wrapper object for the known response body format(s).
+//
+// Corresponds with POST /api/v1/conversations/{id}/browser/take-over (the `TakeOverChatBrowser` operationId).
+func (c *ClientWithResponses) TakeOverChatBrowserWithResponse(ctx context.Context, id string, reqEditors ...RequestEditorFn) (*TakeOverChatBrowserResponse, error) {
+	rsp, err := c.TakeOverChatBrowser(ctx, id, reqEditors...)
+	if err != nil {
+		return nil, err
+	}
+	return ParseTakeOverChatBrowserResponse(rsp)
+}
+
 // CompactConversationWithResponse Compact a chat now (#342)
 //
 // Summarizes its older messages whatever its size, keeping the newest verbatim. NOTHING_TO_COMPACT for a chat too short.
@@ -59228,6 +71380,77 @@ func (c *ClientWithResponses) ShowMessageVersionWithResponse(ctx context.Context
 	return ParseShowMessageVersionResponse(rsp)
 }
 
+// GetToolPageWithResponse A page a tool answered with, to show in a frame
+//
+// One of a message's meta.pages (#587, contract 1.216). It holds the page's address and what its tool was asked and answered, which the page is told over MCP Apps (2026-01-26). The page is read from its source each time, so a source that's gone or can't start has none.
+//
+// Returns a wrapper object for the known response body format(s).
+//
+// Corresponds with GET /api/v1/conversations/{id}/pages/{page} (the `GetToolPage` operationId).
+func (c *ClientWithResponses) GetToolPageWithResponse(ctx context.Context, id string, page string, reqEditors ...RequestEditorFn) (*GetToolPageResponse, error) {
+	rsp, err := c.GetToolPage(ctx, id, page, reqEditors...)
+	if err != nil {
+		return nil, err
+	}
+	return ParseGetToolPageResponse(rsp)
+}
+
+// CallPageToolWithBodyWithResponse Run a tool for a page
+//
+// Only a tool of the page's own source, which the source lets its pages use (#587, contract 1.216). It has the permission it has in the chat, so this may wait for tool.requested to be answered; its events carry page, page_source and tool_name. Answers as the source did, an MCP tool result.
+//
+// Takes any type of body and a specified content type, and returns a wrapper object for the known response body format(s).
+//
+// Corresponds with POST /api/v1/conversations/{id}/pages/{page}/call (the `CallPageTool` operationId).
+func (c *ClientWithResponses) CallPageToolWithBodyWithResponse(ctx context.Context, id string, page string, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*CallPageToolResponse, error) {
+	rsp, err := c.CallPageToolWithBody(ctx, id, page, contentType, body, reqEditors...)
+	if err != nil {
+		return nil, err
+	}
+	return ParseCallPageToolResponse(rsp)
+}
+
+// CallPageToolWithResponse Run a tool for a page
+//
+// Only a tool of the page's own source, which the source lets its pages use (#587, contract 1.216). It has the permission it has in the chat, so this may wait for tool.requested to be answered; its events carry page, page_source and tool_name. Answers as the source did, an MCP tool result.
+//
+// Takes a body of the `application/json` content type, and returns a wrapper object for the known response body format(s).
+//
+// Corresponds with POST /api/v1/conversations/{id}/pages/{page}/call (the `CallPageTool` operationId).
+func (c *ClientWithResponses) CallPageToolWithResponse(ctx context.Context, id string, page string, body CallPageToolJSONRequestBody, reqEditors ...RequestEditorFn) (*CallPageToolResponse, error) {
+	rsp, err := c.CallPageTool(ctx, id, page, body, reqEditors...)
+	if err != nil {
+		return nil, err
+	}
+	return ParseCallPageToolResponse(rsp)
+}
+
+// ReadPageResourceWithBodyWithResponse Read a resource of a page's source for it
+//
+// Takes any type of body and a specified content type, and returns a wrapper object for the known response body format(s).
+//
+// Corresponds with POST /api/v1/conversations/{id}/pages/{page}/resource (the `ReadPageResource` operationId).
+func (c *ClientWithResponses) ReadPageResourceWithBodyWithResponse(ctx context.Context, id string, page string, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*ReadPageResourceResponse, error) {
+	rsp, err := c.ReadPageResourceWithBody(ctx, id, page, contentType, body, reqEditors...)
+	if err != nil {
+		return nil, err
+	}
+	return ParseReadPageResourceResponse(rsp)
+}
+
+// ReadPageResourceWithResponse Read a resource of a page's source for it
+//
+// Takes a body of the `application/json` content type, and returns a wrapper object for the known response body format(s).
+//
+// Corresponds with POST /api/v1/conversations/{id}/pages/{page}/resource (the `ReadPageResource` operationId).
+func (c *ClientWithResponses) ReadPageResourceWithResponse(ctx context.Context, id string, page string, body ReadPageResourceJSONRequestBody, reqEditors ...RequestEditorFn) (*ReadPageResourceResponse, error) {
+	rsp, err := c.ReadPageResource(ctx, id, page, body, reqEditors...)
+	if err != nil {
+		return nil, err
+	}
+	return ParseReadPageResourceResponse(rsp)
+}
+
 // StopSharingChatWithResponse Switch a chat's share link off
 //
 // Returns a wrapper object for the known response body format(s).
@@ -59254,15 +71477,30 @@ func (c *ClientWithResponses) GetChatShareWithResponse(ctx context.Context, id s
 	return ParseGetChatShareResponse(rsp)
 }
 
+// ShareChatWithBodyWithResponse Share a chat as a read-only page on the network, or get the link it has (#1585)
+//
+// Members and Visitors need the share_chats capability, off until an Admin allows it.
+//
+// Takes any type of body and a specified content type, and returns a wrapper object for the known response body format(s).
+//
+// Corresponds with POST /api/v1/conversations/{id}/share (the `ShareChat` operationId).
+func (c *ClientWithResponses) ShareChatWithBodyWithResponse(ctx context.Context, id string, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*ShareChatResponse, error) {
+	rsp, err := c.ShareChatWithBody(ctx, id, contentType, body, reqEditors...)
+	if err != nil {
+		return nil, err
+	}
+	return ParseShareChatResponse(rsp)
+}
+
 // ShareChatWithResponse Share a chat as a read-only page on the network, or get the link it has (#1585)
 //
 // Members and Visitors need the share_chats capability, off until an Admin allows it.
 //
-// Returns a wrapper object for the known response body format(s).
+// Takes a body of the `application/json` content type, and returns a wrapper object for the known response body format(s).
 //
 // Corresponds with POST /api/v1/conversations/{id}/share (the `ShareChat` operationId).
-func (c *ClientWithResponses) ShareChatWithResponse(ctx context.Context, id string, reqEditors ...RequestEditorFn) (*ShareChatResponse, error) {
-	rsp, err := c.ShareChat(ctx, id, reqEditors...)
+func (c *ClientWithResponses) ShareChatWithResponse(ctx context.Context, id string, body ShareChatJSONRequestBody, reqEditors ...RequestEditorFn) (*ShareChatResponse, error) {
+	rsp, err := c.ShareChat(ctx, id, body, reqEditors...)
 	if err != nil {
 		return nil, err
 	}
@@ -59325,6 +71563,21 @@ func (c *ClientWithResponses) GetChatTurnWithResponse(ctx context.Context, id st
 		return nil, err
 	}
 	return ParseGetChatTurnResponse(rsp)
+}
+
+// GetDashboardWithResponse What Toskar did over a range of days (#344)
+//
+// Counts and speeds from the daily counts, never what was asked: requests by where they came from, how many stayed on the person's own computers, and the models, apps and automations behind them. Admins only (contract 1.187).
+//
+// Returns a wrapper object for the known response body format(s).
+//
+// Corresponds with GET /api/v1/dashboard (the `GetDashboard` operationId).
+func (c *ClientWithResponses) GetDashboardWithResponse(ctx context.Context, params *GetDashboardParams, reqEditors ...RequestEditorFn) (*GetDashboardResponse, error) {
+	rsp, err := c.GetDashboard(ctx, params, reqEditors...)
+	if err != nil {
+		return nil, err
+	}
+	return ParseGetDashboardResponse(rsp)
 }
 
 // GetDependenciesWithResponse The programs Toskar installs for features, and how each is kept up to date (#1564)
@@ -59547,6 +71800,36 @@ func (c *ClientWithResponses) GetGPUSetupWithResponse(ctx context.Context, reqEd
 	return ParseGetGPUSetupResponse(rsp)
 }
 
+// DismissLastStopWithResponse Dismiss the last unexpected stop
+//
+// Forgets it, once it was reported or put away. Admins only (contract 1.171).
+//
+// Returns a wrapper object for the known response body format(s).
+//
+// Corresponds with DELETE /api/v1/diagnostics/last-stop (the `DismissLastStop` operationId).
+func (c *ClientWithResponses) DismissLastStopWithResponse(ctx context.Context, reqEditors ...RequestEditorFn) (*DismissLastStopResponse, error) {
+	rsp, err := c.DismissLastStop(ctx, reqEditors...)
+	if err != nil {
+		return nil, err
+	}
+	return ParseDismissLastStopResponse(rsp)
+}
+
+// GetLastStopWithResponse Whether Toskar stopped unexpectedly before this start (#1661)
+//
+// stop has what the log said last, scrubbed as a report is: after a crash with its trace, or after something else ended Toskar, such as the system running out of memory. It's left out after a stop that was asked for, and when the computer itself restarted. On Windows only a crash is noticed. It stays until it's dismissed. Admins only (contract 1.171).
+//
+// Returns a wrapper object for the known response body format(s).
+//
+// Corresponds with GET /api/v1/diagnostics/last-stop (the `GetLastStop` operationId).
+func (c *ClientWithResponses) GetLastStopWithResponse(ctx context.Context, reqEditors ...RequestEditorFn) (*GetLastStopResponse, error) {
+	rsp, err := c.GetLastStop(ctx, reqEditors...)
+	if err != nil {
+		return nil, err
+	}
+	return ParseGetLastStopResponse(rsp)
+}
+
 // GetPromptCacheWithResponse How much of chats' later turns each model read from its prompt cache
 //
 // Per model, the prompt and cached tokens of chat turns after a chat's first, where the model ran on this computer and was already running (#838). Automations are left out.
@@ -59569,8 +71852,8 @@ func (c *ClientWithResponses) GetPromptCacheWithResponse(ctx context.Context, pa
 // Returns a wrapper object for the known response body format(s).
 //
 // Corresponds with GET /api/v1/diagnostics/report (the `GetReport` operationId).
-func (c *ClientWithResponses) GetReportWithResponse(ctx context.Context, reqEditors ...RequestEditorFn) (*GetReportResponse, error) {
-	rsp, err := c.GetReport(ctx, reqEditors...)
+func (c *ClientWithResponses) GetReportWithResponse(ctx context.Context, params *GetReportParams, reqEditors ...RequestEditorFn) (*GetReportResponse, error) {
+	rsp, err := c.GetReport(ctx, params, reqEditors...)
 	if err != nil {
 		return nil, err
 	}
@@ -59579,7 +71862,7 @@ func (c *ClientWithResponses) GetReportWithResponse(ctx context.Context, reqEdit
 
 // SendReportWithResponse Send a problem report to Toskar (#588)
 //
-// Body {product (core, the default, or apps), app, where, code, error, note, email, details}. Core scrubs the error and note as it scrubs its own report, adds that report when details is true, and sends it to Toskar's report service (https://toskar.ai/api/report, or TOSKAR_REPORT_URL), which files it as an issue in a private repository, grouped with others for the same error and version. A reply address goes to the Toskar team by email, never into the issue. Answers {status: created or added, number}. Each one is listed in What left this computer as problem_report. Members and paired devices may send. 400 REPORT_INVALID; 403 REPORTS_OFF while problem_reports is off (the default); 429 REPORT_RATE_LIMITED; 502 REPORTS_UNAVAILABLE when the service can't be reached or isn't set up, for the client to send by email instead (contract 1.40).
+// Body {product (core, the default, or apps), app, where, code, error, note, email, details, last_stop}. Core scrubs the error and note as it scrubs its own report, adds that report when details is true, and sends it to Toskar's report service (https://toskar.ai/api/report, or TOSKAR_REPORT_URL), which files it as an issue in a private repository, grouped with others for the same error and version. A reply address goes to the Toskar team by email, never into the issue. Answers {status: created or added, number}. Each one is listed in What left this computer as problem_report. Members and paired devices may send. 400 REPORT_INVALID; 403 REPORTS_OFF while problem_reports is off (the default); 429 REPORT_RATE_LIMITED; 502 REPORTS_UNAVAILABLE when the service can't be reached or isn't set up, for the client to send by email instead (contract 1.40).
 //
 // Returns a wrapper object for the known response body format(s).
 //
@@ -60259,6 +72542,144 @@ func (c *ClientWithResponses) PutLicenseWithResponse(ctx context.Context, params
 	return ParsePutLicenseResponse(rsp)
 }
 
+// ListSharedListsWithResponse The shared lists
+//
+// Every list with its items, the shopping list first. Every Member and up reads and changes all of them (contract 1.175,
+//
+// Returns a wrapper object for the known response body format(s).
+//
+// Corresponds with GET /api/v1/lists (the `ListSharedLists` operationId).
+func (c *ClientWithResponses) ListSharedListsWithResponse(ctx context.Context, reqEditors ...RequestEditorFn) (*ListSharedListsResponse, error) {
+	rsp, err := c.ListSharedLists(ctx, reqEditors...)
+	if err != nil {
+		return nil, err
+	}
+	return ParseListSharedListsResponse(rsp)
+}
+
+// CreateSharedListWithBodyWithResponse Make a shared list
+//
+// Takes any type of body and a specified content type, and returns a wrapper object for the known response body format(s).
+//
+// Corresponds with POST /api/v1/lists (the `CreateSharedList` operationId).
+func (c *ClientWithResponses) CreateSharedListWithBodyWithResponse(ctx context.Context, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*CreateSharedListResponse, error) {
+	rsp, err := c.CreateSharedListWithBody(ctx, contentType, body, reqEditors...)
+	if err != nil {
+		return nil, err
+	}
+	return ParseCreateSharedListResponse(rsp)
+}
+
+// CreateSharedListWithResponse Make a shared list
+//
+// Takes a body of the `application/json` content type, and returns a wrapper object for the known response body format(s).
+//
+// Corresponds with POST /api/v1/lists (the `CreateSharedList` operationId).
+func (c *ClientWithResponses) CreateSharedListWithResponse(ctx context.Context, body CreateSharedListJSONRequestBody, reqEditors ...RequestEditorFn) (*CreateSharedListResponse, error) {
+	rsp, err := c.CreateSharedList(ctx, body, reqEditors...)
+	if err != nil {
+		return nil, err
+	}
+	return ParseCreateSharedListResponse(rsp)
+}
+
+// DeleteSharedListWithResponse Delete a shared list and what is on it
+//
+// For the person who made it, and Admins.
+//
+// Returns a wrapper object for the known response body format(s).
+//
+// Corresponds with DELETE /api/v1/lists/{id} (the `DeleteSharedList` operationId).
+func (c *ClientWithResponses) DeleteSharedListWithResponse(ctx context.Context, id string, reqEditors ...RequestEditorFn) (*DeleteSharedListResponse, error) {
+	rsp, err := c.DeleteSharedList(ctx, id, reqEditors...)
+	if err != nil {
+		return nil, err
+	}
+	return ParseDeleteSharedListResponse(rsp)
+}
+
+// RemoveDoneSharedListItemsWithResponse Remove every checked-off item for good
+//
+// Returns a wrapper object for the known response body format(s).
+//
+// Corresponds with DELETE /api/v1/lists/{id}/done (the `RemoveDoneSharedListItems` operationId).
+func (c *ClientWithResponses) RemoveDoneSharedListItemsWithResponse(ctx context.Context, id string, reqEditors ...RequestEditorFn) (*RemoveDoneSharedListItemsResponse, error) {
+	rsp, err := c.RemoveDoneSharedListItems(ctx, id, reqEditors...)
+	if err != nil {
+		return nil, err
+	}
+	return ParseRemoveDoneSharedListItemsResponse(rsp)
+}
+
+// AddSharedListItemWithBodyWithResponse Add to a shared list
+//
+// What is already on the list is returned instead, and what was checked off is put back.
+//
+// Takes any type of body and a specified content type, and returns a wrapper object for the known response body format(s).
+//
+// Corresponds with POST /api/v1/lists/{id}/items (the `AddSharedListItem` operationId).
+func (c *ClientWithResponses) AddSharedListItemWithBodyWithResponse(ctx context.Context, id string, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*AddSharedListItemResponse, error) {
+	rsp, err := c.AddSharedListItemWithBody(ctx, id, contentType, body, reqEditors...)
+	if err != nil {
+		return nil, err
+	}
+	return ParseAddSharedListItemResponse(rsp)
+}
+
+// AddSharedListItemWithResponse Add to a shared list
+//
+// What is already on the list is returned instead, and what was checked off is put back.
+//
+// Takes a body of the `application/json` content type, and returns a wrapper object for the known response body format(s).
+//
+// Corresponds with POST /api/v1/lists/{id}/items (the `AddSharedListItem` operationId).
+func (c *ClientWithResponses) AddSharedListItemWithResponse(ctx context.Context, id string, body AddSharedListItemJSONRequestBody, reqEditors ...RequestEditorFn) (*AddSharedListItemResponse, error) {
+	rsp, err := c.AddSharedListItem(ctx, id, body, reqEditors...)
+	if err != nil {
+		return nil, err
+	}
+	return ParseAddSharedListItemResponse(rsp)
+}
+
+// RemoveSharedListItemWithResponse Remove an item for good
+//
+// Returns a wrapper object for the known response body format(s).
+//
+// Corresponds with DELETE /api/v1/lists/{id}/items/{item} (the `RemoveSharedListItem` operationId).
+func (c *ClientWithResponses) RemoveSharedListItemWithResponse(ctx context.Context, id string, item string, reqEditors ...RequestEditorFn) (*RemoveSharedListItemResponse, error) {
+	rsp, err := c.RemoveSharedListItem(ctx, id, item, reqEditors...)
+	if err != nil {
+		return nil, err
+	}
+	return ParseRemoveSharedListItemResponse(rsp)
+}
+
+// UpdateSharedListItemWithBodyWithResponse Reword an item, check it off, or put it back
+//
+// Takes any type of body and a specified content type, and returns a wrapper object for the known response body format(s).
+//
+// Corresponds with PATCH /api/v1/lists/{id}/items/{item} (the `UpdateSharedListItem` operationId).
+func (c *ClientWithResponses) UpdateSharedListItemWithBodyWithResponse(ctx context.Context, id string, item string, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*UpdateSharedListItemResponse, error) {
+	rsp, err := c.UpdateSharedListItemWithBody(ctx, id, item, contentType, body, reqEditors...)
+	if err != nil {
+		return nil, err
+	}
+	return ParseUpdateSharedListItemResponse(rsp)
+}
+
+// UpdateSharedListItemWithResponse Reword an item, check it off, or put it back
+//
+// Takes a body of the `application/json` content type, and returns a wrapper object for the known response body format(s).
+//
+// Corresponds with PATCH /api/v1/lists/{id}/items/{item} (the `UpdateSharedListItem` operationId).
+func (c *ClientWithResponses) UpdateSharedListItemWithResponse(ctx context.Context, id string, item string, body UpdateSharedListItemJSONRequestBody, reqEditors ...RequestEditorFn) (*UpdateSharedListItemResponse, error) {
+	rsp, err := c.UpdateSharedListItem(ctx, id, item, body, reqEditors...)
+	if err != nil {
+		return nil, err
+	}
+	return ParseUpdateSharedListItemResponse(rsp)
+}
+
 // ListLogsWithResponse List diagnostic log files
 //
 // Returns a wrapper object for the known response body format(s).
@@ -60285,13 +72706,73 @@ func (c *ClientWithResponses) GetLogWithResponse(ctx context.Context, name strin
 	return ParseGetLogResponse(rsp)
 }
 
+// ReadMCPBundleWithBodyWithResponse Read an MCP bundle (.mcpb), without running it
+//
+// The body is the file, up to 512 MB. The answer says what it is, the settings to ask for, and the id to add it with, POST /api/v1/mcp/servers. It is kept for an hour. Admin (#587, contract 1.210).
+//
+// Takes any type of body and a specified content type, and returns a wrapper object for the known response body format(s).
+//
+// Corresponds with POST /api/v1/mcp/bundles (the `ReadMCPBundle` operationId).
+func (c *ClientWithResponses) ReadMCPBundleWithBodyWithResponse(ctx context.Context, params *ReadMCPBundleParams, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*ReadMCPBundleResponse, error) {
+	rsp, err := c.ReadMCPBundleWithBody(ctx, params, contentType, body, reqEditors...)
+	if err != nil {
+		return nil, err
+	}
+	return ParseReadMCPBundleResponse(rsp)
+}
+
+// SearchPluginDirectoryWithResponse Search the plugins of the Official MCP Registry (#587, contract 1.217)
+//
+// From the list toskar.ai makes of the registry once a day, read when this is asked and the copy kept here is over 12 hours old. Only plugins with a file for this kind of computer, 30 at a time, reviewed and most downloaded first. Admin.
+//
+// Returns a wrapper object for the known response body format(s).
+//
+// Corresponds with GET /api/v1/mcp/directory (the `SearchPluginDirectory` operationId).
+func (c *ClientWithResponses) SearchPluginDirectoryWithResponse(ctx context.Context, params *SearchPluginDirectoryParams, reqEditors ...RequestEditorFn) (*SearchPluginDirectoryResponse, error) {
+	rsp, err := c.SearchPluginDirectory(ctx, params, reqEditors...)
+	if err != nil {
+		return nil, err
+	}
+	return ParseSearchPluginDirectoryResponse(rsp)
+}
+
+// ReadListedPluginWithBodyWithResponse Download a plugin of the directory and read it, without running it
+//
+// The file comes from its maker's GitHub release, and is kept only with the SHA-256 the registry lists. The answer is what POST /api/v1/mcp/bundles gives for a file, and it is added the same way. Admin (#587, contract 1.217).
+//
+// Takes any type of body and a specified content type, and returns a wrapper object for the known response body format(s).
+//
+// Corresponds with POST /api/v1/mcp/directory/bundle (the `ReadListedPlugin` operationId).
+func (c *ClientWithResponses) ReadListedPluginWithBodyWithResponse(ctx context.Context, params *ReadListedPluginParams, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*ReadListedPluginResponse, error) {
+	rsp, err := c.ReadListedPluginWithBody(ctx, params, contentType, body, reqEditors...)
+	if err != nil {
+		return nil, err
+	}
+	return ParseReadListedPluginResponse(rsp)
+}
+
+// ReadListedPluginWithResponse Download a plugin of the directory and read it, without running it
+//
+// The file comes from its maker's GitHub release, and is kept only with the SHA-256 the registry lists. The answer is what POST /api/v1/mcp/bundles gives for a file, and it is added the same way. Admin (#587, contract 1.217).
+//
+// Takes a body of the `application/json` content type, and returns a wrapper object for the known response body format(s).
+//
+// Corresponds with POST /api/v1/mcp/directory/bundle (the `ReadListedPlugin` operationId).
+func (c *ClientWithResponses) ReadListedPluginWithResponse(ctx context.Context, params *ReadListedPluginParams, body ReadListedPluginJSONRequestBody, reqEditors ...RequestEditorFn) (*ReadListedPluginResponse, error) {
+	rsp, err := c.ReadListedPlugin(ctx, params, body, reqEditors...)
+	if err != nil {
+		return nil, err
+	}
+	return ParseReadListedPluginResponse(rsp)
+}
+
 // McpGalleryWithResponse Gallery entries, with programs that are missing and sources already added
 //
 // Returns a wrapper object for the known response body format(s).
 //
 // Corresponds with GET /api/v1/mcp/gallery (the `McpGallery` operationId).
-func (c *ClientWithResponses) McpGalleryWithResponse(ctx context.Context, reqEditors ...RequestEditorFn) (*McpGalleryResponse, error) {
-	rsp, err := c.McpGallery(ctx, reqEditors...)
+func (c *ClientWithResponses) McpGalleryWithResponse(ctx context.Context, params *McpGalleryParams, reqEditors ...RequestEditorFn) (*McpGalleryResponse, error) {
+	rsp, err := c.McpGallery(ctx, params, reqEditors...)
 	if err != nil {
 		return nil, err
 	}
@@ -60337,6 +72818,49 @@ func (c *ClientWithResponses) ParseMCPWithResponse(ctx context.Context, body Par
 	return ParseParseMCPResponse(rsp)
 }
 
+// GetPluginRulesWithResponse Which plugins may run on this computer (#587, contract 1.215)
+//
+// Returns a wrapper object for the known response body format(s).
+//
+// Corresponds with GET /api/v1/mcp/plugin-rules (the `GetPluginRules` operationId).
+func (c *ClientWithResponses) GetPluginRulesWithResponse(ctx context.Context, reqEditors ...RequestEditorFn) (*GetPluginRulesResponse, error) {
+	rsp, err := c.GetPluginRules(ctx, reqEditors...)
+	if err != nil {
+		return nil, err
+	}
+	return ParseGetPluginRulesResponse(rsp)
+}
+
+// SetPluginRulesWithBodyWithResponse Turn plugins off, or allow only listed ones (#587, contract 1.215)
+//
+// Installed plugins the rules don't allow stop at once and stay installed. Admin.
+//
+// Takes any type of body and a specified content type, and returns a wrapper object for the known response body format(s).
+//
+// Corresponds with PUT /api/v1/mcp/plugin-rules (the `SetPluginRules` operationId).
+func (c *ClientWithResponses) SetPluginRulesWithBodyWithResponse(ctx context.Context, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*SetPluginRulesResponse, error) {
+	rsp, err := c.SetPluginRulesWithBody(ctx, contentType, body, reqEditors...)
+	if err != nil {
+		return nil, err
+	}
+	return ParseSetPluginRulesResponse(rsp)
+}
+
+// SetPluginRulesWithResponse Turn plugins off, or allow only listed ones (#587, contract 1.215)
+//
+// Installed plugins the rules don't allow stop at once and stay installed. Admin.
+//
+// Takes a body of the `application/json` content type, and returns a wrapper object for the known response body format(s).
+//
+// Corresponds with PUT /api/v1/mcp/plugin-rules (the `SetPluginRules` operationId).
+func (c *ClientWithResponses) SetPluginRulesWithResponse(ctx context.Context, body SetPluginRulesJSONRequestBody, reqEditors ...RequestEditorFn) (*SetPluginRulesResponse, error) {
+	rsp, err := c.SetPluginRules(ctx, body, reqEditors...)
+	if err != nil {
+		return nil, err
+	}
+	return ParseSetPluginRulesResponse(rsp)
+}
+
 // ListMCPServersWithResponse List MCP tool sources with status, tools, and masked values. Secret values are never returned.
 //
 // Returns a wrapper object for the known response body format(s).
@@ -60352,7 +72876,7 @@ func (c *ClientWithResponses) ListMCPServersWithResponse(ctx context.Context, re
 
 // AddMCPServerWithBodyWithResponse Check a tool source connects and list its tools, then store it and add the tools
 //
-// Send a gallery entry ({"preset", "values"}), a spec ({"spec", "values"}), or a server from another app ({"import": {"app", "name"}}). redirect_base is the address the browser uses, for a sign-in. When the service needs a sign-in, the source is stored and sign_in_url is returned.
+// Send a gallery entry ({"preset", "values"}), a spec ({"spec", "values"}), or a server from another app ({"import": {"app", "name"}}), or a bundle file's id ({"bundle", "values"}, contract 1.210). redirect_base is the address the browser uses, for a sign-in. When the service needs a sign-in, the source is stored and sign_in_url is returned.
 //
 // Takes any type of body and a specified content type, and returns a wrapper object for the known response body format(s).
 //
@@ -60367,7 +72891,7 @@ func (c *ClientWithResponses) AddMCPServerWithBodyWithResponse(ctx context.Conte
 
 // AddMCPServerWithResponse Check a tool source connects and list its tools, then store it and add the tools
 //
-// Send a gallery entry ({"preset", "values"}), a spec ({"spec", "values"}), or a server from another app ({"import": {"app", "name"}}). redirect_base is the address the browser uses, for a sign-in. When the service needs a sign-in, the source is stored and sign_in_url is returned.
+// Send a gallery entry ({"preset", "values"}), a spec ({"spec", "values"}), or a server from another app ({"import": {"app", "name"}}), or a bundle file's id ({"bundle", "values"}, contract 1.210). redirect_base is the address the browser uses, for a sign-in. When the service needs a sign-in, the source is stored and sign_in_url is returned.
 //
 // Takes a body of the `application/json` content type, and returns a wrapper object for the known response body format(s).
 //
@@ -60586,6 +73110,32 @@ func (c *ClientWithResponses) McpShareWithResponse(ctx context.Context, reqEdito
 		return nil, err
 	}
 	return ParseMcpShareResponse(rsp)
+}
+
+// FinishMCPSignInWithBodyWithResponse Finish a sign-in with the address the browser ended on, from a browser on another computer (contract 1.168)
+//
+// Takes any type of body and a specified content type, and returns a wrapper object for the known response body format(s).
+//
+// Corresponds with POST /api/v1/mcp/sign-in/finish (the `FinishMCPSignIn` operationId).
+func (c *ClientWithResponses) FinishMCPSignInWithBodyWithResponse(ctx context.Context, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*FinishMCPSignInResponse, error) {
+	rsp, err := c.FinishMCPSignInWithBody(ctx, contentType, body, reqEditors...)
+	if err != nil {
+		return nil, err
+	}
+	return ParseFinishMCPSignInResponse(rsp)
+}
+
+// FinishMCPSignInWithResponse Finish a sign-in with the address the browser ended on, from a browser on another computer (contract 1.168)
+//
+// Takes a body of the `application/json` content type, and returns a wrapper object for the known response body format(s).
+//
+// Corresponds with POST /api/v1/mcp/sign-in/finish (the `FinishMCPSignIn` operationId).
+func (c *ClientWithResponses) FinishMCPSignInWithResponse(ctx context.Context, body FinishMCPSignInJSONRequestBody, reqEditors ...RequestEditorFn) (*FinishMCPSignInResponse, error) {
+	rsp, err := c.FinishMCPSignIn(ctx, body, reqEditors...)
+	if err != nil {
+		return nil, err
+	}
+	return ParseFinishMCPSignInResponse(rsp)
 }
 
 // GetMeWithResponse Who the request is from (#206)
@@ -61040,6 +73590,45 @@ func (c *ClientWithResponses) RestoreMemoryWithResponse(ctx context.Context, bod
 	return ParseRestoreMemoryResponse(rsp)
 }
 
+// ForgetLearnedServicesWithResponse Forget what was learned about every service
+//
+// Returns a wrapper object for the known response body format(s).
+//
+// Corresponds with DELETE /api/v1/memory/services (the `ForgetLearnedServices` operationId).
+func (c *ClientWithResponses) ForgetLearnedServicesWithResponse(ctx context.Context, reqEditors ...RequestEditorFn) (*ForgetLearnedServicesResponse, error) {
+	rsp, err := c.ForgetLearnedServices(ctx, reqEditors...)
+	if err != nil {
+		return nil, err
+	}
+	return ParseForgetLearnedServicesResponse(rsp)
+}
+
+// ListLearnedServicesWithResponse Which connected services the person uses for what, by their own words (#192, contract 1.195)
+//
+// Returns a wrapper object for the known response body format(s).
+//
+// Corresponds with GET /api/v1/memory/services (the `ListLearnedServices` operationId).
+func (c *ClientWithResponses) ListLearnedServicesWithResponse(ctx context.Context, reqEditors ...RequestEditorFn) (*ListLearnedServicesResponse, error) {
+	rsp, err := c.ListLearnedServices(ctx, reqEditors...)
+	if err != nil {
+		return nil, err
+	}
+	return ParseListLearnedServicesResponse(rsp)
+}
+
+// ForgetLearnedServiceWithResponse Forget what was learned about one service
+//
+// Returns a wrapper object for the known response body format(s).
+//
+// Corresponds with DELETE /api/v1/memory/services/{service} (the `ForgetLearnedService` operationId).
+func (c *ClientWithResponses) ForgetLearnedServiceWithResponse(ctx context.Context, service string, reqEditors ...RequestEditorFn) (*ForgetLearnedServiceResponse, error) {
+	rsp, err := c.ForgetLearnedService(ctx, service, reqEditors...)
+	if err != nil {
+		return nil, err
+	}
+	return ParseForgetLearnedServiceResponse(rsp)
+}
+
 // DeleteMemoryWithResponse Delete a memory
 //
 // Returns a wrapper object for the known response body format(s).
@@ -61150,7 +73739,7 @@ func (c *ClientWithResponses) ImportModelWithResponse(ctx context.Context, param
 
 // FindModelsInOtherAppsWithResponse Models other local AI apps keep on this computer
 //
-// GGUF models LM Studio, Ollama (through its manifests), llama.cpp, and GPT4All already downloaded, to add with POST /api/v1/models/import without downloading them again. Only headers and Ollama's manifests are read; incomplete files and vision projectors are left out (#467). GGUF files put in Toskar's own models folder by hand that aren't models yet come first, as app toskar; one is always added in place (#763).
+// GGUF models LM Studio, Ollama (through its manifests), llama.cpp, and GPT4All already downloaded, to add with POST /api/v1/models/import without downloading them again. Only headers and Ollama's manifests are read; incomplete files and vision projectors are left out (#467). GGUF files put in Toskar's own models folder by hand that aren't models yet come first, as app toskar; one is always added in place (#763). Models in Apple's MLX format are listed too, from the same folders and Hugging Face's cache, with why one can't run here as unsupported (#72, contract 1.169).
 //
 // Returns a wrapper object for the known response body format(s).
 //
@@ -61163,7 +73752,7 @@ func (c *ClientWithResponses) FindModelsInOtherAppsWithResponse(ctx context.Cont
 	return ParseFindModelsInOtherAppsResponse(rsp)
 }
 
-// InstallModelFromURLWithBodyWithResponse Download a GGUF from a URL
+// InstallModelFromURLWithBodyWithResponse Download a GGUF from a URL, or an MLX model from its Hugging Face repository
 //
 // Takes any type of body and a specified content type, and returns a wrapper object for the known response body format(s).
 //
@@ -61176,7 +73765,7 @@ func (c *ClientWithResponses) InstallModelFromURLWithBodyWithResponse(ctx contex
 	return ParseInstallModelFromURLResponse(rsp)
 }
 
-// InstallModelFromURLWithResponse Download a GGUF from a URL
+// InstallModelFromURLWithResponse Download a GGUF from a URL, or an MLX model from its Hugging Face repository
 //
 // Takes a body of the `application/json` content type, and returns a wrapper object for the known response body format(s).
 //
@@ -61673,6 +74262,122 @@ func (c *ClientWithResponses) StopModelWithResponse(ctx context.Context, id stri
 	return ParseStopModelResponse(rsp)
 }
 
+// StopMoveWithResponse Stop a move to this computer, or take back the permission for one from it (Admin)
+//
+// Returns a wrapper object for the known response body format(s).
+//
+// Corresponds with DELETE /api/v1/move (the `StopMove` operationId).
+func (c *ClientWithResponses) StopMoveWithResponse(ctx context.Context, reqEditors ...RequestEditorFn) (*StopMoveResponse, error) {
+	rsp, err := c.StopMove(ctx, reqEditors...)
+	if err != nil {
+		return nil, err
+	}
+	return ParseStopMoveResponse(rsp)
+}
+
+// GetMoveWithResponse This computer's part in moving Toskar to a new computer (Admin)
+//
+// Returns a wrapper object for the known response body format(s).
+//
+// Corresponds with GET /api/v1/move (the `GetMove` operationId).
+func (c *ClientWithResponses) GetMoveWithResponse(ctx context.Context, reqEditors ...RequestEditorFn) (*GetMoveResponse, error) {
+	rsp, err := c.GetMove(ctx, reqEditors...)
+	if err != nil {
+		return nil, err
+	}
+	return ParseGetMoveResponse(rsp)
+}
+
+// StartMoveWithBodyWithResponse Move a paired computer's Toskar here (Admin)
+//
+// Asks the paired computer, where an Admin has to allow it. This one then copies its models and data, and starts again as that computer's Toskar. What was here goes to a pre-restore folder. The other one sets its data aside and starts fresh. GET /move shows how far it is. While its data is handed over, the other one refuses every change with 503 MOVING (contract 1.176,
+//
+// Takes any type of body and a specified content type, and returns a wrapper object for the known response body format(s).
+//
+// Corresponds with POST /api/v1/move (the `StartMove` operationId).
+func (c *ClientWithResponses) StartMoveWithBodyWithResponse(ctx context.Context, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*StartMoveResponse, error) {
+	rsp, err := c.StartMoveWithBody(ctx, contentType, body, reqEditors...)
+	if err != nil {
+		return nil, err
+	}
+	return ParseStartMoveResponse(rsp)
+}
+
+// StartMoveWithResponse Move a paired computer's Toskar here (Admin)
+//
+// Asks the paired computer, where an Admin has to allow it. This one then copies its models and data, and starts again as that computer's Toskar. What was here goes to a pre-restore folder. The other one sets its data aside and starts fresh. GET /move shows how far it is. While its data is handed over, the other one refuses every change with 503 MOVING (contract 1.176,
+//
+// Takes a body of the `application/json` content type, and returns a wrapper object for the known response body format(s).
+//
+// Corresponds with POST /api/v1/move (the `StartMove` operationId).
+func (c *ClientWithResponses) StartMoveWithResponse(ctx context.Context, body StartMoveJSONRequestBody, reqEditors ...RequestEditorFn) (*StartMoveResponse, error) {
+	rsp, err := c.StartMove(ctx, body, reqEditors...)
+	if err != nil {
+		return nil, err
+	}
+	return ParseStartMoveResponse(rsp)
+}
+
+// AnswerMoveWithBodyWithResponse Allow or refuse the paired computer that asked to take over (Admin)
+//
+// Allowing gives that computer everything here, including every person's chats and the saved keys.
+//
+// Takes any type of body and a specified content type, and returns a wrapper object for the known response body format(s).
+//
+// Corresponds with POST /api/v1/move/answer (the `AnswerMove` operationId).
+func (c *ClientWithResponses) AnswerMoveWithBodyWithResponse(ctx context.Context, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*AnswerMoveResponse, error) {
+	rsp, err := c.AnswerMoveWithBody(ctx, contentType, body, reqEditors...)
+	if err != nil {
+		return nil, err
+	}
+	return ParseAnswerMoveResponse(rsp)
+}
+
+// AnswerMoveWithResponse Allow or refuse the paired computer that asked to take over (Admin)
+//
+// Allowing gives that computer everything here, including every person's chats and the saved keys.
+//
+// Takes a body of the `application/json` content type, and returns a wrapper object for the known response body format(s).
+//
+// Corresponds with POST /api/v1/move/answer (the `AnswerMove` operationId).
+func (c *ClientWithResponses) AnswerMoveWithResponse(ctx context.Context, body AnswerMoveJSONRequestBody, reqEditors ...RequestEditorFn) (*AnswerMoveResponse, error) {
+	rsp, err := c.AnswerMove(ctx, body, reqEditors...)
+	if err != nil {
+		return nil, err
+	}
+	return ParseAnswerMoveResponse(rsp)
+}
+
+// DeleteMovedModelsWithResponse Delete the models left on the computer Toskar moved from (Admin)
+//
+// Deletes the model files the new computer copied, when they are still here as they were and no model installed here now uses them. Nothing else in the models folder is touched (contract 1.176,
+//
+// Returns a wrapper object for the known response body format(s).
+//
+// Corresponds with DELETE /api/v1/move/models (the `DeleteMovedModels` operationId).
+func (c *ClientWithResponses) DeleteMovedModelsWithResponse(ctx context.Context, reqEditors ...RequestEditorFn) (*DeleteMovedModelsResponse, error) {
+	rsp, err := c.DeleteMovedModels(ctx, reqEditors...)
+	if err != nil {
+		return nil, err
+	}
+	return ParseDeleteMovedModelsResponse(rsp)
+}
+
+// TakeBackMoveWithResponse Use this computer again after its Toskar moved (Admin)
+//
+// Puts the data that was set aside back and starts again with it. The computer it moved to keeps its copy.
+//
+// Returns a wrapper object for the known response body format(s).
+//
+// Corresponds with POST /api/v1/move/take-back (the `TakeBackMove` operationId).
+func (c *ClientWithResponses) TakeBackMoveWithResponse(ctx context.Context, reqEditors ...RequestEditorFn) (*TakeBackMoveResponse, error) {
+	rsp, err := c.TakeBackMove(ctx, reqEditors...)
+	if err != nil {
+		return nil, err
+	}
+	return ParseTakeBackMoveResponse(rsp)
+}
+
 // GetNetworkWithResponse This computer's network, its Bifrost address and fingerprint, and the computers it trusts
 //
 // Returns a wrapper object for the known response body format(s).
@@ -61738,8 +74443,8 @@ func (c *ClientWithResponses) LeaveNetworkWithResponse(ctx context.Context, reqE
 // Returns a wrapper object for the known response body format(s).
 //
 // Corresponds with GET /api/v1/news (the `GetNews` operationId).
-func (c *ClientWithResponses) GetNewsWithResponse(ctx context.Context, reqEditors ...RequestEditorFn) (*GetNewsResponse, error) {
-	rsp, err := c.GetNews(ctx, reqEditors...)
+func (c *ClientWithResponses) GetNewsWithResponse(ctx context.Context, params *GetNewsParams, reqEditors ...RequestEditorFn) (*GetNewsResponse, error) {
+	rsp, err := c.GetNews(ctx, params, reqEditors...)
 	if err != nil {
 		return nil, err
 	}
@@ -61876,6 +74581,36 @@ func (c *ClientWithResponses) RefreshNodesWithResponse(ctx context.Context, reqE
 	return ParseRefreshNodesResponse(rsp)
 }
 
+// UpdateNodeWithBodyWithResponse Change how a paired computer is used
+//
+// Sets whether Toskar wakes the computer over the network when it sleeps and only it has the model a chat needs (#1362, contract 1.164).
+//
+// Takes any type of body and a specified content type, and returns a wrapper object for the known response body format(s).
+//
+// Corresponds with PATCH /api/v1/nodes/{id} (the `UpdateNode` operationId).
+func (c *ClientWithResponses) UpdateNodeWithBodyWithResponse(ctx context.Context, id string, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*UpdateNodeResponse, error) {
+	rsp, err := c.UpdateNodeWithBody(ctx, id, contentType, body, reqEditors...)
+	if err != nil {
+		return nil, err
+	}
+	return ParseUpdateNodeResponse(rsp)
+}
+
+// UpdateNodeWithResponse Change how a paired computer is used
+//
+// Sets whether Toskar wakes the computer over the network when it sleeps and only it has the model a chat needs (#1362, contract 1.164).
+//
+// Takes a body of the `application/json` content type, and returns a wrapper object for the known response body format(s).
+//
+// Corresponds with PATCH /api/v1/nodes/{id} (the `UpdateNode` operationId).
+func (c *ClientWithResponses) UpdateNodeWithResponse(ctx context.Context, id string, body UpdateNodeJSONRequestBody, reqEditors ...RequestEditorFn) (*UpdateNodeResponse, error) {
+	rsp, err := c.UpdateNode(ctx, id, body, reqEditors...)
+	if err != nil {
+		return nil, err
+	}
+	return ParseUpdateNodeResponse(rsp)
+}
+
 // ApprovePairingWithBodyWithResponse Approve a pairing offer
 //
 // Takes any type of body and a specified content type, and returns a wrapper object for the known response body format(s).
@@ -61913,6 +74648,21 @@ func (c *ClientWithResponses) RevokeNodeWithResponse(ctx context.Context, id str
 		return nil, err
 	}
 	return ParseRevokeNodeResponse(rsp)
+}
+
+// WakeNodeWithResponse Wake a sleeping paired computer
+//
+// Sends a Wake-on-LAN packet for up to 90 seconds, until the computer answers; listNodes says when it's online. Admins may wake any computer, others one with wake_when_needed (#1362, contract 1.164).
+//
+// Returns a wrapper object for the known response body format(s).
+//
+// Corresponds with POST /api/v1/nodes/{id}/wake (the `WakeNode` operationId).
+func (c *ClientWithResponses) WakeNodeWithResponse(ctx context.Context, id string, reqEditors ...RequestEditorFn) (*WakeNodeResponse, error) {
+	rsp, err := c.WakeNode(ctx, id, reqEditors...)
+	if err != nil {
+		return nil, err
+	}
+	return ParseWakeNodeResponse(rsp)
 }
 
 // ListNotificationsWithResponse List notifications that were not dismissed, newest first
@@ -62177,6 +74927,21 @@ func (c *ClientWithResponses) StartOIDCWithResponse(ctx context.Context, params 
 		return nil, err
 	}
 	return ParseStartOIDCResponse(rsp)
+}
+
+// GetPageFrameWithResponse What a page's frame loads
+//
+// The address in a ToolPage's frame, good for ten minutes (#587, contract 1.216). Needs no key, since a frame can't send one: the address is the proof. The page is its source's code. Its Content-Security-Policy gives it an origin of its own and lets it reach only the websites its source names, never Toskar.
+//
+// Returns a wrapper object for the known response body format(s).
+//
+// Corresponds with GET /api/v1/page-frames/{token} (the `GetPageFrame` operationId).
+func (c *ClientWithResponses) GetPageFrameWithResponse(ctx context.Context, token string, reqEditors ...RequestEditorFn) (*GetPageFrameResponse, error) {
+	rsp, err := c.GetPageFrame(ctx, token, reqEditors...)
+	if err != nil {
+		return nil, err
+	}
+	return ParseGetPageFrameResponse(rsp)
 }
 
 // ListPeopleWithResponse Everyone who uses this Toskar (Admins and the Owner)
@@ -62812,6 +75577,259 @@ func (c *ClientWithResponses) DeleteRunRecordsWithResponse(ctx context.Context, 
 	return ParseDeleteRunRecordsResponse(rsp)
 }
 
+// SetNothingLeavesWithBodyWithResponse Turn "Nothing leaves this computer" on or off, and set the addresses still allowed (#232, contract 1.189)
+//
+// While it's on, Toskar connects to no other computer but the allowed ones: names, IP addresses, and ranges such as 192.168.1.0/24. What was refused fails with NOTHING_LEAVES. GET /api/v1/privacy returns it as nothing_leaves, and GET /api/v1/settings whether it's on.
+//
+// Takes any type of body and a specified content type, and returns a wrapper object for the known response body format(s).
+//
+// Corresponds with PUT /api/v1/privacy/nothing-leaves (the `SetNothingLeaves` operationId).
+func (c *ClientWithResponses) SetNothingLeavesWithBodyWithResponse(ctx context.Context, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*SetNothingLeavesResponse, error) {
+	rsp, err := c.SetNothingLeavesWithBody(ctx, contentType, body, reqEditors...)
+	if err != nil {
+		return nil, err
+	}
+	return ParseSetNothingLeavesResponse(rsp)
+}
+
+// SetNothingLeavesWithResponse Turn "Nothing leaves this computer" on or off, and set the addresses still allowed (#232, contract 1.189)
+//
+// While it's on, Toskar connects to no other computer but the allowed ones: names, IP addresses, and ranges such as 192.168.1.0/24. What was refused fails with NOTHING_LEAVES. GET /api/v1/privacy returns it as nothing_leaves, and GET /api/v1/settings whether it's on.
+//
+// Takes a body of the `application/json` content type, and returns a wrapper object for the known response body format(s).
+//
+// Corresponds with PUT /api/v1/privacy/nothing-leaves (the `SetNothingLeaves` operationId).
+func (c *ClientWithResponses) SetNothingLeavesWithResponse(ctx context.Context, body SetNothingLeavesJSONRequestBody, reqEditors ...RequestEditorFn) (*SetNothingLeavesResponse, error) {
+	rsp, err := c.SetNothingLeaves(ctx, body, reqEditors...)
+	if err != nil {
+		return nil, err
+	}
+	return ParseSetNothingLeavesResponse(rsp)
+}
+
+// StartPrivateOverWithResponse Delete all your private items and their key, for a lost passphrase (#453)
+//
+// Returns a wrapper object for the known response body format(s).
+//
+// Corresponds with DELETE /api/v1/private (the `StartPrivateOver` operationId).
+func (c *ClientWithResponses) StartPrivateOverWithResponse(ctx context.Context, reqEditors ...RequestEditorFn) (*StartPrivateOverResponse, error) {
+	rsp, err := c.StartPrivateOver(ctx, reqEditors...)
+	if err != nil {
+		return nil, err
+	}
+	return ParseStartPrivateOverResponse(rsp)
+}
+
+// GetPrivateStatusWithResponse Whether your private items are locked (#453)
+//
+// Private items are encrypted, and only their own person reads them, whatever anyone's role. Members and up, from a browser or a phone; a key made in API Access is refused with KEY_NOT_PRIVATE (contract 1.188).
+//
+// Returns a wrapper object for the known response body format(s).
+//
+// Corresponds with GET /api/v1/private (the `GetPrivateStatus` operationId).
+func (c *ClientWithResponses) GetPrivateStatusWithResponse(ctx context.Context, reqEditors ...RequestEditorFn) (*GetPrivateStatusResponse, error) {
+	rsp, err := c.GetPrivateStatus(ctx, reqEditors...)
+	if err != nil {
+		return nil, err
+	}
+	return ParseGetPrivateStatusResponse(rsp)
+}
+
+// ListPrivateItemsWithResponse Your private items, pinned first, then what changed last (#453)
+//
+// Returns a wrapper object for the known response body format(s).
+//
+// Corresponds with GET /api/v1/private/items (the `ListPrivateItems` operationId).
+func (c *ClientWithResponses) ListPrivateItemsWithResponse(ctx context.Context, reqEditors ...RequestEditorFn) (*ListPrivateItemsResponse, error) {
+	rsp, err := c.ListPrivateItems(ctx, reqEditors...)
+	if err != nil {
+		return nil, err
+	}
+	return ParseListPrivateItemsResponse(rsp)
+}
+
+// CreatePrivateItemWithBodyWithResponse Keep a private note, checklist, or table (#453)
+//
+// Takes any type of body and a specified content type, and returns a wrapper object for the known response body format(s).
+//
+// Corresponds with POST /api/v1/private/items (the `CreatePrivateItem` operationId).
+func (c *ClientWithResponses) CreatePrivateItemWithBodyWithResponse(ctx context.Context, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*CreatePrivateItemResponse, error) {
+	rsp, err := c.CreatePrivateItemWithBody(ctx, contentType, body, reqEditors...)
+	if err != nil {
+		return nil, err
+	}
+	return ParseCreatePrivateItemResponse(rsp)
+}
+
+// CreatePrivateItemWithResponse Keep a private note, checklist, or table (#453)
+//
+// Takes a body of the `application/json` content type, and returns a wrapper object for the known response body format(s).
+//
+// Corresponds with POST /api/v1/private/items (the `CreatePrivateItem` operationId).
+func (c *ClientWithResponses) CreatePrivateItemWithResponse(ctx context.Context, body CreatePrivateItemJSONRequestBody, reqEditors ...RequestEditorFn) (*CreatePrivateItemResponse, error) {
+	rsp, err := c.CreatePrivateItem(ctx, body, reqEditors...)
+	if err != nil {
+		return nil, err
+	}
+	return ParseCreatePrivateItemResponse(rsp)
+}
+
+// DeletePrivateItemsWithBodyWithResponse Delete several private items (#453)
+//
+// Takes any type of body and a specified content type, and returns a wrapper object for the known response body format(s).
+//
+// Corresponds with POST /api/v1/private/items/delete (the `DeletePrivateItems` operationId).
+func (c *ClientWithResponses) DeletePrivateItemsWithBodyWithResponse(ctx context.Context, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*DeletePrivateItemsResponse, error) {
+	rsp, err := c.DeletePrivateItemsWithBody(ctx, contentType, body, reqEditors...)
+	if err != nil {
+		return nil, err
+	}
+	return ParseDeletePrivateItemsResponse(rsp)
+}
+
+// DeletePrivateItemsWithResponse Delete several private items (#453)
+//
+// Takes a body of the `application/json` content type, and returns a wrapper object for the known response body format(s).
+//
+// Corresponds with POST /api/v1/private/items/delete (the `DeletePrivateItems` operationId).
+func (c *ClientWithResponses) DeletePrivateItemsWithResponse(ctx context.Context, body DeletePrivateItemsJSONRequestBody, reqEditors ...RequestEditorFn) (*DeletePrivateItemsResponse, error) {
+	rsp, err := c.DeletePrivateItems(ctx, body, reqEditors...)
+	if err != nil {
+		return nil, err
+	}
+	return ParseDeletePrivateItemsResponse(rsp)
+}
+
+// DeletePrivateItemWithResponse Delete a private item (#453)
+//
+// Returns a wrapper object for the known response body format(s).
+//
+// Corresponds with DELETE /api/v1/private/items/{id} (the `DeletePrivateItem` operationId).
+func (c *ClientWithResponses) DeletePrivateItemWithResponse(ctx context.Context, id string, reqEditors ...RequestEditorFn) (*DeletePrivateItemResponse, error) {
+	rsp, err := c.DeletePrivateItem(ctx, id, reqEditors...)
+	if err != nil {
+		return nil, err
+	}
+	return ParseDeletePrivateItemResponse(rsp)
+}
+
+// GetPrivateItemWithResponse One private item (#453)
+//
+// Returns a wrapper object for the known response body format(s).
+//
+// Corresponds with GET /api/v1/private/items/{id} (the `GetPrivateItem` operationId).
+func (c *ClientWithResponses) GetPrivateItemWithResponse(ctx context.Context, id string, reqEditors ...RequestEditorFn) (*GetPrivateItemResponse, error) {
+	rsp, err := c.GetPrivateItem(ctx, id, reqEditors...)
+	if err != nil {
+		return nil, err
+	}
+	return ParseGetPrivateItemResponse(rsp)
+}
+
+// UpdatePrivateItemWithBodyWithResponse Replace a private item's contents (#453)
+//
+// Takes any type of body and a specified content type, and returns a wrapper object for the known response body format(s).
+//
+// Corresponds with PUT /api/v1/private/items/{id} (the `UpdatePrivateItem` operationId).
+func (c *ClientWithResponses) UpdatePrivateItemWithBodyWithResponse(ctx context.Context, id string, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*UpdatePrivateItemResponse, error) {
+	rsp, err := c.UpdatePrivateItemWithBody(ctx, id, contentType, body, reqEditors...)
+	if err != nil {
+		return nil, err
+	}
+	return ParseUpdatePrivateItemResponse(rsp)
+}
+
+// UpdatePrivateItemWithResponse Replace a private item's contents (#453)
+//
+// Takes a body of the `application/json` content type, and returns a wrapper object for the known response body format(s).
+//
+// Corresponds with PUT /api/v1/private/items/{id} (the `UpdatePrivateItem` operationId).
+func (c *ClientWithResponses) UpdatePrivateItemWithResponse(ctx context.Context, id string, body UpdatePrivateItemJSONRequestBody, reqEditors ...RequestEditorFn) (*UpdatePrivateItemResponse, error) {
+	rsp, err := c.UpdatePrivateItem(ctx, id, body, reqEditors...)
+	if err != nil {
+		return nil, err
+	}
+	return ParseUpdatePrivateItemResponse(rsp)
+}
+
+// LockPrivateWithResponse Lock your private items now, on every device (#453)
+//
+// Returns a wrapper object for the known response body format(s).
+//
+// Corresponds with POST /api/v1/private/lock (the `LockPrivate` operationId).
+func (c *ClientWithResponses) LockPrivateWithResponse(ctx context.Context, reqEditors ...RequestEditorFn) (*LockPrivateResponse, error) {
+	rsp, err := c.LockPrivate(ctx, reqEditors...)
+	if err != nil {
+		return nil, err
+	}
+	return ParseLockPrivateResponse(rsp)
+}
+
+// RemovePrivatePassphraseWithResponse Keep your private items without a passphrase (#453)
+//
+// Returns a wrapper object for the known response body format(s).
+//
+// Corresponds with DELETE /api/v1/private/passphrase (the `RemovePrivatePassphrase` operationId).
+func (c *ClientWithResponses) RemovePrivatePassphraseWithResponse(ctx context.Context, reqEditors ...RequestEditorFn) (*RemovePrivatePassphraseResponse, error) {
+	rsp, err := c.RemovePrivatePassphrase(ctx, reqEditors...)
+	if err != nil {
+		return nil, err
+	}
+	return ParseRemovePrivatePassphraseResponse(rsp)
+}
+
+// SetPrivatePassphraseWithBodyWithResponse Lock your private items with a passphrase, or change it (#453)
+//
+// Takes any type of body and a specified content type, and returns a wrapper object for the known response body format(s).
+//
+// Corresponds with PUT /api/v1/private/passphrase (the `SetPrivatePassphrase` operationId).
+func (c *ClientWithResponses) SetPrivatePassphraseWithBodyWithResponse(ctx context.Context, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*SetPrivatePassphraseResponse, error) {
+	rsp, err := c.SetPrivatePassphraseWithBody(ctx, contentType, body, reqEditors...)
+	if err != nil {
+		return nil, err
+	}
+	return ParseSetPrivatePassphraseResponse(rsp)
+}
+
+// SetPrivatePassphraseWithResponse Lock your private items with a passphrase, or change it (#453)
+//
+// Takes a body of the `application/json` content type, and returns a wrapper object for the known response body format(s).
+//
+// Corresponds with PUT /api/v1/private/passphrase (the `SetPrivatePassphrase` operationId).
+func (c *ClientWithResponses) SetPrivatePassphraseWithResponse(ctx context.Context, body SetPrivatePassphraseJSONRequestBody, reqEditors ...RequestEditorFn) (*SetPrivatePassphraseResponse, error) {
+	rsp, err := c.SetPrivatePassphrase(ctx, body, reqEditors...)
+	if err != nil {
+		return nil, err
+	}
+	return ParseSetPrivatePassphraseResponse(rsp)
+}
+
+// UnlockPrivateWithBodyWithResponse Unlock your private items with the passphrase or the recovery code (#453)
+//
+// Takes any type of body and a specified content type, and returns a wrapper object for the known response body format(s).
+//
+// Corresponds with POST /api/v1/private/unlock (the `UnlockPrivate` operationId).
+func (c *ClientWithResponses) UnlockPrivateWithBodyWithResponse(ctx context.Context, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*UnlockPrivateResponse, error) {
+	rsp, err := c.UnlockPrivateWithBody(ctx, contentType, body, reqEditors...)
+	if err != nil {
+		return nil, err
+	}
+	return ParseUnlockPrivateResponse(rsp)
+}
+
+// UnlockPrivateWithResponse Unlock your private items with the passphrase or the recovery code (#453)
+//
+// Takes a body of the `application/json` content type, and returns a wrapper object for the known response body format(s).
+//
+// Corresponds with POST /api/v1/private/unlock (the `UnlockPrivate` operationId).
+func (c *ClientWithResponses) UnlockPrivateWithResponse(ctx context.Context, body UnlockPrivateJSONRequestBody, reqEditors ...RequestEditorFn) (*UnlockPrivateResponse, error) {
+	rsp, err := c.UnlockPrivate(ctx, body, reqEditors...)
+	if err != nil {
+		return nil, err
+	}
+	return ParseUnlockPrivateResponse(rsp)
+}
+
 // GetProfilePinsWithResponse The profiles each pinnable role is kept to (#345)
 //
 // Returns a wrapper object for the known response body format(s).
@@ -63114,6 +76132,36 @@ func (c *ClientWithResponses) UpdateProjectWithResponse(ctx context.Context, id 
 	return ParseUpdateProjectResponse(rsp)
 }
 
+// ListProjectChatsWithResponse Every person's chats in a project
+//
+// Newest first, for anyone in the project (contract 1.174,
+//
+// Returns a wrapper object for the known response body format(s).
+//
+// Corresponds with GET /api/v1/projects/{id}/chats (the `ListProjectChats` operationId).
+func (c *ClientWithResponses) ListProjectChatsWithResponse(ctx context.Context, id string, reqEditors ...RequestEditorFn) (*ListProjectChatsResponse, error) {
+	rsp, err := c.ListProjectChats(ctx, id, reqEditors...)
+	if err != nil {
+		return nil, err
+	}
+	return ParseListProjectChatsResponse(rsp)
+}
+
+// GetProjectChatWithResponse Read a chat in a project
+//
+// Its title and what was said, without files or steps. Only its own person can go on with it.
+//
+// Returns a wrapper object for the known response body format(s).
+//
+// Corresponds with GET /api/v1/projects/{id}/chats/{chat} (the `GetProjectChat` operationId).
+func (c *ClientWithResponses) GetProjectChatWithResponse(ctx context.Context, id string, chat string, reqEditors ...RequestEditorFn) (*GetProjectChatResponse, error) {
+	rsp, err := c.GetProjectChat(ctx, id, chat, reqEditors...)
+	if err != nil {
+		return nil, err
+	}
+	return ParseGetProjectChatResponse(rsp)
+}
+
 // AddProjectFileWithBodyWithResponse Add a file to a project
 //
 // The file joins the project's knowledge, which its chats search. A file with the same name is replaced. One that can't be read is refused.
@@ -63155,6 +76203,66 @@ func (c *ClientWithResponses) RemoveProjectFileWithResponse(ctx context.Context,
 		return nil, err
 	}
 	return ParseRemoveProjectFileResponse(rsp)
+}
+
+// ListProjectMembersWithResponse Who a project can be shared with
+//
+// Every Member, Admin, and the Owner but the caller, with the access each has now, empty for none. For the person who made the project (contract 1.174,
+//
+// Returns a wrapper object for the known response body format(s).
+//
+// Corresponds with GET /api/v1/projects/{id}/members (the `ListProjectMembers` operationId).
+func (c *ClientWithResponses) ListProjectMembersWithResponse(ctx context.Context, id string, reqEditors ...RequestEditorFn) (*ListProjectMembersResponse, error) {
+	rsp, err := c.ListProjectMembers(ctx, id, reqEditors...)
+	if err != nil {
+		return nil, err
+	}
+	return ParseListProjectMembersResponse(rsp)
+}
+
+// ShareProjectWithBodyWithResponse Share a project
+//
+// Replaces who the project is shared with, for `view` or `chat`. Everyone in it reads all its chats. The chats of someone left out move out of it and stay theirs.
+//
+// Takes any type of body and a specified content type, and returns a wrapper object for the known response body format(s).
+//
+// Corresponds with PUT /api/v1/projects/{id}/members (the `ShareProject` operationId).
+func (c *ClientWithResponses) ShareProjectWithBodyWithResponse(ctx context.Context, id string, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*ShareProjectResponse, error) {
+	rsp, err := c.ShareProjectWithBody(ctx, id, contentType, body, reqEditors...)
+	if err != nil {
+		return nil, err
+	}
+	return ParseShareProjectResponse(rsp)
+}
+
+// ShareProjectWithResponse Share a project
+//
+// Replaces who the project is shared with, for `view` or `chat`. Everyone in it reads all its chats. The chats of someone left out move out of it and stay theirs.
+//
+// Takes a body of the `application/json` content type, and returns a wrapper object for the known response body format(s).
+//
+// Corresponds with PUT /api/v1/projects/{id}/members (the `ShareProject` operationId).
+func (c *ClientWithResponses) ShareProjectWithResponse(ctx context.Context, id string, body ShareProjectJSONRequestBody, reqEditors ...RequestEditorFn) (*ShareProjectResponse, error) {
+	rsp, err := c.ShareProject(ctx, id, body, reqEditors...)
+	if err != nil {
+		return nil, err
+	}
+	return ParseShareProjectResponse(rsp)
+}
+
+// LeaveProjectWithResponse Leave a project shared with the caller
+//
+// The caller's chats move out of it and stay theirs.
+//
+// Returns a wrapper object for the known response body format(s).
+//
+// Corresponds with DELETE /api/v1/projects/{id}/members/me (the `LeaveProject` operationId).
+func (c *ClientWithResponses) LeaveProjectWithResponse(ctx context.Context, id string, reqEditors ...RequestEditorFn) (*LeaveProjectResponse, error) {
+	rsp, err := c.LeaveProject(ctx, id, reqEditors...)
+	if err != nil {
+		return nil, err
+	}
+	return ParseLeaveProjectResponse(rsp)
 }
 
 // GetCommunityRatingsWithResponse Everyone's ratings of the models here, from hardware like this computer's and overall
@@ -63540,6 +76648,19 @@ func (c *ClientWithResponses) ResetAppWithResponse(ctx context.Context, params *
 		return nil, err
 	}
 	return ParseResetAppResponse(rsp)
+}
+
+// ListSharedChatsWithResponse The caller's chats that are shared now, newest first (#1824, contract 1.221)
+//
+// Returns a wrapper object for the known response body format(s).
+//
+// Corresponds with GET /api/v1/shared (the `ListSharedChats` operationId).
+func (c *ClientWithResponses) ListSharedChatsWithResponse(ctx context.Context, reqEditors ...RequestEditorFn) (*ListSharedChatsResponse, error) {
+	rsp, err := c.ListSharedChats(ctx, reqEditors...)
+	if err != nil {
+		return nil, err
+	}
+	return ParseListSharedChatsResponse(rsp)
 }
 
 // GetSharedChatWithResponse A shared chat's page, for anyone on the network with the link (#1585)
@@ -63978,7 +77099,7 @@ func (c *ClientWithResponses) ListToolsWithResponse(ctx context.Context, reqEdit
 
 // GetToolAccessWithResponse Who gets each connected source's tools (Admin)
 //
-// A source not listed is everyone's. Sources are webapi:<id> and mcp:<id>.
+// A source not listed is everyone's. Sources are webapi:<id>, mcp:<id> and, for a knowledge source, knowledge:<id>.
 //
 // Returns a wrapper object for the known response body format(s).
 //
@@ -64916,13 +78037,13 @@ func (c *ClientWithResponses) UpdateVoicePersonaWithResponse(ctx context.Context
 
 // VoiceRealtimeWithResponse Live voice mode, over a WebSocket (#795)
 //
-// Upgrades to a WebSocket that speaks a subset of OpenAI's Realtime protocol, one JSON event per text message (docs/voice.md; subprotocol realtime). Audio is pcm16, mono, 24 kHz, base64 in input_audio_buffer.append and response.audio.delta. The server finds the end of each turn (server_vad), transcribes it with Whisper, answers it in a chat of the caller's, and speaks the answer with Piper a sentence at a time; talking over an answer stops it. response.done's metadata.toskar_latency has stt_ms, llm_first_token_ms, first_audio_ms, and end_to_end_ms. Visitors and paired devices may use it, with the voice capability (contract 1.100). 426 WEBSOCKET_REQUIRED without an upgrade; 503 SPEECH_UNAVAILABLE when speech isn't set up.
+// Upgrades to a WebSocket that speaks a subset of OpenAI's Realtime protocol, one JSON event per text message (docs/voice.md; subprotocol realtime). Audio is pcm16, mono, 24 kHz, base64 in input_audio_buffer.append and response.audio.delta. The server finds the end of each turn (server_vad), transcribes it with Whisper, answers it in a chat of the caller's, and speaks the answer with Piper a sentence at a time; talking over an answer stops it. response.done's metadata.toskar_latency has stt_ms, llm_first_token_ms, first_audio_ms, and end_to_end_ms. With mouth_shapes=1 in the query, or mouth_shapes true in session.update, each response.audio.delta has mouth, the shapes a voice avatar's mouth takes through its audio (contract 1.198). Visitors and paired devices may use it, with the voice capability (contract 1.100). 426 WEBSOCKET_REQUIRED without an upgrade; 503 SPEECH_UNAVAILABLE when speech isn't set up.
 //
 // Returns a wrapper object for the known response body format(s).
 //
 // Corresponds with GET /api/v1/voice/realtime (the `VoiceRealtime` operationId).
-func (c *ClientWithResponses) VoiceRealtimeWithResponse(ctx context.Context, reqEditors ...RequestEditorFn) (*VoiceRealtimeResponse, error) {
-	rsp, err := c.VoiceRealtime(ctx, reqEditors...)
+func (c *ClientWithResponses) VoiceRealtimeWithResponse(ctx context.Context, params *VoiceRealtimeParams, reqEditors ...RequestEditorFn) (*VoiceRealtimeResponse, error) {
+	rsp, err := c.VoiceRealtime(ctx, params, reqEditors...)
 	if err != nil {
 		return nil, err
 	}
@@ -65259,6 +78380,36 @@ func (c *ClientWithResponses) OpenaiChatCompletionsWithResponse(ctx context.Cont
 		return nil, err
 	}
 	return ParseOpenaiChatCompletionsResponse(rsp)
+}
+
+// OpenaiCompletionsWithBodyWithResponse OpenAI-compatible text completions, for editors' autocomplete
+//
+// Goes on from the prompt with a model on this computer, with no chat template (#1119, contract 1.172). With a suffix, the model writes what belongs between prompt and suffix, when its entry in /v1/models has fill_in_the_middle. Always raw: model is raw:<model id>, and the key needs raw access, as on /v1/chat/completions. OpenAI's other sampling fields apply too.
+//
+// Takes any type of body and a specified content type, and returns a wrapper object for the known response body format(s).
+//
+// Corresponds with POST /v1/completions (the `OpenaiCompletions` operationId).
+func (c *ClientWithResponses) OpenaiCompletionsWithBodyWithResponse(ctx context.Context, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*OpenaiCompletionsResponse, error) {
+	rsp, err := c.OpenaiCompletionsWithBody(ctx, contentType, body, reqEditors...)
+	if err != nil {
+		return nil, err
+	}
+	return ParseOpenaiCompletionsResponse(rsp)
+}
+
+// OpenaiCompletionsWithResponse OpenAI-compatible text completions, for editors' autocomplete
+//
+// Goes on from the prompt with a model on this computer, with no chat template (#1119, contract 1.172). With a suffix, the model writes what belongs between prompt and suffix, when its entry in /v1/models has fill_in_the_middle. Always raw: model is raw:<model id>, and the key needs raw access, as on /v1/chat/completions. OpenAI's other sampling fields apply too.
+//
+// Takes a body of the `application/json` content type, and returns a wrapper object for the known response body format(s).
+//
+// Corresponds with POST /v1/completions (the `OpenaiCompletions` operationId).
+func (c *ClientWithResponses) OpenaiCompletionsWithResponse(ctx context.Context, body OpenaiCompletionsJSONRequestBody, reqEditors ...RequestEditorFn) (*OpenaiCompletionsResponse, error) {
+	rsp, err := c.OpenaiCompletions(ctx, body, reqEditors...)
+	if err != nil {
+		return nil, err
+	}
+	return ParseOpenaiCompletionsResponse(rsp)
 }
 
 // OpenaiEmbeddingsWithBodyWithResponse OpenAI Embeddings
@@ -65693,6 +78844,112 @@ func ParseOllamaTagsResponse(rsp *http.Response) (*OllamaTagsResponse, error) {
 			return nil, err
 		}
 		response.JSON200 = &dest
+
+	}
+
+	return response, nil
+}
+
+// ParseGetAccessRecordResponse parses an HTTP response from a GetAccessRecordWithResponse call
+func ParseGetAccessRecordResponse(rsp *http.Response) (*GetAccessRecordResponse, error) {
+	bodyBytes, err := io.ReadAll(rsp.Body)
+	defer func() { _ = rsp.Body.Close() }()
+	if err != nil {
+		return nil, err
+	}
+
+	response := &GetAccessRecordResponse{
+		Body:         bodyBytes,
+		HTTPResponse: rsp,
+	}
+
+	switch {
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 200:
+		var dest AccessRecordPage
+		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON200 = &dest
+
+	case rsp.StatusCode == 400:
+		break // No content-type
+
+	case rsp.StatusCode == 200:
+		// Content-type (text/csv) unsupported
+
+	}
+
+	return response, nil
+}
+
+// ParseSetAccessRecordResponse parses an HTTP response from a SetAccessRecordWithResponse call
+func ParseSetAccessRecordResponse(rsp *http.Response) (*SetAccessRecordResponse, error) {
+	bodyBytes, err := io.ReadAll(rsp.Body)
+	defer func() { _ = rsp.Body.Close() }()
+	if err != nil {
+		return nil, err
+	}
+
+	response := &SetAccessRecordResponse{
+		Body:         bodyBytes,
+		HTTPResponse: rsp,
+	}
+
+	return response, nil
+}
+
+// ParseListAnimalAlertsResponse parses an HTTP response from a ListAnimalAlertsWithResponse call
+func ParseListAnimalAlertsResponse(rsp *http.Response) (*ListAnimalAlertsResponse, error) {
+	bodyBytes, err := io.ReadAll(rsp.Body)
+	defer func() { _ = rsp.Body.Close() }()
+	if err != nil {
+		return nil, err
+	}
+
+	response := &ListAnimalAlertsResponse{
+		Body:         bodyBytes,
+		HTTPResponse: rsp,
+	}
+
+	switch {
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 200:
+		var dest AnimalAlerts
+		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON200 = &dest
+
+	case rsp.StatusCode == 502:
+		break // No content-type
+
+	}
+
+	return response, nil
+}
+
+// ParseSetAnimalAlertResponse parses an HTTP response from a SetAnimalAlertWithResponse call
+func ParseSetAnimalAlertResponse(rsp *http.Response) (*SetAnimalAlertResponse, error) {
+	bodyBytes, err := io.ReadAll(rsp.Body)
+	defer func() { _ = rsp.Body.Close() }()
+	if err != nil {
+		return nil, err
+	}
+
+	response := &SetAnimalAlertResponse{
+		Body:         bodyBytes,
+		HTTPResponse: rsp,
+	}
+
+	switch {
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 200:
+		var dest AnimalAlerts
+		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON200 = &dest
+
+	case rsp.StatusCode == 400:
+		break // No content-type
 
 	}
 
@@ -66782,6 +80039,68 @@ func ParseStartBenchmarkResponse(rsp *http.Response) (*StartBenchmarkResponse, e
 	return response, nil
 }
 
+// ParseListSharedBenchmarksResponse parses an HTTP response from a ListSharedBenchmarksWithResponse call
+func ParseListSharedBenchmarksResponse(rsp *http.Response) (*ListSharedBenchmarksResponse, error) {
+	bodyBytes, err := io.ReadAll(rsp.Body)
+	defer func() { _ = rsp.Body.Close() }()
+	if err != nil {
+		return nil, err
+	}
+
+	response := &ListSharedBenchmarksResponse{
+		Body:         bodyBytes,
+		HTTPResponse: rsp,
+	}
+
+	switch {
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 200:
+		var dest []SharedBenchmark
+		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON200 = &dest
+
+	}
+
+	return response, nil
+}
+
+// ParseWithdrawSharedBenchmarksResponse parses an HTTP response from a WithdrawSharedBenchmarksWithResponse call
+func ParseWithdrawSharedBenchmarksResponse(rsp *http.Response) (*WithdrawSharedBenchmarksResponse, error) {
+	bodyBytes, err := io.ReadAll(rsp.Body)
+	defer func() { _ = rsp.Body.Close() }()
+	if err != nil {
+		return nil, err
+	}
+
+	response := &WithdrawSharedBenchmarksResponse{
+		Body:         bodyBytes,
+		HTTPResponse: rsp,
+	}
+
+	switch {
+	case rsp.StatusCode == 204:
+		break // No content-type
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 404:
+		var dest Error
+		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON404 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 502:
+		var dest Error
+		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON502 = &dest
+
+	}
+
+	return response, nil
+}
+
 // ParseListBenchmarkWorkloadsResponse parses an HTTP response from a ListBenchmarkWorkloadsWithResponse call
 func ParseListBenchmarkWorkloadsResponse(rsp *http.Response) (*ListBenchmarkWorkloadsResponse, error) {
 	bodyBytes, err := io.ReadAll(rsp.Body)
@@ -66860,6 +80179,86 @@ func ParseCancelBenchmarkResponse(rsp *http.Response) (*CancelBenchmarkResponse,
 	return response, nil
 }
 
+// ParsePreviewBenchmarkShareResponse parses an HTTP response from a PreviewBenchmarkShareWithResponse call
+func ParsePreviewBenchmarkShareResponse(rsp *http.Response) (*PreviewBenchmarkShareResponse, error) {
+	bodyBytes, err := io.ReadAll(rsp.Body)
+	defer func() { _ = rsp.Body.Close() }()
+	if err != nil {
+		return nil, err
+	}
+
+	response := &PreviewBenchmarkShareResponse{
+		Body:         bodyBytes,
+		HTTPResponse: rsp,
+	}
+
+	switch {
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 200:
+		var dest []BenchmarkShare
+		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON200 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 409:
+		var dest Error
+		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON409 = &dest
+
+	}
+
+	return response, nil
+}
+
+// ParseShareBenchmarkResponse parses an HTTP response from a ShareBenchmarkWithResponse call
+func ParseShareBenchmarkResponse(rsp *http.Response) (*ShareBenchmarkResponse, error) {
+	bodyBytes, err := io.ReadAll(rsp.Body)
+	defer func() { _ = rsp.Body.Close() }()
+	if err != nil {
+		return nil, err
+	}
+
+	response := &ShareBenchmarkResponse{
+		Body:         bodyBytes,
+		HTTPResponse: rsp,
+	}
+
+	switch {
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 200:
+		var dest []BenchmarkShare
+		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON200 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 409:
+		var dest Error
+		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON409 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 422:
+		var dest Error
+		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON422 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 502:
+		var dest Error
+		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON502 = &dest
+
+	}
+
+	return response, nil
+}
+
 // ParseListCachesResponse parses an HTTP response from a ListCachesWithResponse call
 func ParseListCachesResponse(rsp *http.Response) (*ListCachesResponse, error) {
 	bodyBytes, err := io.ReadAll(rsp.Body)
@@ -66910,6 +80309,70 @@ func ParseClearCacheResponse(rsp *http.Response) (*ClearCacheResponse, error) {
 		}
 		response.JSON404 = &dest
 
+	}
+
+	return response, nil
+}
+
+// ParseListCameraMotionsResponse parses an HTTP response from a ListCameraMotionsWithResponse call
+func ParseListCameraMotionsResponse(rsp *http.Response) (*ListCameraMotionsResponse, error) {
+	bodyBytes, err := io.ReadAll(rsp.Body)
+	defer func() { _ = rsp.Body.Close() }()
+	if err != nil {
+		return nil, err
+	}
+
+	response := &ListCameraMotionsResponse{
+		Body:         bodyBytes,
+		HTTPResponse: rsp,
+	}
+
+	switch {
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 200:
+		var dest CameraMotions
+		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON200 = &dest
+
+	case rsp.StatusCode == 403:
+		break // No content-type
+
+	case rsp.StatusCode == 502:
+		break // No content-type
+
+	}
+
+	return response, nil
+}
+
+// ParseMoveCameraResponse parses an HTTP response from a MoveCameraWithResponse call
+func ParseMoveCameraResponse(rsp *http.Response) (*MoveCameraResponse, error) {
+	bodyBytes, err := io.ReadAll(rsp.Body)
+	defer func() { _ = rsp.Body.Close() }()
+	if err != nil {
+		return nil, err
+	}
+
+	response := &MoveCameraResponse{
+		Body:         bodyBytes,
+		HTTPResponse: rsp,
+	}
+
+	return response, nil
+}
+
+// ParseGetCameraPictureResponse parses an HTTP response from a GetCameraPictureWithResponse call
+func ParseGetCameraPictureResponse(rsp *http.Response) (*GetCameraPictureResponse, error) {
+	bodyBytes, err := io.ReadAll(rsp.Body)
+	defer func() { _ = rsp.Body.Close() }()
+	if err != nil {
+		return nil, err
+	}
+
+	response := &GetCameraPictureResponse{
+		Body:         bodyBytes,
+		HTTPResponse: rsp,
 	}
 
 	return response, nil
@@ -67239,6 +80702,41 @@ func ParseDeleteComfyWorkflowResponse(rsp *http.Response) (*DeleteComfyWorkflowR
 	return response, nil
 }
 
+// ParseUseComfyWorkflowResponse parses an HTTP response from a UseComfyWorkflowWithResponse call
+func ParseUseComfyWorkflowResponse(rsp *http.Response) (*UseComfyWorkflowResponse, error) {
+	bodyBytes, err := io.ReadAll(rsp.Body)
+	defer func() { _ = rsp.Body.Close() }()
+	if err != nil {
+		return nil, err
+	}
+
+	response := &UseComfyWorkflowResponse{
+		Body:         bodyBytes,
+		HTTPResponse: rsp,
+	}
+
+	switch {
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 200:
+		var dest ComfyWorkflow
+		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON200 = &dest
+
+	case rsp.StatusCode == 400:
+		break // No content-type
+
+	case rsp.StatusCode == 403:
+		break // No content-type
+
+	case rsp.StatusCode == 404:
+		break // No content-type
+
+	}
+
+	return response, nil
+}
+
 // ParseListConnectorsResponse parses an HTTP response from a ListConnectorsWithResponse call
 func ParseListConnectorsResponse(rsp *http.Response) (*ListConnectorsResponse, error) {
 	bodyBytes, err := io.ReadAll(rsp.Body)
@@ -67259,6 +80757,90 @@ func ParseListConnectorsResponse(rsp *http.Response) (*ListConnectorsResponse, e
 			return nil, err
 		}
 		response.JSON200 = &dest
+
+	}
+
+	return response, nil
+}
+
+// ParseAddReolinkCameraResponse parses an HTTP response from a AddReolinkCameraWithResponse call
+func ParseAddReolinkCameraResponse(rsp *http.Response) (*AddReolinkCameraResponse, error) {
+	bodyBytes, err := io.ReadAll(rsp.Body)
+	defer func() { _ = rsp.Body.Close() }()
+	if err != nil {
+		return nil, err
+	}
+
+	response := &AddReolinkCameraResponse{
+		Body:         bodyBytes,
+		HTTPResponse: rsp,
+	}
+
+	switch {
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 200:
+		var dest ConnectorStatus
+		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON200 = &dest
+
+	case rsp.StatusCode == 400:
+		break // No content-type
+
+	}
+
+	return response, nil
+}
+
+// ParseRemoveReolinkCameraResponse parses an HTTP response from a RemoveReolinkCameraWithResponse call
+func ParseRemoveReolinkCameraResponse(rsp *http.Response) (*RemoveReolinkCameraResponse, error) {
+	bodyBytes, err := io.ReadAll(rsp.Body)
+	defer func() { _ = rsp.Body.Close() }()
+	if err != nil {
+		return nil, err
+	}
+
+	response := &RemoveReolinkCameraResponse{
+		Body:         bodyBytes,
+		HTTPResponse: rsp,
+	}
+
+	switch {
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 200:
+		var dest ConnectorStatus
+		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON200 = &dest
+
+	}
+
+	return response, nil
+}
+
+// ParseUpdateReolinkCameraResponse parses an HTTP response from a UpdateReolinkCameraWithResponse call
+func ParseUpdateReolinkCameraResponse(rsp *http.Response) (*UpdateReolinkCameraResponse, error) {
+	bodyBytes, err := io.ReadAll(rsp.Body)
+	defer func() { _ = rsp.Body.Close() }()
+	if err != nil {
+		return nil, err
+	}
+
+	response := &UpdateReolinkCameraResponse{
+		Body:         bodyBytes,
+		HTTPResponse: rsp,
+	}
+
+	switch {
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 200:
+		var dest ConnectorStatus
+		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON200 = &dest
+
+	case rsp.StatusCode == 400:
+		break // No content-type
 
 	}
 
@@ -67534,6 +81116,166 @@ func ParseListConversationArtifactsResponse(rsp *http.Response) (*ListConversati
 	return response, nil
 }
 
+// ParseCreateDraftedAutomationResponse parses an HTTP response from a CreateDraftedAutomationWithResponse call
+func ParseCreateDraftedAutomationResponse(rsp *http.Response) (*CreateDraftedAutomationResponse, error) {
+	bodyBytes, err := io.ReadAll(rsp.Body)
+	defer func() { _ = rsp.Body.Close() }()
+	if err != nil {
+		return nil, err
+	}
+
+	response := &CreateDraftedAutomationResponse{
+		Body:         bodyBytes,
+		HTTPResponse: rsp,
+	}
+
+	switch {
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 201:
+		var dest Automation
+		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON201 = &dest
+
+	case rsp.StatusCode == 404:
+		break // No content-type
+
+	}
+
+	return response, nil
+}
+
+// ParseCloseChatBrowserResponse parses an HTTP response from a CloseChatBrowserWithResponse call
+func ParseCloseChatBrowserResponse(rsp *http.Response) (*CloseChatBrowserResponse, error) {
+	bodyBytes, err := io.ReadAll(rsp.Body)
+	defer func() { _ = rsp.Body.Close() }()
+	if err != nil {
+		return nil, err
+	}
+
+	response := &CloseChatBrowserResponse{
+		Body:         bodyBytes,
+		HTTPResponse: rsp,
+	}
+
+	return response, nil
+}
+
+// ParseGetChatBrowserResponse parses an HTTP response from a GetChatBrowserWithResponse call
+func ParseGetChatBrowserResponse(rsp *http.Response) (*GetChatBrowserResponse, error) {
+	bodyBytes, err := io.ReadAll(rsp.Body)
+	defer func() { _ = rsp.Body.Close() }()
+	if err != nil {
+		return nil, err
+	}
+
+	response := &GetChatBrowserResponse{
+		Body:         bodyBytes,
+		HTTPResponse: rsp,
+	}
+
+	switch {
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 200:
+		var dest BrowserView
+		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON200 = &dest
+
+	case rsp.StatusCode == 404:
+		break // No content-type
+
+	}
+
+	return response, nil
+}
+
+// ParseHandBackChatBrowserResponse parses an HTTP response from a HandBackChatBrowserWithResponse call
+func ParseHandBackChatBrowserResponse(rsp *http.Response) (*HandBackChatBrowserResponse, error) {
+	bodyBytes, err := io.ReadAll(rsp.Body)
+	defer func() { _ = rsp.Body.Close() }()
+	if err != nil {
+		return nil, err
+	}
+
+	response := &HandBackChatBrowserResponse{
+		Body:         bodyBytes,
+		HTTPResponse: rsp,
+	}
+
+	switch {
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 200:
+		var dest BrowserView
+		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON200 = &dest
+
+	case rsp.StatusCode == 403:
+		break // No content-type
+
+	case rsp.StatusCode == 404:
+		break // No content-type
+
+	case rsp.StatusCode == 409:
+		break // No content-type
+
+	}
+
+	return response, nil
+}
+
+// ParseSendChatBrowserInputResponse parses an HTTP response from a SendChatBrowserInputWithResponse call
+func ParseSendChatBrowserInputResponse(rsp *http.Response) (*SendChatBrowserInputResponse, error) {
+	bodyBytes, err := io.ReadAll(rsp.Body)
+	defer func() { _ = rsp.Body.Close() }()
+	if err != nil {
+		return nil, err
+	}
+
+	response := &SendChatBrowserInputResponse{
+		Body:         bodyBytes,
+		HTTPResponse: rsp,
+	}
+
+	return response, nil
+}
+
+// ParseTakeOverChatBrowserResponse parses an HTTP response from a TakeOverChatBrowserWithResponse call
+func ParseTakeOverChatBrowserResponse(rsp *http.Response) (*TakeOverChatBrowserResponse, error) {
+	bodyBytes, err := io.ReadAll(rsp.Body)
+	defer func() { _ = rsp.Body.Close() }()
+	if err != nil {
+		return nil, err
+	}
+
+	response := &TakeOverChatBrowserResponse{
+		Body:         bodyBytes,
+		HTTPResponse: rsp,
+	}
+
+	switch {
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 200:
+		var dest BrowserView
+		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON200 = &dest
+
+	case rsp.StatusCode == 403:
+		break // No content-type
+
+	case rsp.StatusCode == 404:
+		break // No content-type
+
+	case rsp.StatusCode == 409:
+		break // No content-type
+
+	}
+
+	return response, nil
+}
+
 // ParseCompactConversationResponse parses an HTTP response from a CompactConversationWithResponse call
 func ParseCompactConversationResponse(rsp *http.Response) (*CompactConversationResponse, error) {
 	bodyBytes, err := io.ReadAll(rsp.Body)
@@ -67632,6 +81374,105 @@ func ParseShowMessageVersionResponse(rsp *http.Response) (*ShowMessageVersionRes
 			return nil, err
 		}
 		response.JSON200 = &dest
+
+	case rsp.StatusCode == 404:
+		break // No content-type
+
+	}
+
+	return response, nil
+}
+
+// ParseGetToolPageResponse parses an HTTP response from a GetToolPageWithResponse call
+func ParseGetToolPageResponse(rsp *http.Response) (*GetToolPageResponse, error) {
+	bodyBytes, err := io.ReadAll(rsp.Body)
+	defer func() { _ = rsp.Body.Close() }()
+	if err != nil {
+		return nil, err
+	}
+
+	response := &GetToolPageResponse{
+		Body:         bodyBytes,
+		HTTPResponse: rsp,
+	}
+
+	switch {
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 200:
+		var dest ToolPage
+		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON200 = &dest
+
+	case rsp.StatusCode == 400:
+		break // No content-type
+
+	case rsp.StatusCode == 404:
+		break // No content-type
+
+	}
+
+	return response, nil
+}
+
+// ParseCallPageToolResponse parses an HTTP response from a CallPageToolWithResponse call
+func ParseCallPageToolResponse(rsp *http.Response) (*CallPageToolResponse, error) {
+	bodyBytes, err := io.ReadAll(rsp.Body)
+	defer func() { _ = rsp.Body.Close() }()
+	if err != nil {
+		return nil, err
+	}
+
+	response := &CallPageToolResponse{
+		Body:         bodyBytes,
+		HTTPResponse: rsp,
+	}
+
+	switch {
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 200:
+		var dest MCPToolResult
+		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON200 = &dest
+
+	case rsp.StatusCode == 400:
+		break // No content-type
+
+	case rsp.StatusCode == 403:
+		break // No content-type
+
+	case rsp.StatusCode == 404:
+		break // No content-type
+
+	}
+
+	return response, nil
+}
+
+// ParseReadPageResourceResponse parses an HTTP response from a ReadPageResourceWithResponse call
+func ParseReadPageResourceResponse(rsp *http.Response) (*ReadPageResourceResponse, error) {
+	bodyBytes, err := io.ReadAll(rsp.Body)
+	defer func() { _ = rsp.Body.Close() }()
+	if err != nil {
+		return nil, err
+	}
+
+	response := &ReadPageResourceResponse{
+		Body:         bodyBytes,
+		HTTPResponse: rsp,
+	}
+
+	switch {
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 200:
+		var dest MCPResourceResult
+		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON200 = &dest
+
+	case rsp.StatusCode == 400:
+		break // No content-type
 
 	case rsp.StatusCode == 404:
 		break // No content-type
@@ -67820,6 +81661,35 @@ func ParseGetChatTurnResponse(rsp *http.Response) (*GetChatTurnResponse, error) 
 		response.JSON200 = &dest
 
 	case rsp.StatusCode == 404:
+		break // No content-type
+
+	}
+
+	return response, nil
+}
+
+// ParseGetDashboardResponse parses an HTTP response from a GetDashboardWithResponse call
+func ParseGetDashboardResponse(rsp *http.Response) (*GetDashboardResponse, error) {
+	bodyBytes, err := io.ReadAll(rsp.Body)
+	defer func() { _ = rsp.Body.Close() }()
+	if err != nil {
+		return nil, err
+	}
+
+	response := &GetDashboardResponse{
+		Body:         bodyBytes,
+		HTTPResponse: rsp,
+	}
+
+	switch {
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 200:
+		var dest Dashboard
+		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON200 = &dest
+
+	case rsp.StatusCode == 400:
 		break // No content-type
 
 	}
@@ -68170,6 +82040,48 @@ func ParseGetGPUSetupResponse(rsp *http.Response) (*GetGPUSetupResponse, error) 
 	switch {
 	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 200:
 		var dest GPUSetup
+		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON200 = &dest
+
+	}
+
+	return response, nil
+}
+
+// ParseDismissLastStopResponse parses an HTTP response from a DismissLastStopWithResponse call
+func ParseDismissLastStopResponse(rsp *http.Response) (*DismissLastStopResponse, error) {
+	bodyBytes, err := io.ReadAll(rsp.Body)
+	defer func() { _ = rsp.Body.Close() }()
+	if err != nil {
+		return nil, err
+	}
+
+	response := &DismissLastStopResponse{
+		Body:         bodyBytes,
+		HTTPResponse: rsp,
+	}
+
+	return response, nil
+}
+
+// ParseGetLastStopResponse parses an HTTP response from a GetLastStopWithResponse call
+func ParseGetLastStopResponse(rsp *http.Response) (*GetLastStopResponse, error) {
+	bodyBytes, err := io.ReadAll(rsp.Body)
+	defer func() { _ = rsp.Body.Close() }()
+	if err != nil {
+		return nil, err
+	}
+
+	response := &GetLastStopResponse{
+		Body:         bodyBytes,
+		HTTPResponse: rsp,
+	}
+
+	switch {
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 200:
+		var dest LastStop
 		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
 			return nil, err
 		}
@@ -69428,6 +83340,309 @@ func ParsePutLicenseResponse(rsp *http.Response) (*PutLicenseResponse, error) {
 	return response, nil
 }
 
+// ParseListSharedListsResponse parses an HTTP response from a ListSharedListsWithResponse call
+func ParseListSharedListsResponse(rsp *http.Response) (*ListSharedListsResponse, error) {
+	bodyBytes, err := io.ReadAll(rsp.Body)
+	defer func() { _ = rsp.Body.Close() }()
+	if err != nil {
+		return nil, err
+	}
+
+	response := &ListSharedListsResponse{
+		Body:         bodyBytes,
+		HTTPResponse: rsp,
+	}
+
+	switch {
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 200:
+		var dest []SharedList
+		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON200 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 403:
+		var dest Error
+		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON403 = &dest
+
+	}
+
+	return response, nil
+}
+
+// ParseCreateSharedListResponse parses an HTTP response from a CreateSharedListWithResponse call
+func ParseCreateSharedListResponse(rsp *http.Response) (*CreateSharedListResponse, error) {
+	bodyBytes, err := io.ReadAll(rsp.Body)
+	defer func() { _ = rsp.Body.Close() }()
+	if err != nil {
+		return nil, err
+	}
+
+	response := &CreateSharedListResponse{
+		Body:         bodyBytes,
+		HTTPResponse: rsp,
+	}
+
+	switch {
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 201:
+		var dest SharedList
+		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON201 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 400:
+		var dest Error
+		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON400 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 403:
+		var dest Error
+		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON403 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 409:
+		var dest Error
+		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON409 = &dest
+
+	}
+
+	return response, nil
+}
+
+// ParseDeleteSharedListResponse parses an HTTP response from a DeleteSharedListWithResponse call
+func ParseDeleteSharedListResponse(rsp *http.Response) (*DeleteSharedListResponse, error) {
+	bodyBytes, err := io.ReadAll(rsp.Body)
+	defer func() { _ = rsp.Body.Close() }()
+	if err != nil {
+		return nil, err
+	}
+
+	response := &DeleteSharedListResponse{
+		Body:         bodyBytes,
+		HTTPResponse: rsp,
+	}
+
+	switch {
+	case rsp.StatusCode == 204:
+		break // No content-type
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 403:
+		var dest Error
+		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON403 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 404:
+		var dest Error
+		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON404 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 409:
+		var dest Error
+		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON409 = &dest
+
+	}
+
+	return response, nil
+}
+
+// ParseRemoveDoneSharedListItemsResponse parses an HTTP response from a RemoveDoneSharedListItemsWithResponse call
+func ParseRemoveDoneSharedListItemsResponse(rsp *http.Response) (*RemoveDoneSharedListItemsResponse, error) {
+	bodyBytes, err := io.ReadAll(rsp.Body)
+	defer func() { _ = rsp.Body.Close() }()
+	if err != nil {
+		return nil, err
+	}
+
+	response := &RemoveDoneSharedListItemsResponse{
+		Body:         bodyBytes,
+		HTTPResponse: rsp,
+	}
+
+	switch {
+	case rsp.StatusCode == 204:
+		break // No content-type
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 403:
+		var dest Error
+		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON403 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 404:
+		var dest Error
+		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON404 = &dest
+
+	}
+
+	return response, nil
+}
+
+// ParseAddSharedListItemResponse parses an HTTP response from a AddSharedListItemWithResponse call
+func ParseAddSharedListItemResponse(rsp *http.Response) (*AddSharedListItemResponse, error) {
+	bodyBytes, err := io.ReadAll(rsp.Body)
+	defer func() { _ = rsp.Body.Close() }()
+	if err != nil {
+		return nil, err
+	}
+
+	response := &AddSharedListItemResponse{
+		Body:         bodyBytes,
+		HTTPResponse: rsp,
+	}
+
+	switch {
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 200:
+		var dest SharedListItem
+		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON200 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 201:
+		var dest SharedListItem
+		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON201 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 400:
+		var dest Error
+		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON400 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 403:
+		var dest Error
+		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON403 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 404:
+		var dest Error
+		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON404 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 409:
+		var dest Error
+		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON409 = &dest
+
+	}
+
+	return response, nil
+}
+
+// ParseRemoveSharedListItemResponse parses an HTTP response from a RemoveSharedListItemWithResponse call
+func ParseRemoveSharedListItemResponse(rsp *http.Response) (*RemoveSharedListItemResponse, error) {
+	bodyBytes, err := io.ReadAll(rsp.Body)
+	defer func() { _ = rsp.Body.Close() }()
+	if err != nil {
+		return nil, err
+	}
+
+	response := &RemoveSharedListItemResponse{
+		Body:         bodyBytes,
+		HTTPResponse: rsp,
+	}
+
+	switch {
+	case rsp.StatusCode == 204:
+		break // No content-type
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 403:
+		var dest Error
+		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON403 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 404:
+		var dest Error
+		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON404 = &dest
+
+	}
+
+	return response, nil
+}
+
+// ParseUpdateSharedListItemResponse parses an HTTP response from a UpdateSharedListItemWithResponse call
+func ParseUpdateSharedListItemResponse(rsp *http.Response) (*UpdateSharedListItemResponse, error) {
+	bodyBytes, err := io.ReadAll(rsp.Body)
+	defer func() { _ = rsp.Body.Close() }()
+	if err != nil {
+		return nil, err
+	}
+
+	response := &UpdateSharedListItemResponse{
+		Body:         bodyBytes,
+		HTTPResponse: rsp,
+	}
+
+	switch {
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 200:
+		var dest SharedListItem
+		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON200 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 400:
+		var dest Error
+		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON400 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 403:
+		var dest Error
+		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON403 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 404:
+		var dest Error
+		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON404 = &dest
+
+	}
+
+	return response, nil
+}
+
 // ParseListLogsResponse parses an HTTP response from a ListLogsWithResponse call
 func ParseListLogsResponse(rsp *http.Response) (*ListLogsResponse, error) {
 	bodyBytes, err := io.ReadAll(rsp.Body)
@@ -69480,6 +83695,105 @@ func ParseGetLogResponse(rsp *http.Response) (*GetLogResponse, error) {
 	return response, nil
 }
 
+// ParseReadMCPBundleResponse parses an HTTP response from a ReadMCPBundleWithResponse call
+func ParseReadMCPBundleResponse(rsp *http.Response) (*ReadMCPBundleResponse, error) {
+	bodyBytes, err := io.ReadAll(rsp.Body)
+	defer func() { _ = rsp.Body.Close() }()
+	if err != nil {
+		return nil, err
+	}
+
+	response := &ReadMCPBundleResponse{
+		Body:         bodyBytes,
+		HTTPResponse: rsp,
+	}
+
+	switch {
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 200:
+		var dest MCPBundle
+		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON200 = &dest
+
+	case rsp.StatusCode == 400:
+		break // No content-type
+
+	case rsp.StatusCode == 413:
+		break // No content-type
+
+	}
+
+	return response, nil
+}
+
+// ParseSearchPluginDirectoryResponse parses an HTTP response from a SearchPluginDirectoryWithResponse call
+func ParseSearchPluginDirectoryResponse(rsp *http.Response) (*SearchPluginDirectoryResponse, error) {
+	bodyBytes, err := io.ReadAll(rsp.Body)
+	defer func() { _ = rsp.Body.Close() }()
+	if err != nil {
+		return nil, err
+	}
+
+	response := &SearchPluginDirectoryResponse{
+		Body:         bodyBytes,
+		HTTPResponse: rsp,
+	}
+
+	switch {
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 200:
+		var dest PluginDirectory
+		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON200 = &dest
+
+	case rsp.StatusCode == 400:
+		break // No content-type
+
+	case rsp.StatusCode == 502:
+		break // No content-type
+
+	}
+
+	return response, nil
+}
+
+// ParseReadListedPluginResponse parses an HTTP response from a ReadListedPluginWithResponse call
+func ParseReadListedPluginResponse(rsp *http.Response) (*ReadListedPluginResponse, error) {
+	bodyBytes, err := io.ReadAll(rsp.Body)
+	defer func() { _ = rsp.Body.Close() }()
+	if err != nil {
+		return nil, err
+	}
+
+	response := &ReadListedPluginResponse{
+		Body:         bodyBytes,
+		HTTPResponse: rsp,
+	}
+
+	switch {
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 200:
+		var dest MCPBundle
+		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON200 = &dest
+
+	case rsp.StatusCode == 400:
+		break // No content-type
+
+	case rsp.StatusCode == 404:
+		break // No content-type
+
+	case rsp.StatusCode == 502:
+		break // No content-type
+
+	}
+
+	return response, nil
+}
+
 // ParseMcpGalleryResponse parses an HTTP response from a McpGalleryWithResponse call
 func ParseMcpGalleryResponse(rsp *http.Response) (*McpGalleryResponse, error) {
 	bodyBytes, err := io.ReadAll(rsp.Body)
@@ -69523,6 +83837,61 @@ func ParseParseMCPResponse(rsp *http.Response) (*ParseMCPResponse, error) {
 	response := &ParseMCPResponse{
 		Body:         bodyBytes,
 		HTTPResponse: rsp,
+	}
+
+	return response, nil
+}
+
+// ParseGetPluginRulesResponse parses an HTTP response from a GetPluginRulesWithResponse call
+func ParseGetPluginRulesResponse(rsp *http.Response) (*GetPluginRulesResponse, error) {
+	bodyBytes, err := io.ReadAll(rsp.Body)
+	defer func() { _ = rsp.Body.Close() }()
+	if err != nil {
+		return nil, err
+	}
+
+	response := &GetPluginRulesResponse{
+		Body:         bodyBytes,
+		HTTPResponse: rsp,
+	}
+
+	switch {
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 200:
+		var dest PluginRules
+		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON200 = &dest
+
+	}
+
+	return response, nil
+}
+
+// ParseSetPluginRulesResponse parses an HTTP response from a SetPluginRulesWithResponse call
+func ParseSetPluginRulesResponse(rsp *http.Response) (*SetPluginRulesResponse, error) {
+	bodyBytes, err := io.ReadAll(rsp.Body)
+	defer func() { _ = rsp.Body.Close() }()
+	if err != nil {
+		return nil, err
+	}
+
+	response := &SetPluginRulesResponse{
+		Body:         bodyBytes,
+		HTTPResponse: rsp,
+	}
+
+	switch {
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 200:
+		var dest PluginRules
+		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON200 = &dest
+
+	case rsp.StatusCode == 400:
+		break // No content-type
+
 	}
 
 	return response, nil
@@ -69755,6 +84124,22 @@ func ParseMcpShareResponse(rsp *http.Response) (*McpShareResponse, error) {
 	}
 
 	response := &McpShareResponse{
+		Body:         bodyBytes,
+		HTTPResponse: rsp,
+	}
+
+	return response, nil
+}
+
+// ParseFinishMCPSignInResponse parses an HTTP response from a FinishMCPSignInWithResponse call
+func ParseFinishMCPSignInResponse(rsp *http.Response) (*FinishMCPSignInResponse, error) {
+	bodyBytes, err := io.ReadAll(rsp.Body)
+	defer func() { _ = rsp.Body.Close() }()
+	if err != nil {
+		return nil, err
+	}
+
+	response := &FinishMCPSignInResponse{
 		Body:         bodyBytes,
 		HTTPResponse: rsp,
 	}
@@ -70254,6 +84639,13 @@ func ParseAddMemoryResponse(rsp *http.Response) (*AddMemoryResponse, error) {
 		}
 		response.JSON400 = &dest
 
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 403:
+		var dest Error
+		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON403 = &dest
+
 	}
 
 	return response, nil
@@ -70463,6 +84855,64 @@ func ParseRestoreMemoryResponse(rsp *http.Response) (*RestoreMemoryResponse, err
 	return response, nil
 }
 
+// ParseForgetLearnedServicesResponse parses an HTTP response from a ForgetLearnedServicesWithResponse call
+func ParseForgetLearnedServicesResponse(rsp *http.Response) (*ForgetLearnedServicesResponse, error) {
+	bodyBytes, err := io.ReadAll(rsp.Body)
+	defer func() { _ = rsp.Body.Close() }()
+	if err != nil {
+		return nil, err
+	}
+
+	response := &ForgetLearnedServicesResponse{
+		Body:         bodyBytes,
+		HTTPResponse: rsp,
+	}
+
+	return response, nil
+}
+
+// ParseListLearnedServicesResponse parses an HTTP response from a ListLearnedServicesWithResponse call
+func ParseListLearnedServicesResponse(rsp *http.Response) (*ListLearnedServicesResponse, error) {
+	bodyBytes, err := io.ReadAll(rsp.Body)
+	defer func() { _ = rsp.Body.Close() }()
+	if err != nil {
+		return nil, err
+	}
+
+	response := &ListLearnedServicesResponse{
+		Body:         bodyBytes,
+		HTTPResponse: rsp,
+	}
+
+	switch {
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 200:
+		var dest LearnedServices
+		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON200 = &dest
+
+	}
+
+	return response, nil
+}
+
+// ParseForgetLearnedServiceResponse parses an HTTP response from a ForgetLearnedServiceWithResponse call
+func ParseForgetLearnedServiceResponse(rsp *http.Response) (*ForgetLearnedServiceResponse, error) {
+	bodyBytes, err := io.ReadAll(rsp.Body)
+	defer func() { _ = rsp.Body.Close() }()
+	if err != nil {
+		return nil, err
+	}
+
+	response := &ForgetLearnedServiceResponse{
+		Body:         bodyBytes,
+		HTTPResponse: rsp,
+	}
+
+	return response, nil
+}
+
 // ParseDeleteMemoryResponse parses an HTTP response from a DeleteMemoryWithResponse call
 func ParseDeleteMemoryResponse(rsp *http.Response) (*DeleteMemoryResponse, error) {
 	bodyBytes, err := io.ReadAll(rsp.Body)
@@ -70479,6 +84929,13 @@ func ParseDeleteMemoryResponse(rsp *http.Response) (*DeleteMemoryResponse, error
 	switch {
 	case rsp.StatusCode == 204:
 		break // No content-type
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 403:
+		var dest Error
+		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON403 = &dest
 
 	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 404:
 		var dest Error
@@ -70519,6 +84976,13 @@ func ParseUpdateMemoryResponse(rsp *http.Response) (*UpdateMemoryResponse, error
 			return nil, err
 		}
 		response.JSON400 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 403:
+		var dest Error
+		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON403 = &dest
 
 	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 404:
 		var dest Error
@@ -71281,6 +85745,208 @@ func ParseStopModelResponse(rsp *http.Response) (*StopModelResponse, error) {
 	return response, nil
 }
 
+// ParseStopMoveResponse parses an HTTP response from a StopMoveWithResponse call
+func ParseStopMoveResponse(rsp *http.Response) (*StopMoveResponse, error) {
+	bodyBytes, err := io.ReadAll(rsp.Body)
+	defer func() { _ = rsp.Body.Close() }()
+	if err != nil {
+		return nil, err
+	}
+
+	response := &StopMoveResponse{
+		Body:         bodyBytes,
+		HTTPResponse: rsp,
+	}
+
+	switch {
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 200:
+		var dest MoveStatus
+		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON200 = &dest
+
+	case rsp.StatusCode == 403:
+		break // No content-type
+
+	}
+
+	return response, nil
+}
+
+// ParseGetMoveResponse parses an HTTP response from a GetMoveWithResponse call
+func ParseGetMoveResponse(rsp *http.Response) (*GetMoveResponse, error) {
+	bodyBytes, err := io.ReadAll(rsp.Body)
+	defer func() { _ = rsp.Body.Close() }()
+	if err != nil {
+		return nil, err
+	}
+
+	response := &GetMoveResponse{
+		Body:         bodyBytes,
+		HTTPResponse: rsp,
+	}
+
+	switch {
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 200:
+		var dest MoveStatus
+		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON200 = &dest
+
+	case rsp.StatusCode == 403:
+		break // No content-type
+
+	}
+
+	return response, nil
+}
+
+// ParseStartMoveResponse parses an HTTP response from a StartMoveWithResponse call
+func ParseStartMoveResponse(rsp *http.Response) (*StartMoveResponse, error) {
+	bodyBytes, err := io.ReadAll(rsp.Body)
+	defer func() { _ = rsp.Body.Close() }()
+	if err != nil {
+		return nil, err
+	}
+
+	response := &StartMoveResponse{
+		Body:         bodyBytes,
+		HTTPResponse: rsp,
+	}
+
+	switch {
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 202:
+		var dest MoveStatus
+		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON202 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 400:
+		var dest Error
+		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON400 = &dest
+
+	case rsp.StatusCode == 403:
+		break // No content-type
+
+	}
+
+	return response, nil
+}
+
+// ParseAnswerMoveResponse parses an HTTP response from a AnswerMoveWithResponse call
+func ParseAnswerMoveResponse(rsp *http.Response) (*AnswerMoveResponse, error) {
+	bodyBytes, err := io.ReadAll(rsp.Body)
+	defer func() { _ = rsp.Body.Close() }()
+	if err != nil {
+		return nil, err
+	}
+
+	response := &AnswerMoveResponse{
+		Body:         bodyBytes,
+		HTTPResponse: rsp,
+	}
+
+	switch {
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 200:
+		var dest MoveStatus
+		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON200 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 400:
+		var dest Error
+		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON400 = &dest
+
+	case rsp.StatusCode == 403:
+		break // No content-type
+
+	}
+
+	return response, nil
+}
+
+// ParseDeleteMovedModelsResponse parses an HTTP response from a DeleteMovedModelsWithResponse call
+func ParseDeleteMovedModelsResponse(rsp *http.Response) (*DeleteMovedModelsResponse, error) {
+	bodyBytes, err := io.ReadAll(rsp.Body)
+	defer func() { _ = rsp.Body.Close() }()
+	if err != nil {
+		return nil, err
+	}
+
+	response := &DeleteMovedModelsResponse{
+		Body:         bodyBytes,
+		HTTPResponse: rsp,
+	}
+
+	switch {
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 200:
+		var dest MoveStatus
+		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON200 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 400:
+		var dest Error
+		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON400 = &dest
+
+	case rsp.StatusCode == 403:
+		break // No content-type
+
+	}
+
+	return response, nil
+}
+
+// ParseTakeBackMoveResponse parses an HTTP response from a TakeBackMoveWithResponse call
+func ParseTakeBackMoveResponse(rsp *http.Response) (*TakeBackMoveResponse, error) {
+	bodyBytes, err := io.ReadAll(rsp.Body)
+	defer func() { _ = rsp.Body.Close() }()
+	if err != nil {
+		return nil, err
+	}
+
+	response := &TakeBackMoveResponse{
+		Body:         bodyBytes,
+		HTTPResponse: rsp,
+	}
+
+	switch {
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 200:
+		var dest MoveStatus
+		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON200 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 400:
+		var dest Error
+		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON400 = &dest
+
+	case rsp.StatusCode == 403:
+		break // No content-type
+
+	}
+
+	return response, nil
+}
+
 // ParseGetNetworkResponse parses an HTTP response from a GetNetworkWithResponse call
 func ParseGetNetworkResponse(rsp *http.Response) (*GetNetworkResponse, error) {
 	bodyBytes, err := io.ReadAll(rsp.Body)
@@ -71630,6 +86296,39 @@ func ParseRefreshNodesResponse(rsp *http.Response) (*RefreshNodesResponse, error
 	return response, nil
 }
 
+// ParseUpdateNodeResponse parses an HTTP response from a UpdateNodeWithResponse call
+func ParseUpdateNodeResponse(rsp *http.Response) (*UpdateNodeResponse, error) {
+	bodyBytes, err := io.ReadAll(rsp.Body)
+	defer func() { _ = rsp.Body.Close() }()
+	if err != nil {
+		return nil, err
+	}
+
+	response := &UpdateNodeResponse{
+		Body:         bodyBytes,
+		HTTPResponse: rsp,
+	}
+
+	switch {
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 200:
+		var dest Node
+		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON200 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 404:
+		var dest Error
+		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON404 = &dest
+
+	}
+
+	return response, nil
+}
+
 // ParseApprovePairingResponse parses an HTTP response from a ApprovePairingWithResponse call
 func ParseApprovePairingResponse(rsp *http.Response) (*ApprovePairingResponse, error) {
 	bodyBytes, err := io.ReadAll(rsp.Body)
@@ -71686,6 +86385,49 @@ func ParseRevokeNodeResponse(rsp *http.Response) (*RevokeNodeResponse, error) {
 			return nil, err
 		}
 		response.JSON400 = &dest
+
+	}
+
+	return response, nil
+}
+
+// ParseWakeNodeResponse parses an HTTP response from a WakeNodeWithResponse call
+func ParseWakeNodeResponse(rsp *http.Response) (*WakeNodeResponse, error) {
+	bodyBytes, err := io.ReadAll(rsp.Body)
+	defer func() { _ = rsp.Body.Close() }()
+	if err != nil {
+		return nil, err
+	}
+
+	response := &WakeNodeResponse{
+		Body:         bodyBytes,
+		HTTPResponse: rsp,
+	}
+
+	switch {
+	case rsp.StatusCode == 202:
+		break // No content-type
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 403:
+		var dest Error
+		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON403 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 404:
+		var dest Error
+		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON404 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 409:
+		var dest Error
+		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON409 = &dest
 
 	}
 
@@ -72083,6 +86825,22 @@ func ParseStartOIDCResponse(rsp *http.Response) (*StartOIDCResponse, error) {
 	}
 
 	response := &StartOIDCResponse{
+		Body:         bodyBytes,
+		HTTPResponse: rsp,
+	}
+
+	return response, nil
+}
+
+// ParseGetPageFrameResponse parses an HTTP response from a GetPageFrameWithResponse call
+func ParseGetPageFrameResponse(rsp *http.Response) (*GetPageFrameResponse, error) {
+	bodyBytes, err := io.ReadAll(rsp.Body)
+	defer func() { _ = rsp.Body.Close() }()
+	if err != nil {
+		return nil, err
+	}
+
+	response := &GetPageFrameResponse{
 		Body:         bodyBytes,
 		HTTPResponse: rsp,
 	}
@@ -72943,6 +87701,449 @@ func ParseDeleteRunRecordsResponse(rsp *http.Response) (*DeleteRunRecordsRespons
 	return response, nil
 }
 
+// ParseSetNothingLeavesResponse parses an HTTP response from a SetNothingLeavesWithResponse call
+func ParseSetNothingLeavesResponse(rsp *http.Response) (*SetNothingLeavesResponse, error) {
+	bodyBytes, err := io.ReadAll(rsp.Body)
+	defer func() { _ = rsp.Body.Close() }()
+	if err != nil {
+		return nil, err
+	}
+
+	response := &SetNothingLeavesResponse{
+		Body:         bodyBytes,
+		HTTPResponse: rsp,
+	}
+
+	return response, nil
+}
+
+// ParseStartPrivateOverResponse parses an HTTP response from a StartPrivateOverWithResponse call
+func ParseStartPrivateOverResponse(rsp *http.Response) (*StartPrivateOverResponse, error) {
+	bodyBytes, err := io.ReadAll(rsp.Body)
+	defer func() { _ = rsp.Body.Close() }()
+	if err != nil {
+		return nil, err
+	}
+
+	response := &StartPrivateOverResponse{
+		Body:         bodyBytes,
+		HTTPResponse: rsp,
+	}
+
+	switch {
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 200:
+		var dest PrivateStatus
+		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON200 = &dest
+
+	}
+
+	return response, nil
+}
+
+// ParseGetPrivateStatusResponse parses an HTTP response from a GetPrivateStatusWithResponse call
+func ParseGetPrivateStatusResponse(rsp *http.Response) (*GetPrivateStatusResponse, error) {
+	bodyBytes, err := io.ReadAll(rsp.Body)
+	defer func() { _ = rsp.Body.Close() }()
+	if err != nil {
+		return nil, err
+	}
+
+	response := &GetPrivateStatusResponse{
+		Body:         bodyBytes,
+		HTTPResponse: rsp,
+	}
+
+	switch {
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 200:
+		var dest PrivateStatus
+		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON200 = &dest
+
+	}
+
+	return response, nil
+}
+
+// ParseListPrivateItemsResponse parses an HTTP response from a ListPrivateItemsWithResponse call
+func ParseListPrivateItemsResponse(rsp *http.Response) (*ListPrivateItemsResponse, error) {
+	bodyBytes, err := io.ReadAll(rsp.Body)
+	defer func() { _ = rsp.Body.Close() }()
+	if err != nil {
+		return nil, err
+	}
+
+	response := &ListPrivateItemsResponse{
+		Body:         bodyBytes,
+		HTTPResponse: rsp,
+	}
+
+	switch {
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 200:
+		var dest []PrivateItem
+		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON200 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 423:
+		var dest Error
+		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON423 = &dest
+
+	}
+
+	return response, nil
+}
+
+// ParseCreatePrivateItemResponse parses an HTTP response from a CreatePrivateItemWithResponse call
+func ParseCreatePrivateItemResponse(rsp *http.Response) (*CreatePrivateItemResponse, error) {
+	bodyBytes, err := io.ReadAll(rsp.Body)
+	defer func() { _ = rsp.Body.Close() }()
+	if err != nil {
+		return nil, err
+	}
+
+	response := &CreatePrivateItemResponse{
+		Body:         bodyBytes,
+		HTTPResponse: rsp,
+	}
+
+	switch {
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 201:
+		var dest PrivateItem
+		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON201 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 400:
+		var dest Error
+		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON400 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 409:
+		var dest Error
+		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON409 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 423:
+		var dest Error
+		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON423 = &dest
+
+	}
+
+	return response, nil
+}
+
+// ParseDeletePrivateItemsResponse parses an HTTP response from a DeletePrivateItemsWithResponse call
+func ParseDeletePrivateItemsResponse(rsp *http.Response) (*DeletePrivateItemsResponse, error) {
+	bodyBytes, err := io.ReadAll(rsp.Body)
+	defer func() { _ = rsp.Body.Close() }()
+	if err != nil {
+		return nil, err
+	}
+
+	response := &DeletePrivateItemsResponse{
+		Body:         bodyBytes,
+		HTTPResponse: rsp,
+	}
+
+	switch {
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 200:
+		var dest PrivateDeleted
+		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON200 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 423:
+		var dest Error
+		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON423 = &dest
+
+	}
+
+	return response, nil
+}
+
+// ParseDeletePrivateItemResponse parses an HTTP response from a DeletePrivateItemWithResponse call
+func ParseDeletePrivateItemResponse(rsp *http.Response) (*DeletePrivateItemResponse, error) {
+	bodyBytes, err := io.ReadAll(rsp.Body)
+	defer func() { _ = rsp.Body.Close() }()
+	if err != nil {
+		return nil, err
+	}
+
+	response := &DeletePrivateItemResponse{
+		Body:         bodyBytes,
+		HTTPResponse: rsp,
+	}
+
+	switch {
+	case rsp.StatusCode == 204:
+		break // No content-type
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 404:
+		var dest Error
+		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON404 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 423:
+		var dest Error
+		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON423 = &dest
+
+	}
+
+	return response, nil
+}
+
+// ParseGetPrivateItemResponse parses an HTTP response from a GetPrivateItemWithResponse call
+func ParseGetPrivateItemResponse(rsp *http.Response) (*GetPrivateItemResponse, error) {
+	bodyBytes, err := io.ReadAll(rsp.Body)
+	defer func() { _ = rsp.Body.Close() }()
+	if err != nil {
+		return nil, err
+	}
+
+	response := &GetPrivateItemResponse{
+		Body:         bodyBytes,
+		HTTPResponse: rsp,
+	}
+
+	switch {
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 200:
+		var dest PrivateItem
+		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON200 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 404:
+		var dest Error
+		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON404 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 423:
+		var dest Error
+		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON423 = &dest
+
+	}
+
+	return response, nil
+}
+
+// ParseUpdatePrivateItemResponse parses an HTTP response from a UpdatePrivateItemWithResponse call
+func ParseUpdatePrivateItemResponse(rsp *http.Response) (*UpdatePrivateItemResponse, error) {
+	bodyBytes, err := io.ReadAll(rsp.Body)
+	defer func() { _ = rsp.Body.Close() }()
+	if err != nil {
+		return nil, err
+	}
+
+	response := &UpdatePrivateItemResponse{
+		Body:         bodyBytes,
+		HTTPResponse: rsp,
+	}
+
+	switch {
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 200:
+		var dest PrivateItem
+		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON200 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 400:
+		var dest Error
+		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON400 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 404:
+		var dest Error
+		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON404 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 423:
+		var dest Error
+		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON423 = &dest
+
+	}
+
+	return response, nil
+}
+
+// ParseLockPrivateResponse parses an HTTP response from a LockPrivateWithResponse call
+func ParseLockPrivateResponse(rsp *http.Response) (*LockPrivateResponse, error) {
+	bodyBytes, err := io.ReadAll(rsp.Body)
+	defer func() { _ = rsp.Body.Close() }()
+	if err != nil {
+		return nil, err
+	}
+
+	response := &LockPrivateResponse{
+		Body:         bodyBytes,
+		HTTPResponse: rsp,
+	}
+
+	switch {
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 200:
+		var dest PrivateStatus
+		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON200 = &dest
+
+	}
+
+	return response, nil
+}
+
+// ParseRemovePrivatePassphraseResponse parses an HTTP response from a RemovePrivatePassphraseWithResponse call
+func ParseRemovePrivatePassphraseResponse(rsp *http.Response) (*RemovePrivatePassphraseResponse, error) {
+	bodyBytes, err := io.ReadAll(rsp.Body)
+	defer func() { _ = rsp.Body.Close() }()
+	if err != nil {
+		return nil, err
+	}
+
+	response := &RemovePrivatePassphraseResponse{
+		Body:         bodyBytes,
+		HTTPResponse: rsp,
+	}
+
+	switch {
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 200:
+		var dest PrivateStatus
+		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON200 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 423:
+		var dest Error
+		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON423 = &dest
+
+	}
+
+	return response, nil
+}
+
+// ParseSetPrivatePassphraseResponse parses an HTTP response from a SetPrivatePassphraseWithResponse call
+func ParseSetPrivatePassphraseResponse(rsp *http.Response) (*SetPrivatePassphraseResponse, error) {
+	bodyBytes, err := io.ReadAll(rsp.Body)
+	defer func() { _ = rsp.Body.Close() }()
+	if err != nil {
+		return nil, err
+	}
+
+	response := &SetPrivatePassphraseResponse{
+		Body:         bodyBytes,
+		HTTPResponse: rsp,
+	}
+
+	switch {
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 200:
+		var dest PrivateRecovery
+		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON200 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 400:
+		var dest Error
+		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON400 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 423:
+		var dest Error
+		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON423 = &dest
+
+	}
+
+	return response, nil
+}
+
+// ParseUnlockPrivateResponse parses an HTTP response from a UnlockPrivateWithResponse call
+func ParseUnlockPrivateResponse(rsp *http.Response) (*UnlockPrivateResponse, error) {
+	bodyBytes, err := io.ReadAll(rsp.Body)
+	defer func() { _ = rsp.Body.Close() }()
+	if err != nil {
+		return nil, err
+	}
+
+	response := &UnlockPrivateResponse{
+		Body:         bodyBytes,
+		HTTPResponse: rsp,
+	}
+
+	switch {
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 200:
+		var dest PrivateStatus
+		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON200 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 403:
+		var dest Error
+		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON403 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 429:
+		var dest Error
+		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON429 = &dest
+
+	}
+
+	return response, nil
+}
+
 // ParseGetProfilePinsResponse parses an HTTP response from a GetProfilePinsWithResponse call
 func ParseGetProfilePinsResponse(rsp *http.Response) (*GetProfilePinsResponse, error) {
 	bodyBytes, err := io.ReadAll(rsp.Body)
@@ -73408,6 +88609,72 @@ func ParseUpdateProjectResponse(rsp *http.Response) (*UpdateProjectResponse, err
 	return response, nil
 }
 
+// ParseListProjectChatsResponse parses an HTTP response from a ListProjectChatsWithResponse call
+func ParseListProjectChatsResponse(rsp *http.Response) (*ListProjectChatsResponse, error) {
+	bodyBytes, err := io.ReadAll(rsp.Body)
+	defer func() { _ = rsp.Body.Close() }()
+	if err != nil {
+		return nil, err
+	}
+
+	response := &ListProjectChatsResponse{
+		Body:         bodyBytes,
+		HTTPResponse: rsp,
+	}
+
+	switch {
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 200:
+		var dest []ProjectChat
+		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON200 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 404:
+		var dest Error
+		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON404 = &dest
+
+	}
+
+	return response, nil
+}
+
+// ParseGetProjectChatResponse parses an HTTP response from a GetProjectChatWithResponse call
+func ParseGetProjectChatResponse(rsp *http.Response) (*GetProjectChatResponse, error) {
+	bodyBytes, err := io.ReadAll(rsp.Body)
+	defer func() { _ = rsp.Body.Close() }()
+	if err != nil {
+		return nil, err
+	}
+
+	response := &GetProjectChatResponse{
+		Body:         bodyBytes,
+		HTTPResponse: rsp,
+	}
+
+	switch {
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 200:
+		var dest ProjectChatView
+		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON200 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 404:
+		var dest Error
+		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON404 = &dest
+
+	}
+
+	return response, nil
+}
+
 // ParseAddProjectFileResponse parses an HTTP response from a AddProjectFileWithResponse call
 func ParseAddProjectFileResponse(rsp *http.Response) (*AddProjectFileResponse, error) {
 	bodyBytes, err := io.ReadAll(rsp.Body)
@@ -73457,6 +88724,122 @@ func ParseRemoveProjectFileResponse(rsp *http.Response) (*RemoveProjectFileRespo
 	}
 
 	response := &RemoveProjectFileResponse{
+		Body:         bodyBytes,
+		HTTPResponse: rsp,
+	}
+
+	switch {
+	case rsp.StatusCode == 204:
+		break // No content-type
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 404:
+		var dest Error
+		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON404 = &dest
+
+	}
+
+	return response, nil
+}
+
+// ParseListProjectMembersResponse parses an HTTP response from a ListProjectMembersWithResponse call
+func ParseListProjectMembersResponse(rsp *http.Response) (*ListProjectMembersResponse, error) {
+	bodyBytes, err := io.ReadAll(rsp.Body)
+	defer func() { _ = rsp.Body.Close() }()
+	if err != nil {
+		return nil, err
+	}
+
+	response := &ListProjectMembersResponse{
+		Body:         bodyBytes,
+		HTTPResponse: rsp,
+	}
+
+	switch {
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 200:
+		var dest []ProjectMember
+		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON200 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 403:
+		var dest Error
+		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON403 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 404:
+		var dest Error
+		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON404 = &dest
+
+	}
+
+	return response, nil
+}
+
+// ParseShareProjectResponse parses an HTTP response from a ShareProjectWithResponse call
+func ParseShareProjectResponse(rsp *http.Response) (*ShareProjectResponse, error) {
+	bodyBytes, err := io.ReadAll(rsp.Body)
+	defer func() { _ = rsp.Body.Close() }()
+	if err != nil {
+		return nil, err
+	}
+
+	response := &ShareProjectResponse{
+		Body:         bodyBytes,
+		HTTPResponse: rsp,
+	}
+
+	switch {
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 200:
+		var dest Project
+		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON200 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 400:
+		var dest Error
+		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON400 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 403:
+		var dest Error
+		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON403 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 404:
+		var dest Error
+		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON404 = &dest
+
+	}
+
+	return response, nil
+}
+
+// ParseLeaveProjectResponse parses an HTTP response from a LeaveProjectWithResponse call
+func ParseLeaveProjectResponse(rsp *http.Response) (*LeaveProjectResponse, error) {
+	bodyBytes, err := io.ReadAll(rsp.Body)
+	defer func() { _ = rsp.Body.Close() }()
+	if err != nil {
+		return nil, err
+	}
+
+	response := &LeaveProjectResponse{
 		Body:         bodyBytes,
 		HTTPResponse: rsp,
 	}
@@ -73958,6 +89341,32 @@ func ParseResetAppResponse(rsp *http.Response) (*ResetAppResponse, error) {
 	switch {
 	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 200:
 		var dest SettingsView
+		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON200 = &dest
+
+	}
+
+	return response, nil
+}
+
+// ParseListSharedChatsResponse parses an HTTP response from a ListSharedChatsWithResponse call
+func ParseListSharedChatsResponse(rsp *http.Response) (*ListSharedChatsResponse, error) {
+	bodyBytes, err := io.ReadAll(rsp.Body)
+	defer func() { _ = rsp.Body.Close() }()
+	if err != nil {
+		return nil, err
+	}
+
+	response := &ListSharedChatsResponse{
+		Body:         bodyBytes,
+		HTTPResponse: rsp,
+	}
+
+	switch {
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 200:
+		var dest []SharedChatLink
 		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
 			return nil, err
 		}
@@ -76896,6 +92305,44 @@ func ParseOpenaiChatCompletionsResponse(rsp *http.Response) (*OpenaiChatCompleti
 			return nil, err
 		}
 		response.JSON500 = &dest
+
+	case rsp.StatusCode == 200:
+		// Content-type (text/event-stream) unsupported
+
+	}
+
+	return response, nil
+}
+
+// ParseOpenaiCompletionsResponse parses an HTTP response from a OpenaiCompletionsWithResponse call
+func ParseOpenaiCompletionsResponse(rsp *http.Response) (*OpenaiCompletionsResponse, error) {
+	bodyBytes, err := io.ReadAll(rsp.Body)
+	defer func() { _ = rsp.Body.Close() }()
+	if err != nil {
+		return nil, err
+	}
+
+	response := &OpenaiCompletionsResponse{
+		Body:         bodyBytes,
+		HTTPResponse: rsp,
+	}
+
+	switch {
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 200:
+		var dest OpenAICompletion
+		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON200 = &dest
+
+	case rsp.StatusCode == 400:
+		break // No content-type
+
+	case rsp.StatusCode == 403:
+		break // No content-type
+
+	case rsp.StatusCode == 404:
+		break // No content-type
 
 	case rsp.StatusCode == 200:
 		// Content-type (text/event-stream) unsupported

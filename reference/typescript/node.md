@@ -220,6 +220,7 @@ events(init?): AsyncGenerator<{
   payload?: {
    [key: string]: unknown;
   };
+  request_id?: string;
   task_id?: string;
   timestamp: string;
   type: string;
@@ -245,6 +246,7 @@ automations running, until the signal aborts.
   `payload?`: \{
    \[`key`: `string`\]: `unknown`;
   \};
+  `request_id?`: `string`;
   `task_id?`: `string`;
   `timestamp`: `string`;
   `type`: `string`;

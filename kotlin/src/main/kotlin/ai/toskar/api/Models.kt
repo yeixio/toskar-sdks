@@ -168,7 +168,7 @@ public data class RuntimeSample @JvmOverloads constructor(
 public data class PersonalStyle @JvmOverloads constructor(
     /** Known values: `brief`, `balanced`, `detailed`; others may be added. */
     @SerialName("length") public val length: String? = null,
-    /** Known values: `friendly`, `neutral`, `direct`; others may be added. */
+    /** unhinged is crude, for an adult's own chats. It needs the crude_tone capability, and an API key or paired device can't turn it on (403 CAPABILITY_OFF, 400 TONE_BROWSER_ONLY; contract 1.178, Known values: `friendly`, `neutral`, `direct`, `unhinged`; others may be added. */
     @SerialName("tone") public val tone: String? = null,
     /** Known values: `prose`, `lists`; others may be added. */
     @SerialName("format") public val format: String? = null,
@@ -184,6 +184,40 @@ public data class PersonalStyle @JvmOverloads constructor(
 @Serializable
 public data class UploadedBackup @JvmOverloads constructor(
     @SerialName("path") public val path: String,
+)
+
+@Serializable
+public data class MoveInput @JvmOverloads constructor(
+    /** The paired computer's node ID */
+    @SerialName("from") public val from: String,
+    /** Leave the models to be downloaded again */
+    @SerialName("skip_models") public val skipModels: Boolean? = null,
+)
+
+@Serializable
+public data class MoveAnswer @JvmOverloads constructor(
+    @SerialName("node_id") public val nodeId: String,
+    @SerialName("allow") public val allow: Boolean,
+)
+
+@Serializable
+public data class MoveComputer @JvmOverloads constructor(
+    @SerialName("node_id") public val nodeId: String,
+    @SerialName("name") public val name: String,
+)
+
+@Serializable
+public data class MoveStatus @JvmOverloads constructor(
+    /** The paired computers a move could come from */
+    @SerialName("computers") public val computers: List<MoveComputer>,
+    /** The last move to this computer since Toskar started */
+    @SerialName("here") public val here: MoveStatusHere? = null,
+    /** A paired computer that asked for what this one has */
+    @SerialName("away") public val away: MoveStatusAway? = null,
+    /** Where this computer's Toskar went, after it moved */
+    @SerialName("moved") public val moved: MoveStatusMoved? = null,
+    /** Toskar is about to start again */
+    @SerialName("restarting") public val restarting: Boolean? = null,
 )
 
 @Serializable
@@ -269,6 +303,8 @@ public data class ComfyWorkflow @JvmOverloads constructor(
     @SerialName("inputs") public val inputs: ComfyWorkflowInputs,
     @SerialName("nodes") public val nodes: Long,
     @SerialName("description") public val description: String? = null,
+    /** What new ones are made with it; absent when it runs only by name Known values: `pictures`, `clips`; others may be added. */
+    @SerialName("use_for") public val useFor: String? = null,
 )
 
 @Serializable
@@ -537,6 +573,309 @@ public data class Model @JvmOverloads constructor(
     @SerialName("languages") public val languages: List<ModelLanguages>? = null,
 )
 
+@Serializable
+public data class BenchmarkRequest @JvmOverloads constructor(
+    /** Also measure each model answering several requests at once (contract 1.167). With a sweep, no workload_ids means none, not all. */
+    @SerialName("sweep") public val sweep: BenchmarkRequestSweep? = null,
+    /** Also measure each model through one long chat (contract 1.180). As with a sweep, no workload_ids means none. */
+    @SerialName("session") public val session: BenchmarkRequestSession? = null,
+    /** Also measure each model with guessing ahead (speculative decoding) on and off (contract 1.181). As with a sweep, no workload_ids means none. */
+    @SerialName("guessing") public val guessing: Boolean? = null,
+    /** Also measure each model with less and less of it on the graphics card (contract 1.182). As with a sweep, no workload_ids means none. */
+    @SerialName("offload") public val offload: Boolean? = null,
+    /** Also measure what Toskar's tools, and a picture, add to a question (contract 1.183). As with a sweep, no workload_ids means none. */
+    @SerialName("extras") public val extras: Boolean? = null,
+    /** Also count how many questions with one right answer each model gets right (contract 1.219). As with a sweep, no workload_ids means none. */
+    @SerialName("answers") public val answers: Boolean? = null,
+    /** Also measure this computer and the paired ones that have the model, each alone and all together (contract 1.185). As with a sweep, no workload_ids means none. */
+    @SerialName("together") public val together: Boolean? = null,
+)
+
+/** One computer of a BenchmarkTogether (contract 1.185). */
+@Serializable
+public data class BenchmarkComputer @JvmOverloads constructor(
+    @SerialName("node_id") public val nodeId: String,
+    @SerialName("node_name") public val nodeName: String,
+    /** How many of the questions it answered */
+    @SerialName("answers") public val answers: Long,
+)
+
+/** How fast computers with the same model answer a pile of questions, each computer one at a time (contract 1.185). The questions are shared out; the model isn't split. */
+@Serializable
+public data class BenchmarkTogether @JvmOverloads constructor(
+    @SerialName("model_id") public val modelId: String,
+    @SerialName("answers") public val answers: Long,
+    /** How long all the answers took, reading the questions included */
+    @SerialName("seconds") public val seconds: Double,
+    /** All the answers' tokens over that time */
+    @SerialName("tok_per_sec") public val tokPerSec: Double,
+    /** This computer's setup, in the job's fingerprints. The paired ones ran the model with their own settings. */
+    @SerialName("fingerprint") public val fingerprint: String? = null,
+    /** One computer on its own, or all that answered together; empty when the model wasn't measured */
+    @SerialName("computers") public val computers: List<BenchmarkComputer>? = null,
+    /** Why there are no speeds: `no_others` (no paired computer that is on has the model), `load`, or `failed` */
+    @SerialName("reason") public val reason: String? = null,
+    @SerialName("error") public val error: String? = null,
+)
+
+/** How a model answers a question on its own, with tools, or with a picture (contract 1.183). */
+@Serializable
+public data class BenchmarkExtra @JvmOverloads constructor(
+    @SerialName("model_id") public val modelId: String,
+    /** The wait for the first answer's first word, with nothing of it read before */
+    @SerialName("wait_ms") public val waitMs: Double,
+    /** The wait after the chat's next message */
+    @SerialName("next_wait_ms") public val nextWaitMs: Double,
+    /** What the answers were written at */
+    @SerialName("tok_per_sec") public val tokPerSec: Double,
+    /** The setup it was measured with, in the job's fingerprints */
+    @SerialName("fingerprint") public val fingerprint: String? = null,
+    /** `plain`, `tools` (what a chat tells the model about Toskar's tools), or `picture`; empty when the model wasn't measured */
+    @SerialName("with") public val with: String? = null,
+    /** What the model read before its first answer */
+    @SerialName("prompt_tokens") public val promptTokens: Long? = null,
+    /** Why there are no speeds: `no_tools` (the model can't call tools), `no_pictures` (it can't see pictures), `window`, `load`, `failed`, or `short` */
+    @SerialName("reason") public val reason: String? = null,
+    @SerialName("error") public val error: String? = null,
+)
+
+/** How many questions with one right answer a model got right, without tools (contract 1.219). */
+@Serializable
+public data class BenchmarkAnswers @JvmOverloads constructor(
+    @SerialName("model_id") public val modelId: String,
+    @SerialName("right") public val right: Long,
+    /** How many it was asked; 0 when it wasn't measured */
+    @SerialName("of") public val of: Long,
+    /** How long all the answers took */
+    @SerialName("seconds") public val seconds: Double,
+    /** The setup it was measured with, in the job's fingerprints */
+    @SerialName("fingerprint") public val fingerprint: String? = null,
+    @SerialName("kinds") public val kinds: List<BenchmarkAnswerKind>? = null,
+    @SerialName("wrong") public val wrong: List<BenchmarkWrongAnswer>? = null,
+    /** Why there is no count: `load` or `failed` */
+    @SerialName("reason") public val reason: String? = null,
+    @SerialName("error") public val error: String? = null,
+)
+
+/** The count for one kind of question (contract 1.219). */
+@Serializable
+public data class BenchmarkAnswerKind @JvmOverloads constructor(
+    /** `math`, `logic`, `multihop` (putting facts together), or `trick` */
+    @SerialName("kind") public val kind: String,
+    @SerialName("right") public val right: Long,
+    @SerialName("of") public val of: Long,
+)
+
+/** A question a model got wrong (contract 1.219). */
+@Serializable
+public data class BenchmarkWrongAnswer @JvmOverloads constructor(
+    @SerialName("question") public val question: String,
+    /** Its final answer; empty when it never got to one */
+    @SerialName("answer") public val answer: String,
+    /** The right answer */
+    @SerialName("solution") public val solution: String,
+)
+
+/** A model's speed with part of it on the graphics card and the rest on the processor (contract 1.182). */
+@Serializable
+public data class BenchmarkOffload @JvmOverloads constructor(
+    @SerialName("model_id") public val modelId: String,
+    /** Layers on the card: as many as fit in the first result, none in the last */
+    @SerialName("layers") public val layers: Long,
+    /** What answers were written at */
+    @SerialName("tok_per_sec") public val tokPerSec: Double,
+    /** What prompts were read at */
+    @SerialName("prompt_tok_per_sec") public val promptTokPerSec: Double,
+    /** The wait for the first word */
+    @SerialName("wait_ms") public val waitMs: Double,
+    /** The setup it was measured with, in the job's fingerprints */
+    @SerialName("fingerprint") public val fingerprint: String? = null,
+    /** Layers the model has */
+    @SerialName("layers_total") public val layersTotal: Long? = null,
+    /** What it takes on the card, when the runtime says */
+    @SerialName("gpu_memory_bytes") public val gpuMemoryBytes: Long? = null,
+    /** Why there are no speeds: `no_card` (the model doesn't run on a graphics card here, or can't be split), `window`, `load`, `failed`, or `short` */
+    @SerialName("reason") public val reason: String? = null,
+    @SerialName("error") public val error: String? = null,
+)
+
+/** A model's speed at one kind of writing, with guessing ahead on or off (contract 1.181). */
+@Serializable
+public data class BenchmarkGuess @JvmOverloads constructor(
+    @SerialName("model_id") public val modelId: String,
+    /** Whether it guessed ahead */
+    @SerialName("guessing") public val guessing: Boolean,
+    /** What the answers were written at */
+    @SerialName("tok_per_sec") public val tokPerSec: Double,
+    /** The setup it was measured with, in the job's fingerprints */
+    @SerialName("fingerprint") public val fingerprint: String? = null,
+    /** `new_text`, `edit_text` (a pasted letter, corrected), or `edit_code` (pasted code, changed); empty when the model wasn't measured */
+    @SerialName("task") public val task: String? = null,
+    /** What it guessed with: `draft` (a small second model), `mtp` (the model's own prediction head), or `chat` (text already in the chat) */
+    @SerialName("with") public val with: String? = null,
+    /** Tokens it guessed */
+    @SerialName("draft_tokens") public val draftTokens: Long? = null,
+    /** Guessed tokens it kept */
+    @SerialName("draft_accepted") public val draftAccepted: Long? = null,
+    /** Why there is no speed: `no_guessing` (the model doesn't guess ahead here), `window`, `load`, `failed`, or `short` */
+    @SerialName("reason") public val reason: String? = null,
+    @SerialName("error") public val error: String? = null,
+)
+
+/** One conversation that grows message by message (contract 1.180). */
+@Serializable
+public data class BenchmarkSession @JvmOverloads constructor(
+    /** Messages the person sends; 24 when left out */
+    @SerialName("turns") public val turns: Long? = null,
+)
+
+/** Exactly what sharing one model's benchmark sends, besides a random rating ID: numbers and fixed words, never what was asked or answered (contract 1.194, #964). */
+@Serializable
+public data class BenchmarkSends @JvmOverloads constructor(
+    @SerialName("destination") public val destination: String,
+    /** Which model a rating is about. Ratings of different formats, quantizations, runtimes, or backends are never combined. */
+    @SerialName("model") public val model: BenchmarkSendsModel,
+    /** A computer's class: never a name, serial, or address. */
+    @SerialName("hardware") public val hardware: BenchmarkSendsHardware,
+    @SerialName("results") public val results: List<BenchmarkSendsResults>,
+    @SerialName("runtime_version") public val runtimeVersion: String? = null,
+    /** The model file's public checksum */
+    @SerialName("file_sha256") public val fileSha256: String? = null,
+    @SerialName("app_version") public val appVersion: String? = null,
+)
+
+/** What sharing a benchmark would send for one of its models, and whether that was done (contract 1.194). */
+@Serializable
+public data class BenchmarkShare @JvmOverloads constructor(
+    @SerialName("model_id") public val modelId: String,
+    @SerialName("model_name") public val modelName: String,
+    /** False when its speeds can't be compared with others'; reason says why */
+    @SerialName("shareable") public val shareable: Boolean,
+    @SerialName("reason") public val reason: String? = null,
+    @SerialName("sends") public val sends: BenchmarkSends? = null,
+    /** When exactly these results were shared */
+    @SerialName("shared_at") public val sharedAt: Instant? = null,
+)
+
+/** A benchmark the community has from this computer (contract 1.194). */
+@Serializable
+public data class SharedBenchmark @JvmOverloads constructor(
+    @SerialName("model_id") public val modelId: String,
+    @SerialName("model_name") public val modelName: String,
+    @SerialName("sent") public val sent: BenchmarkSends,
+    @SerialName("shared_at") public val sharedAt: Instant,
+)
+
+/** One message of a long chat (contract 1.180). */
+@Serializable
+public data class BenchmarkTurn @JvmOverloads constructor(
+    @SerialName("model_id") public val modelId: String,
+    /** The message's place in the chat, from 1 */
+    @SerialName("turn") public val turn: Long,
+    /** The whole chat so far */
+    @SerialName("prompt_tokens") public val promptTokens: Long,
+    /** What the answer was written at */
+    @SerialName("tok_per_sec") public val tokPerSec: Double,
+    /** The wait for its first word */
+    @SerialName("wait_ms") public val waitMs: Double,
+    /** The setup it was measured with, in the job's fingerprints */
+    @SerialName("fingerprint") public val fingerprint: String? = null,
+    /** How many of them the model remembered instead of reading again, when the runtime says */
+    @SerialName("cached_tokens") public val cachedTokens: Long? = null,
+    /** Why there are no speeds: `window`, `load`, `failed`, or `short` */
+    @SerialName("reason") public val reason: String? = null,
+    @SerialName("error") public val error: String? = null,
+)
+
+/** Measures every number of requests at once with every prompt length (contract 1.167). */
+@Serializable
+public data class BenchmarkSweep @JvmOverloads constructor(
+    /** Requests at once: 1, 2, 4, and 8 when empty. */
+    @SerialName("concurrency") public val concurrency: List<Long>? = null,
+    /** About how long each prompt is: 512, 4096, and 16384 when empty. */
+    @SerialName("prompt_tokens") public val promptTokens: List<Long>? = null,
+)
+
+/** A model's speed with a number of requests at once and a prompt length (contract 1.167). Only the time when as many requests as the model takes at once are being written counts. */
+@Serializable
+public data class BenchmarkPoint @JvmOverloads constructor(
+    @SerialName("model_id") public val modelId: String,
+    /** The length asked for */
+    @SerialName("prompt_tokens") public val promptTokens: Long,
+    @SerialName("concurrency") public val concurrency: Long,
+    /** What all requests together were written at */
+    @SerialName("tok_per_sec") public val tokPerSec: Double,
+    /** What each request was written at */
+    @SerialName("user_tok_per_sec") public val userTokPerSec: Double,
+    /** What all prompts together were read at */
+    @SerialName("prompt_tok_per_sec") public val promptTokPerSec: Double,
+    /** The usual wait for the first word */
+    @SerialName("wait_ms") public val waitMs: Double,
+    /** The setup it was measured with, in the job's fingerprints. Points with different ones aren't comparable. */
+    @SerialName("fingerprint") public val fingerprint: String? = null,
+    /** The length the model counted */
+    @SerialName("measured_prompt_tokens") public val measuredPromptTokens: Long? = null,
+    /** Requests the model took at once; more wait their turn */
+    @SerialName("slots") public val slots: Long? = null,
+    @SerialName("requests") public val requests: Long? = null,
+    /** What the graphics cards drew on average, idle draw included (contract 1.184); left out when none says */
+    @SerialName("card_watts") public val cardWatts: Double? = null,
+    /** The energy the graphics cards took for each token written, reading the prompts included (contract 1.184) */
+    @SerialName("card_joules_per_token") public val cardJoulesPerToken: Double? = null,
+    /** All the memory the model took, on the graphics card and beside it, when its runtime says (contract 1.197) */
+    @SerialName("memory_bytes") public val memoryBytes: Long? = null,
+    /** Why there are no speeds: `window` (longer than the model's window), `load` (it didn't start with room for this), `failed` (a request failed), or `short` (the answers didn't overlap). */
+    @SerialName("reason") public val reason: String? = null,
+    @SerialName("error") public val error: String? = null,
+)
+
+/** The setup a speed was measured with (contract 1.167). Two results compare only when their ids are the same. */
+@Serializable
+public data class BenchmarkFingerprint @JvmOverloads constructor(
+    @SerialName("id") public val id: String,
+    @SerialName("model_id") public val modelId: String,
+    @SerialName("model_sha256") public val modelSha256: String? = null,
+    @SerialName("model_bytes") public val modelBytes: Long? = null,
+    @SerialName("quantization") public val quantization: String? = null,
+    @SerialName("toskar_version") public val toskarVersion: String? = null,
+    @SerialName("runtime") public val runtime: String? = null,
+    @SerialName("runtime_version") public val runtimeVersion: String? = null,
+    @SerialName("backend") public val backend: String? = null,
+    @SerialName("devices") public val devices: List<String>? = null,
+    @SerialName("layers_offloaded") public val layersOffloaded: Long? = null,
+    @SerialName("layers_total") public val layersTotal: Long? = null,
+    /** The chat window of each slot */
+    @SerialName("window") public val window: Long? = null,
+    @SerialName("slots") public val slots: Long? = null,
+    /** `off` when the model doesn't guess ahead, `draft` or `mtp` when a second model or its own prediction head guesses, or empty when it guesses from the chat alone */
+    @SerialName("speculation") public val speculation: String? = null,
+    @SerialName("adapters") public val adapters: List<String>? = null,
+    @SerialName("os") public val os: String? = null,
+    @SerialName("arch") public val arch: String? = null,
+    @SerialName("processor") public val processor: String? = null,
+    @SerialName("memory_bytes") public val memoryBytes: Long? = null,
+)
+
+@Serializable
+public data class BenchmarkJob @JvmOverloads constructor(
+    /** The sweep's results (contract 1.167) */
+    @SerialName("points") public val points: List<BenchmarkPoint>? = null,
+    /** The long chat's results, in order (contract 1.180). A chat that would pass the model's window has fewer than asked for. */
+    @SerialName("turns") public val turns: List<BenchmarkTurn>? = null,
+    /** The speeds with guessing ahead on and off (contract 1.181) */
+    @SerialName("guesses") public val guesses: List<BenchmarkGuess>? = null,
+    /** The speeds with less and less of a model on the graphics card, most first (contract 1.182) */
+    @SerialName("offloads") public val offloads: List<BenchmarkOffload>? = null,
+    /** The speeds with tools and pictures (contract 1.183) */
+    @SerialName("extras") public val extras: List<BenchmarkExtra>? = null,
+    /** How many questions each model got right (contract 1.219) */
+    @SerialName("answers") public val answers: List<BenchmarkAnswers>? = null,
+    /** The speeds of each computer alone, and of all together (contract 1.185) */
+    @SerialName("together") public val together: List<BenchmarkTogether>? = null,
+    /** The setups its points and samples were measured with, by id (contract 1.167) */
+    @SerialName("fingerprints") public val fingerprints: Map<String, BenchmarkFingerprint>? = null,
+)
+
 /** The folders in a folder on this computer (#1581). */
 @Serializable
 public data class FolderList @JvmOverloads constructor(
@@ -556,6 +895,25 @@ public data class ChatShare @JvmOverloads constructor(
     /** Where it opens on this computer, such as /s/<token> */
     @SerialName("path") public val path: String? = null,
     @SerialName("created_at") public val createdAt: Instant? = null,
+    /** When the link stops by itself (contract 1.221); missing on one that lasts until it's switched off */
+    @SerialName("expires_at") public val expiresAt: Instant? = null,
+    /** The link others on the network open, such as http://192.168.1.20:7331/s/<token> */
+    @SerialName("url") public val url: String? = null,
+    /** False while this computer answers only itself, so the link opens nowhere else yet */
+    @SerialName("reachable") public val reachable: Boolean? = null,
+)
+
+/** A chat that is shared now (#1824, contract 1.221). */
+@Serializable
+public data class SharedChatLink @JvmOverloads constructor(
+    @SerialName("conversation_id") public val conversationId: String,
+    @SerialName("title") public val title: String,
+    @SerialName("token") public val token: String? = null,
+    /** Where it opens on this computer, such as /s/<token> */
+    @SerialName("path") public val path: String? = null,
+    @SerialName("created_at") public val createdAt: Instant? = null,
+    /** When the link stops by itself (contract 1.221); missing on one that lasts until it's switched off */
+    @SerialName("expires_at") public val expiresAt: Instant? = null,
     /** The link others on the network open, such as http://192.168.1.20:7331/s/<token> */
     @SerialName("url") public val url: String? = null,
     /** False while this computer answers only itself, so the link opens nowhere else yet */
@@ -619,6 +977,55 @@ public data class InstallFromURLRequest @JvmOverloads constructor(
     @SerialName("variant") public val variant: String? = null,
     @SerialName("tags") public val tags: List<String>? = null,
     @SerialName("node_id") public val nodeId: String? = null,
+)
+
+/** What a chat's browser shows (contract 1.177, */
+@Serializable
+public data class BrowserView @JvmOverloads constructor(
+    @SerialName("open") public val open: Boolean,
+    /** Grows with each change */
+    @SerialName("version") public val version: Long,
+    /** The person has the page and Toskar waits */
+    @SerialName("taken_over") public val takenOver: Boolean,
+    @SerialName("url") public val url: String? = null,
+    @SerialName("title") public val title: String? = null,
+    /** What Toskar is doing there; left out between steps Known values: `opening`, `clicking`, `typing`, `reading`; others may be added. */
+    @SerialName("doing") public val doing: String? = null,
+    /** What it does it to: a site, or a button's text */
+    @SerialName("target") public val target: String? = null,
+    /** What Toskar asks the person to take over for */
+    @SerialName("asked") public val asked: String? = null,
+    /** A JPEG picture of the page, when it's newer than after */
+    @SerialName("frame") public val frame: String? = null,
+    /** The page's width, which clicks are measured in */
+    @SerialName("width") public val width: Double? = null,
+    @SerialName("height") public val height: Double? = null,
+)
+
+/** One thing a person did on a page they took over (contract 1.177). */
+@Serializable
+public data class BrowserInput @JvmOverloads constructor(
+    /** Known values: `move`, `down`, `up`, `wheel`, `keydown`, `keyup`, `text`, `back`, `reload`; others may be added. */
+    @SerialName("type") public val type: String,
+    @SerialName("x") public val x: Double? = null,
+    @SerialName("y") public val y: Double? = null,
+    /** Known values: `left`, `middle`, `right`; others may be added. */
+    @SerialName("button") public val button: String? = null,
+    @SerialName("clicks") public val clicks: Long? = null,
+    @SerialName("dx") public val dx: Double? = null,
+    @SerialName("dy") public val dy: Double? = null,
+    @SerialName("key") public val key: String? = null,
+    @SerialName("code") public val code: String? = null,
+    @SerialName("key_code") public val keyCode: Long? = null,
+    /** What a key types */
+    @SerialName("text") public val text: String? = null,
+    /** Alt 1, Ctrl 2, Meta 4, and Shift 8, added up */
+    @SerialName("modifiers") public val modifiers: Long? = null,
+)
+
+@Serializable
+public data class BrowserInputRequest @JvmOverloads constructor(
+    @SerialName("events") public val events: List<BrowserInput>,
 )
 
 @Serializable
@@ -690,7 +1097,7 @@ public data class Artifact @JvmOverloads constructor(
     @SerialName("details") public val details: JsonObject? = null,
 )
 
-/** Related chats kept together with what they share: instructions, files, a folder on the Toskar computer, a default profile and model, and a memory of their own (contract 1.87, #1136). It belongs to the person who made it. */
+/** Related chats kept together with what they share: instructions, files, a folder on the Toskar computer, a default profile and model, and a memory of their own (contract 1.87, #1136). It belongs to the person who made it, who may share it (#1364). */
 @Serializable
 public data class Project @JvmOverloads constructor(
     @SerialName("id") public val id: String,
@@ -712,6 +1119,69 @@ public data class Project @JvmOverloads constructor(
     @SerialName("folder") public val folder: String? = null,
     @SerialName("profile_id") public val profileId: String? = null,
     @SerialName("model_id") public val modelId: String? = null,
+    /** What someone else's project is shared with the caller for; left out for their own (contract 1.174, #1364). Known values: `view`, `chat`; others may be added. */
+    @SerialName("access") public val access: String? = null,
+    /** Who made a project shared with the caller. */
+    @SerialName("owner_name") public val ownerName: String? = null,
+    /** Who the project is shared with. Everyone in a shared project reads all its chats. */
+    @SerialName("members") public val members: List<ProjectMember>? = null,
+)
+
+/** A list every Member can read and change (contract 1.175, #1364). */
+@Serializable
+public data class SharedList @JvmOverloads constructor(
+    @SerialName("id") public val id: String,
+    @SerialName("name") public val name: String,
+    /** The built-in shopping list, which clients name in the App language and which can't be deleted. */
+    @SerialName("shopping") public val shopping: Boolean,
+    /** True for the person who made it, and for an Admin. */
+    @SerialName("can_delete") public val canDelete: Boolean,
+    /** Items still to do first, then what was checked off. */
+    @SerialName("items") public val items: List<SharedListItem>,
+    @SerialName("created_at") public val createdAt: Instant,
+)
+
+/** One thing on a shared list. */
+@Serializable
+public data class SharedListItem @JvmOverloads constructor(
+    @SerialName("id") public val id: String,
+    @SerialName("text") public val text: String,
+    @SerialName("done") public val done: Boolean,
+    /** The person's name, empty for someone who is no longer on this Toskar. */
+    @SerialName("added_by") public val addedBy: String,
+    /** Who checked it off. */
+    @SerialName("done_by") public val doneBy: String,
+    @SerialName("created_at") public val createdAt: Instant,
+    @SerialName("updated_at") public val updatedAt: Instant,
+)
+
+/** One person a project is shared with (contract 1.174, */
+@Serializable
+public data class ProjectMember @JvmOverloads constructor(
+    @SerialName("person_id") public val personId: String,
+    @SerialName("name") public val name: String,
+    /** `view`, or `chat` for viewing and chatting; empty for someone it could be shared with and isn't. */
+    @SerialName("access") public val access: String,
+)
+
+/** One chat in a project, whoever's it is (contract 1.174). */
+@Serializable
+public data class ProjectChat @JvmOverloads constructor(
+    @SerialName("id") public val id: String,
+    @SerialName("title") public val title: String,
+    @SerialName("person_name") public val personName: String,
+    /** The caller's own chat */
+    @SerialName("mine") public val mine: Boolean,
+    @SerialName("updated_at") public val updatedAt: Instant,
+)
+
+/** A chat in a project, to read (contract 1.174). */
+@Serializable
+public data class ProjectChatView @JvmOverloads constructor(
+    @SerialName("title") public val title: String,
+    @SerialName("person_name") public val personName: String,
+    @SerialName("mine") public val mine: Boolean,
+    @SerialName("messages") public val messages: List<SharedMessage>,
 )
 
 /** A project's fields; one left out stays as it is. */
@@ -849,7 +1319,7 @@ public data class ToolAccess @JvmOverloads constructor(
 
 @Serializable
 public data class ToolAccessInput @JvmOverloads constructor(
-    /** webapi:<id> or mcp:<id> */
+    /** webapi:<id>, mcp:<id> or knowledge:<id> */
     @SerialName("source") public val source: String,
     /** Known values: `everyone`, `admins`, `chosen`; others may be added. */
     @SerialName("who") public val who: String,
@@ -1003,6 +1473,21 @@ public data class MemoryLearning @JvmOverloads constructor(
 )
 
 @Serializable
+public data class LearnedServices @JvmOverloads constructor(
+    @SerialName("services") public val services: List<LearnedService>,
+)
+
+/** A connected service and the words in the person's messages that go with it (#192). Their messages aren't kept for this. */
+@Serializable
+public data class LearnedService @JvmOverloads constructor(
+    /** The service's id, the start of its tools' ids */
+    @SerialName("service") public val service: String,
+    @SerialName("name") public val name: String,
+    @SerialName("words") public val words: List<LearnedServiceWords>,
+    @SerialName("used_at") public val usedAt: Instant,
+)
+
+@Serializable
 public data class MemoryRestored @JvmOverloads constructor(
     @SerialName("undone") public val undone: Long,
 )
@@ -1043,6 +1528,8 @@ public data class Memory @JvmOverloads constructor(
     @SerialName("language") public val language: String? = null,
     /** The project the memory belongs to, learned in one of its chats, or "" for the person's own memory (#1136). */
     @SerialName("project_id") public val projectId: String? = null,
+    /** A memory for everyone, which Admins write and every Member's chats use (#1364, contract 1.173). */
+    @SerialName("everyone") public val everyone: Boolean? = null,
 )
 
 /** One connected knowledge source. */
@@ -1180,6 +1667,8 @@ public data class AutomationInput @JvmOverloads constructor(
     @SerialName("cameras") public val cameras: List<AutomationInputCameras>? = null,
     /** Speaks each run's answer through a camera's speaker (#667, contract 1.110), such as a Reolink doorbell's, read by this computer's voice. The run is told its answer is spoken and answers NOTHING when nobody is there, and then nothing is said. Only an Admin or the Owner sets it. On update, one with no connector stops speaking. */
     @SerialName("say") public val say: AutomationInputSay? = null,
+    /** Tells about animals its one camera sees (#1508, contract 1.165). Needs a device trigger, the camera's motion: each change starts a look by a model on this computer, and only an animal in animals starts a run, with its picture. animals are bear, moose, mountain_lion, wolf, boar, deer, coyote, fox, raccoon, dog and cat, or any alone; an empty list is bear, moose and deer. Only an Admin or the Owner sets it. */
+    @SerialName("alert") public val alert: AutomationInputAlert? = null,
     /** Calls the automation may make on its own (#586), such as Home Assistant's light.turn_on on light.porch. A call that matches one runs without asking, even in a run a trigger started; other calls that change things are skipped. Each argument listed must equal the call's, ignoring case; a Home Assistant action names its service and entity_id. At most 20. On update, an empty list removes them. */
     @SerialName("actions") public val actions: List<AutomationInputActions>? = null,
 )
@@ -1215,6 +1704,8 @@ public data class Automation @JvmOverloads constructor(
     @SerialName("cameras") public val cameras: List<AutomationCameras>? = null,
     /** Speaks each run's answer through a camera's speaker (#667, contract 1.110), such as a Reolink doorbell's, read by this computer's voice. The run is told its answer is spoken and answers NOTHING when nobody is there, and then nothing is said. Only an Admin or the Owner sets it. On update, one with no connector stops speaking. */
     @SerialName("say") public val say: AutomationSay? = null,
+    /** Tells about animals its one camera sees (#1508, contract 1.165). Needs a device trigger, the camera's motion: each change starts a look by a model on this computer, and only an animal in animals starts a run, with its picture. animals are bear, moose, mountain_lion, wolf, boar, deer, coyote, fox, raccoon, dog and cat, or any alone; an empty list is bear, moose and deer. Only an Admin or the Owner sets it. */
+    @SerialName("alert") public val alert: AutomationAlert? = null,
     /** Calls the automation may make on its own (#586), such as Home Assistant's light.turn_on on light.porch. A call that matches one runs without asking, even in a run a trigger started; other calls that change things are skipped. Each argument listed must equal the call's, ignoring case; a Home Assistant action names its service and entity_id. At most 20. On update, an empty list removes them. */
     @SerialName("actions") public val actions: List<AutomationActions>? = null,
     /** When the trigger last checked and found nothing new */
@@ -1230,6 +1721,10 @@ public data class Automation @JvmOverloads constructor(
     /** The last error's stable code (#588, contract 1.36), with its values in last_error_details. */
     @SerialName("last_error_code") public val lastErrorCode: String? = null,
     @SerialName("last_error_details") public val lastErrorDetails: JsonObject? = null,
+    /** Why nothing can start it now, such as its plugin being turned off (#587, contract 1.212). */
+    @SerialName("trigger_error") public val triggerError: String? = null,
+    @SerialName("trigger_error_code") public val triggerErrorCode: String? = null,
+    @SerialName("trigger_error_details") public val triggerErrorDetails: JsonObject? = null,
     /** `last_status` and LastResult summarize the newest occurrence. List fills them. */
     @SerialName("last_status") public val lastStatus: String? = null,
     @SerialName("last_result") public val lastResult: String? = null,
@@ -1628,6 +2123,8 @@ public data class Event @JvmOverloads constructor(
     @SerialName("contract") public val contract: String,
     @SerialName("task_id") public val taskId: String? = null,
     @SerialName("node_id") public val nodeId: String? = null,
+    /** The HTTP request the event came from: the same as that answer's X-Request-Id header and request_id in daemon.log (contract 1.199) */
+    @SerialName("request_id") public val requestId: String? = null,
     @SerialName("payload") public val payload: JsonObject? = null,
 )
 
@@ -1784,6 +2281,10 @@ public data class MessageMeta @JvmOverloads constructor(
     @SerialName("deliberation") public val deliberation: MessageMetaDeliberation? = null,
     /** How long a reasoning model thought before it answered, and what it thought (#701, contract 1.43). */
     @SerialName("reasoning") public val reasoning: MessageMetaReasoning? = null,
+    /** What plugins and tool sources show for their tools' answers, to open with GET /api/v1/conversations/{id}/pages/{page} (#587, contract 1.216). */
+    @SerialName("pages") public val pages: List<MessageMetaPages>? = null,
+    /** Marks a question and answer about the person's private notes (#453, contract 1.188). A chat keeps which they were, never what they say; the question's words aren't kept either. */
+    @SerialName("private") public val private: MessageMetaPrivate? = null,
 )
 
 /** A source an answer drew on. The product renders citations; the model is not asked to invent citation syntax. */
@@ -1922,6 +2423,29 @@ public data class ModelWarmRequest @JvmOverloads constructor(
 public data class ModelWarmResponse @JvmOverloads constructor(
     @SerialName("status") public val status: String,
     @SerialName("model_id") public val modelId: String? = null,
+)
+
+@Serializable
+public data class AccessRecordPage @JvmOverloads constructor(
+    @SerialName("on") public val on: Boolean,
+    @SerialName("keep_days") public val keepDays: Long,
+    @SerialName("entries") public val entries: List<AccessEntry>,
+    @SerialName("by") public val by: String? = null,
+    @SerialName("at") public val at: Instant? = null,
+    @SerialName("next") public val next: Long? = null,
+)
+
+@Serializable
+public data class AccessEntry @JvmOverloads constructor(
+    @SerialName("id") public val id: Long,
+    @SerialName("at") public val at: Instant,
+    @SerialName("action") public val action: String,
+    @SerialName("person_id") public val personId: String? = null,
+    @SerialName("person") public val person: String? = null,
+    /** session, api_key, or this_computer */
+    @SerialName("via") public val via: String? = null,
+    @SerialName("address") public val address: String? = null,
+    @SerialName("target") public val target: String? = null,
 )
 
 /** One time data left this computer. */
@@ -2104,6 +2628,8 @@ public data class QualityResult @JvmOverloads constructor(
     @SerialName("submitted_by") public val submittedBy: String? = null,
     /** Where the run can be read */
     @SerialName("source") public val source: String? = null,
+    /** How many cases it passed of each thing the Quality and Reasoning sets ask for: lookup, direct, memory, making, honest, math, logic, multihop, and trick. Rows from before have none (contract 1.220) */
+    @SerialName("areas") public val areas: Map<String, QualityResultAreasValue>? = null,
     @SerialName("seconds_per_question") public val secondsPerQuestion: Double? = null,
     /** How the model ran on that computer. A row that says no has no scores (contract 1.82) Known values: `full`, `partial`, `cpu`, `no`; others may be added. */
     @SerialName("runs") public val runs: String? = null,
@@ -2147,6 +2673,8 @@ public data class StoreModel @JvmOverloads constructor(
     @SerialName("filename") public val filename: String,
     @SerialName("source_url") public val sourceUrl: String,
     @SerialName("summary") public val summary: String? = null,
+    /** Mlx for a model in Apple's MLX format, whose SourceURL is its repository's page (#1709, contract 1.201); empty for a GGUF file. */
+    @SerialName("format") public val format: String? = null,
     @SerialName("size_bytes") public val sizeBytes: Long? = null,
     @SerialName("parameters") public val parameters: String? = null,
     @SerialName("variant") public val variant: String? = null,
@@ -2168,7 +2696,7 @@ public data class StoreModel @JvmOverloads constructor(
     @SerialName("installed") public val installed: Boolean? = null,
 )
 
-/** A Hugging Face browse-all hit (GGUF filtered). */
+/** A Hugging Face browse-all hit, a GGUF file or, on a Mac that runs them, a model in Apple's MLX format (#1709). */
 @Serializable
 public data class BrowseModel @JvmOverloads constructor(
     @SerialName("id") public val id: String,
@@ -2177,6 +2705,8 @@ public data class BrowseModel @JvmOverloads constructor(
     @SerialName("filename") public val filename: String,
     @SerialName("source_url") public val sourceUrl: String,
     @SerialName("summary") public val summary: String? = null,
+    /** Mlx for a model in Apple's MLX format, whose SourceURL is its repository's page (#1709, contract 1.201); empty for a GGUF file. */
+    @SerialName("format") public val format: String? = null,
     @SerialName("size_bytes") public val sizeBytes: Long? = null,
     @SerialName("parameters") public val parameters: String? = null,
     @SerialName("variant") public val variant: String? = null,
@@ -2189,6 +2719,8 @@ public data class BrowseModel @JvmOverloads constructor(
 public data class URLPreview @JvmOverloads constructor(
     @SerialName("model_id") public val modelId: String,
     @SerialName("filename") public val filename: String,
+    /** Gguf, or mlx for a model in Apple's MLX format, whose Filename is its repository's name (#1709, contract 1.201). */
+    @SerialName("format") public val format: String,
     /** The model file's size, and ProjectorBytes its vision projector's, both from the repository; 0 when it didn't say. */
     @SerialName("size_bytes") public val sizeBytes: Long? = null,
     @SerialName("projector_bytes") public val projectorBytes: Long? = null,
@@ -2201,16 +2733,20 @@ public data class URLPreview @JvmOverloads constructor(
     @SerialName("elsewhere") public val elsewhere: List<FoundModel>? = null,
 )
 
-/** A GGUF model another local AI app already downloaded on this computer, which can be added without downloading it again (#467). */
+/** A model another local AI app already downloaded on this computer, which can be added without downloading it again (#467). */
 @Serializable
 public data class FoundModel @JvmOverloads constructor(
-    /** Lmstudio, ollama, llamacpp, or gpt4all; toskar is a file put in Toskar's own models folder by hand (#763). */
+    /** Lmstudio, ollama, llamacpp, gpt4all, or huggingface, whose cache mlx-lm downloads to; toskar is a file put in Toskar's own models folder by hand (#763). */
     @SerialName("app") public val app: String,
-    /** The file; an Ollama model is its blob, named by digest. */
+    /** Gguf, or mlx for a model in Apple's format (#72, contract 1.169). */
+    @SerialName("format") public val format: String,
+    /** The file, or an MLX model's folder; an Ollama model is its blob, named by digest. */
     @SerialName("path") public val path: String,
     /** What the app calls it (Ollama's model:tag), or the header's name, or the file's. */
     @SerialName("name") public val name: String,
     @SerialName("size_bytes") public val sizeBytes: Long,
+    /** Why the model can't run on this computer, as an error code: MLX_NEEDS_MAC, MLX_ARCHITECTURE, or MLX_SANDBOXED (contract 1.169). Missing when it can. */
+    @SerialName("unsupported") public val unsupported: String? = null,
     @SerialName("architecture") public val architecture: String? = null,
     @SerialName("parameters") public val parameters: String? = null,
     @SerialName("quantization") public val quantization: String? = null,
@@ -2382,6 +2918,8 @@ public data class AutomationDetail @JvmOverloads constructor(
     @SerialName("cameras") public val cameras: List<AutomationDetailCameras>? = null,
     /** Speaks each run's answer through a camera's speaker (#667, contract 1.110), such as a Reolink doorbell's, read by this computer's voice. The run is told its answer is spoken and answers NOTHING when nobody is there, and then nothing is said. Only an Admin or the Owner sets it. On update, one with no connector stops speaking. */
     @SerialName("say") public val say: AutomationDetailSay? = null,
+    /** Tells about animals its one camera sees (#1508, contract 1.165). Needs a device trigger, the camera's motion: each change starts a look by a model on this computer, and only an animal in animals starts a run, with its picture. animals are bear, moose, mountain_lion, wolf, boar, deer, coyote, fox, raccoon, dog and cat, or any alone; an empty list is bear, moose and deer. Only an Admin or the Owner sets it. */
+    @SerialName("alert") public val alert: AutomationDetailAlert? = null,
     /** Calls the automation may make on its own (#586), such as Home Assistant's light.turn_on on light.porch. A call that matches one runs without asking, even in a run a trigger started; other calls that change things are skipped. Each argument listed must equal the call's, ignoring case; a Home Assistant action names its service and entity_id. At most 20. On update, an empty list removes them. */
     @SerialName("actions") public val actions: List<AutomationDetailActions>? = null,
     @SerialName("last_checked_at") public val lastCheckedAt: Instant? = null,
@@ -2395,9 +2933,193 @@ public data class AutomationDetail @JvmOverloads constructor(
     /** `last_error_code` and LastErrorDetails are its stable code and values (#588). */
     @SerialName("last_error_code") public val lastErrorCode: String? = null,
     @SerialName("last_error_details") public val lastErrorDetails: JsonObject? = null,
+    /** Why nothing can start it now, such as its plugin being turned off (#587, contract 1.212). */
+    @SerialName("trigger_error") public val triggerError: String? = null,
+    @SerialName("trigger_error_code") public val triggerErrorCode: String? = null,
+    @SerialName("trigger_error_details") public val triggerErrorDetails: JsonObject? = null,
     /** `last_status` and LastResult summarize the newest occurrence. List fills them. */
     @SerialName("last_status") public val lastStatus: String? = null,
     @SerialName("last_result") public val lastResult: String? = null,
+)
+
+/** What Toskar did over a range of days (#344, contract 1.187). */
+@Serializable
+public data class Dashboard @JvmOverloads constructor(
+    /** Known values: `today`, `7d`, `30d`, `90d`; others may be added. */
+    @SerialName("range") public val range: String,
+    @SerialName("from") public val from: String,
+    @SerialName("to") public val to: String,
+    @SerialName("totals") public val totals: DashboardTotals,
+    @SerialName("days") public val days: List<DashboardDay>,
+    @SerialName("models") public val models: List<DashboardModel>,
+    @SerialName("apps") public val apps: List<DashboardApp>,
+    @SerialName("automations") public val automations: DashboardAutomations,
+    @SerialName("before") public val before: DashboardTotals? = null,
+)
+
+/** Counts over some days. online are the requests that sent something off the person's own computers, and external those a server outside Toskar answered. The averages are absent when nothing was measured. */
+@Serializable
+public data class DashboardTotals @JvmOverloads constructor(
+    @SerialName("requests") public val requests: Long,
+    @SerialName("failed") public val failed: Long,
+    @SerialName("online") public val online: Long,
+    @SerialName("external") public val external: Long,
+    @SerialName("completion_tokens") public val completionTokens: Long,
+    @SerialName("tok_per_sec") public val tokPerSec: Double? = null,
+    @SerialName("first_token_ms") public val firstTokenMs: Double? = null,
+)
+
+/** One day's requests, by where they came from. */
+@Serializable
+public data class DashboardDay @JvmOverloads constructor(
+    @SerialName("day") public val day: String,
+    @SerialName("chat") public val chat: Long,
+    @SerialName("automations") public val automations: Long,
+    @SerialName("apps") public val apps: Long,
+    @SerialName("portals") public val portals: Long,
+    @SerialName("completion_tokens") public val completionTokens: Long,
+    @SerialName("tok_per_sec") public val tokPerSec: Double? = null,
+    @SerialName("first_token_ms") public val firstTokenMs: Double? = null,
+)
+
+/** How much a model was used. */
+@Serializable
+public data class DashboardModel @JvmOverloads constructor(
+    @SerialName("id") public val id: String,
+    @SerialName("name") public val name: String,
+    @SerialName("requests") public val requests: Long,
+    @SerialName("completion_tokens") public val completionTokens: Long,
+    @SerialName("tok_per_sec") public val tokPerSec: Double? = null,
+)
+
+/** How much an API key asked. name is absent for a key that is gone. */
+@Serializable
+public data class DashboardApp @JvmOverloads constructor(
+    @SerialName("id") public val id: String,
+    @SerialName("requests") public val requests: Long,
+    @SerialName("name") public val name: String? = null,
+)
+
+/** Everyone's automation runs in the range, and the asking person's own automations that run next or whose last run failed. */
+@Serializable
+public data class DashboardAutomations @JvmOverloads constructor(
+    @SerialName("runs") public val runs: Long,
+    @SerialName("failed") public val failed: Long,
+    @SerialName("next") public val next: List<DashboardAutomation>,
+    @SerialName("failing") public val failing: List<DashboardAutomation>,
+)
+
+/** One automation, with why its last run failed. */
+@Serializable
+public data class DashboardAutomation @JvmOverloads constructor(
+    @SerialName("id") public val id: String,
+    @SerialName("name") public val name: String,
+    @SerialName("next_run_at") public val nextRunAt: Instant? = null,
+    @SerialName("last_run_at") public val lastRunAt: Instant? = null,
+    @SerialName("error") public val error: String? = null,
+    @SerialName("error_code") public val errorCode: String? = null,
+    @SerialName("error_details") public val errorDetails: JsonObject? = null,
+)
+
+/** One of a person's own encrypted notes, checklists, or tables (#453, contract 1.188). */
+@Serializable
+public data class PrivateItem @JvmOverloads constructor(
+    @SerialName("id") public val id: String,
+    /** Known values: `note`, `checklist`, `table`; others may be added. */
+    @SerialName("kind") public val kind: String,
+    @SerialName("title") public val title: String,
+    @SerialName("entries") public val entries: List<PrivateEntry>,
+    @SerialName("pinned") public val pinned: Boolean,
+    /** The words its person sorts it by (contract 1.203). */
+    @SerialName("tags") public val tags: List<String>,
+    @SerialName("created_at") public val createdAt: Instant,
+    @SerialName("updated_at") public val updatedAt: Instant,
+    @SerialName("text") public val text: String? = null,
+    /** A table's rows, all as long as the first, which names the columns (contract 1.204). */
+    @SerialName("rows") public val rows: List<List<String>>? = null,
+)
+
+/** One line of a private checklist. */
+@Serializable
+public data class PrivateEntry @JvmOverloads constructor(
+    @SerialName("text") public val text: String,
+    @SerialName("done") public val done: Boolean,
+)
+
+/** A private item to keep, or what one becomes. */
+@Serializable
+public data class PrivateItemInput @JvmOverloads constructor(
+    /** Known values: `note`, `checklist`, `table`; others may be added. */
+    @SerialName("kind") public val kind: String,
+    @SerialName("title") public val title: String? = null,
+    @SerialName("text") public val text: String? = null,
+    @SerialName("entries") public val entries: List<PrivateEntry>? = null,
+    @SerialName("pinned") public val pinned: Boolean? = null,
+    /** Up to 10, of up to 40 characters each. Left out, a changed item keeps its own (contract 1.203). */
+    @SerialName("tags") public val tags: List<String>? = null,
+    /** A table's rows, the first naming the columns: up to 200, of up to 12 cells of up to 200 characters. Empty rows and columns are dropped. Left out, a changed table keeps its own (contract 1.204). */
+    @SerialName("rows") public val rows: List<List<String>>? = null,
+)
+
+/** Whether a passphrase locks a person's private items, and whether they are locked now. */
+@Serializable
+public data class PrivateStatus @JvmOverloads constructor(
+    @SerialName("passphrase") public val passphrase: Boolean,
+    @SerialName("locked") public val locked: Boolean,
+)
+
+/** The code that opens the items when the passphrase is lost. It is shown once. */
+@Serializable
+public data class PrivateRecovery @JvmOverloads constructor(
+    @SerialName("recovery_code") public val recoveryCode: String,
+)
+
+/** How many private items were deleted. */
+@Serializable
+public data class PrivateDeleted @JvmOverloads constructor(
+    @SerialName("deleted") public val deleted: Long,
+)
+
+/** The cameras that can tell about animals they see (#1508, contract 1.165). */
+@Serializable
+public data class AnimalAlerts @JvmOverloads constructor(
+    @SerialName("cameras") public val cameras: List<AnimalCamera>,
+    /** The animals an alert can be for, besides any */
+    @SerialName("animals") public val animals: List<String>,
+    /** The animals a new alert is for */
+    @SerialName("default") public val default: List<String>,
+    @SerialName("model") public val model: AnimalModel? = null,
+)
+
+/** A camera that notices motion, and its alert. */
+@Serializable
+public data class AnimalCamera @JvmOverloads constructor(
+    @SerialName("connector") public val connector: String,
+    @SerialName("device") public val device: String,
+    @SerialName("name") public val name: String,
+    @SerialName("enabled") public val enabled: Boolean,
+    @SerialName("animals") public val animals: List<String>,
+    /** The alert's automation, once it has been turned on */
+    @SerialName("automation_id") public val automationId: String? = null,
+)
+
+/** The model that looks at the pictures. Absent with no cameras. */
+@Serializable
+public data class AnimalModel @JvmOverloads constructor(
+    /** ready, missing (turning an alert on downloads it), downloading, or none, when no model that can see fits this computer Known values: `ready`, `missing`, `downloading`, `none`; others may be added. */
+    @SerialName("state") public val state: String,
+    @SerialName("id") public val id: String? = null,
+    @SerialName("name") public val name: String? = null,
+    @SerialName("size_bytes") public val sizeBytes: Long? = null,
+)
+
+/** Turns a camera's alert on or off. Animals left out stay as they are, or are bear, moose and deer for a new alert. */
+@Serializable
+public data class AnimalAlertSet @JvmOverloads constructor(
+    @SerialName("connector") public val connector: String,
+    @SerialName("device") public val device: String,
+    @SerialName("enabled") public val enabled: Boolean,
+    @SerialName("animals") public val animals: List<String>? = null,
 )
 
 /** One unsaved run of a draft automation. */
@@ -2429,6 +3151,8 @@ public data class AutomationRequest @JvmOverloads constructor(
     @SerialName("cameras") public val cameras: List<AutomationRequestCameras>? = null,
     /** Speaking at the door, for a request to greet or answer the visitor (#1341): connector reolink and device camera, and listen to talk with them */
     @SerialName("say") public val say: AutomationRequestSay? = null,
+    /** Animals to tell about, for a request about what a camera sees (#1508, contract 1.165) */
+    @SerialName("alert") public val alert: AutomationRequestAlert? = null,
 )
 
 /** The durable record for one occurrence of an automation. */
@@ -2460,6 +3184,8 @@ public data class AutomationRunInfo @JvmOverloads constructor(
     @SerialName("conversation_id") public val conversationId: String? = null,
     /** Where its result was saved, for an automation with a save folder (#204). */
     @SerialName("saved_file") public val savedFile: String? = null,
+    /** The artifact with the picture its result is about, such as the animal a camera saw (#1508, contract 1.165). */
+    @SerialName("picture_id") public val pictureId: String? = null,
 )
 
 /** One page of an automation's runs, newest first. */
@@ -2515,6 +3241,46 @@ public data class ConnectorStatus @JvmOverloads constructor(
     @SerialName("values") public val values: Map<String, String>? = null,
     /** A program the connection runs on this computer, and its health: reolink-cli for a Reolink camera (#1559). */
     @SerialName("helper") public val helper: ConnectorStatusHelper? = null,
+    /** Reolink cameras with an address of their own beside this connection's (#1476). */
+    @SerialName("cameras") public val cameras: List<ConnectorStatusCameras>? = null,
+)
+
+/** A camera that turns, and how it can (#1476, contract 1.166). */
+@Serializable
+public data class CameraMotion @JvmOverloads constructor(
+    /** Such as camera@4 */
+    @SerialName("device") public val device: String,
+    @SerialName("name") public val name: String,
+    /** Turns left and right */
+    @SerialName("pan") public val pan: Boolean,
+    /** Turns up and down */
+    @SerialName("tilt") public val tilt: Boolean,
+    @SerialName("zoom") public val zoom: Boolean,
+    /** Those saved in the camera, by Toskar or the Reolink app */
+    @SerialName("positions") public val positions: List<CameraMotionPositions>,
+    @SerialName("can_save") public val canSave: Boolean,
+    /** Whether it turns by itself after a person, animal or vehicle; missing for a camera that can't. */
+    @SerialName("follows") public val follows: Boolean? = null,
+)
+
+@Serializable
+public data class CameraMotions @JvmOverloads constructor(
+    @SerialName("cameras") public val cameras: List<CameraMotion>,
+)
+
+/** One thing for a camera to do: send one of step, position, save, forget and follow (#1476, contract 1.166). */
+@Serializable
+public data class CameraMoveInput @JvmOverloads constructor(
+    @SerialName("device") public val device: String,
+    /** Known values: `left`, `right`, `up`, `down`, `closer`, `wider`; others may be added. */
+    @SerialName("step") public val step: String? = null,
+    /** The saved position to turn to */
+    @SerialName("position") public val position: Long? = null,
+    /** The name to save where it points now as */
+    @SerialName("save") public val save: String? = null,
+    /** The saved position to remove */
+    @SerialName("forget") public val forget: Long? = null,
+    @SerialName("follow") public val follow: Boolean? = null,
 )
 
 /** What a "Report this" sends with a problem (#588): enough to find it, nothing that says who or where the person is. */
@@ -2531,6 +3297,29 @@ public data class DiagnosticsReport @JvmOverloads constructor(
     @SerialName("gpus") public val gpus: List<String>? = null,
     /** Core's last warnings and errors, scrubbed, for an Admin. */
     @SerialName("log") public val log: List<String>? = null,
+)
+
+/** Whether Toskar stopped unexpectedly before this start. */
+@Serializable
+public data class LastStop @JvmOverloads constructor(
+    @SerialName("stop") public val stop: UnexpectedStop? = null,
+)
+
+/** One unexpected stop. All its text is scrubbed. */
+@Serializable
+public data class UnexpectedStop @JvmOverloads constructor(
+    /** When it stopped, or the last the log heard of it. */
+    @SerialName("at") public val at: Instant,
+    /** crashed is an error in Toskar itself; killed is a stop from outside. Known values: `crashed`, `killed`; others may be added. */
+    @SerialName("kind") public val kind: String,
+    /** The Toskar that stopped. */
+    @SerialName("version") public val version: String? = null,
+    /** A crash's first line. */
+    @SerialName("reason") public val reason: String? = null,
+    /** The last lines before it stopped, at every level. */
+    @SerialName("log") public val log: List<String>? = null,
+    /** Where in Toskar it crashed. */
+    @SerialName("trace") public val trace: List<String>? = null,
 )
 
 /** One test prompt. */
@@ -2615,6 +3404,124 @@ public data class LogFile @JvmOverloads constructor(
     @SerialName("label") public val label: String,
 )
 
+/** One page of a search in the plugin directory (#587, contract 1.217). */
+@Serializable
+public data class PluginDirectory @JvmOverloads constructor(
+    @SerialName("plugins") public val plugins: List<DirectoryPlugin>,
+    /** How many match and run on this kind of computer */
+    @SerialName("total") public val total: Long,
+    /** When toskar.ai last wrote the list */
+    @SerialName("updated") public val updated: String? = null,
+    /** The list couldn't be read just now; this is the kept copy */
+    @SerialName("stale") public val stale: Boolean? = null,
+)
+
+/** A plugin of the Official MCP Registry (#587, contract 1.217). */
+@Serializable
+public data class DirectoryPlugin @JvmOverloads constructor(
+    /** Its name in the registry, which checked who owns the part before the slash */
+    @SerialName("name") public val name: String,
+    @SerialName("title") public val title: String,
+    @SerialName("description") public val description: String,
+    @SerialName("version") public val version: String,
+    /** The day this version was listed, such as 2026-12-23 */
+    @SerialName("published") public val published: String? = null,
+    @SerialName("website") public val website: String? = null,
+    @SerialName("repository") public val repository: String? = null,
+    /** How often its files were downloaded from GitHub, when known */
+    @SerialName("downloads") public val downloads: Long? = null,
+    /** Toskar's makers looked at this version */
+    @SerialName("reviewed") public val reviewed: Boolean? = null,
+    /** This version is installed here */
+    @SerialName("installed") public val installed: Boolean? = null,
+)
+
+/** What an MCP bundle's file says about itself, before anything of it runs (#587, contract 1.210). */
+@Serializable
+public data class MCPBundle @JvmOverloads constructor(
+    /** The file's SHA-256. Give it as bundle to add the file. */
+    @SerialName("id") public val id: String,
+    @SerialName("name") public val name: String,
+    @SerialName("version") public val version: String,
+    /** The settings it asks for, in the form's order. */
+    @SerialName("fields") public val fields: List<MCPBundleFields>,
+    @SerialName("tools") public val tools: List<MCPBundleTools>,
+    /** What its signature amounts to: unknown is one nobody this computer trusts vouches for, and expired one whose certificate has ended since (contract 1.214). Known values: `none`, `unknown`, `signed`, `expired`; others may be added. */
+    @SerialName("signature") public val signature: String,
+    /** Whether it will run in a sandbox: missing is a computer that could and lacks bubblewrap (contract 1.211). Known values: `on`, `missing`, `off`; others may be added. */
+    @SerialName("sandbox") public val sandbox: String,
+    /** The folder and file settings it may use, by label (contract 1.211). */
+    @SerialName("folders") public val folders: List<MCPBundleFolders>,
+    @SerialName("description") public val description: String? = null,
+    @SerialName("author") public val author: String? = null,
+    @SerialName("homepage") public val homepage: String? = null,
+    /** The rules here don't let it be added: listed is one that isn't on the list. Its id is the fingerprint to list (contract 1.215). Known values: `off`, `listed`; others may be added. */
+    @SerialName("blocked") public val blocked: String? = null,
+    /** A program it needs that is not installed, such as Node.js. */
+    @SerialName("missing") public val missing: String? = null,
+    /** The version of it that is already here. Its settings are the fields' defaults (contract 1.213). */
+    @SerialName("installed") public val installed: String? = null,
+    /** Who signed it, when signature is signed or expired (contract 1.214). */
+    @SerialName("publisher") public val publisher: String? = null,
+    /** The authority that vouches for publisher (contract 1.214). */
+    @SerialName("issuer") public val issuer: String? = null,
+    /** Who signed the installed version, when this file isn't signed by them (contract 1.214). */
+    @SerialName("installed_publisher") public val installedPublisher: String? = null,
+    /** Who made that one, when it is someone else (contract 1.213). */
+    @SerialName("installed_author") public val installedAuthor: String? = null,
+    /** What of network the installed version didn't ask for (contract 1.213). */
+    @SerialName("new_network") public val newNetwork: List<String>? = null,
+    /** What the installed version may reach, when the file doesn't say what it needs (contract 1.213). */
+    @SerialName("reaches") public val reaches: List<String>? = null,
+    /** What it asks to reach: hosts, * for any site, or a setting's label in braces. Left out when the file doesn't say (contract 1.211). */
+    @SerialName("network") public val network: List<String>? = null,
+)
+
+/** What an MCP tool answered, as the Model Context Protocol has it. */
+@Serializable
+public data class MCPToolResult @JvmOverloads constructor(
+    @SerialName("content") public val content: List<JsonObject>? = null,
+    @SerialName("structuredContent") public val structuredContent: JsonObject? = null,
+    @SerialName("isError") public val isError: Boolean? = null,
+)
+
+/** What an MCP resource holds, as the Model Context Protocol has it. */
+@Serializable
+public data class MCPResourceResult @JvmOverloads constructor(
+    @SerialName("contents") public val contents: List<JsonObject>,
+)
+
+/** A page a tool answered with, to show in a frame (#587, contract 1.216). */
+@Serializable
+public data class ToolPage @JvmOverloads constructor(
+    @SerialName("id") public val id: String,
+    @SerialName("source") public val source: String,
+    @SerialName("tool") public val tool: String,
+    @SerialName("title") public val title: String,
+    /** The tool's arguments. */
+    @SerialName("args") public val args: JsonObject,
+    /** Its answer, an MCP tool result. */
+    @SerialName("result") public val result: JsonObject,
+    /** The page's address, good for ten minutes. It holds code from the source, so show it only in a frame with sandbox="allow-scripts allow-forms". */
+    @SerialName("frame") public val frame: String,
+    /** Whether the page asks for a border; left out when it doesn't say. */
+    @SerialName("border") public val border: Boolean? = null,
+)
+
+/** Which plugins, sources installed from an MCP bundle, may run on this computer. They bind Admins too (contract 1.215). */
+@Serializable
+public data class PluginRules @JvmOverloads constructor(
+    /** Known values: `any`, `listed`, `off`; others may be added. */
+    @SerialName("mode") public val mode: String,
+    /** What may run while mode is listed: publishers of signed plugins, by name, and files, by their SHA-256. */
+    @SerialName("allowed") public val allowed: List<String>,
+    /** Set where Toskar is deployed, with TOSKAR_PLUGINS, so it can't be changed. */
+    @SerialName("fixed") public val fixed: Boolean? = null,
+    /** Who changed it last. */
+    @SerialName("by") public val by: String? = null,
+    @SerialName("at") public val at: Instant? = null,
+)
+
 /** What may be shown about a source: never a secret value. */
 @Serializable
 public data class MCPServer @JvmOverloads constructor(
@@ -2639,6 +3546,8 @@ public data class MCPServer @JvmOverloads constructor(
     @SerialName("added_at") public val addedAt: Instant,
     @SerialName("description") public val description: String? = null,
     @SerialName("preset") public val preset: String? = null,
+    /** Set for a source installed from an MCP bundle (contract 1.210). */
+    @SerialName("plugin") public val plugin: MCPServerPlugin? = null,
     @SerialName("command") public val command: String? = null,
     @SerialName("args") public val args: List<String>? = null,
     @SerialName("url") public val url: String? = null,
@@ -2650,6 +3559,8 @@ public data class MCPServer @JvmOverloads constructor(
     @SerialName("server_version") public val serverVersion: String? = null,
     @SerialName("protocol") public val protocol: String? = null,
     @SerialName("instructions") public val instructions: String? = null,
+    /** What it can say happened, which an automation can wait for (#587, contract 1.212). */
+    @SerialName("events") public val events: List<MCPServerEvents>? = null,
     @SerialName("checked_at") public val checkedAt: Instant? = null,
     @SerialName("last_used") public val lastUsed: Instant? = null,
 )
@@ -2677,6 +3588,8 @@ public data class News @JvmOverloads constructor(
     @SerialName("fetched_at") public val fetchedAt: Instant? = null,
     /** Set when the news couldn't be read just now and the copy kept from before is shown. */
     @SerialName("stale") public val stale: Boolean? = null,
+    /** How translating into `language` goes: working, ask again for more; failed, the rest stays in English for now; done. Left out for English (contract 1.196). Known values: `working`, `failed`, `done`; others may be added. */
+    @SerialName("translation") public val translation: String? = null,
 )
 
 /** An in-flight pairing attempt. */
@@ -3101,6 +4014,8 @@ public data class InvitedVisitor @JvmOverloads constructor(
 @Serializable
 public data class MemoryList @JvmOverloads constructor(
     @SerialName("memories") public val memories: List<Memory>,
+    /** The memory for everyone, which only Admins change (#1364, contract 1.173). */
+    @SerialName("everyone") public val everyone: List<Memory>,
     @SerialName("categories") public val categories: List<String>,
 )
 
@@ -3235,6 +4150,21 @@ public data class OpenAIModel @JvmOverloads constructor(
     @SerialName("object") public val `object`: String,
     /** yggdrasil, within contract 1.x (#237) */
     @SerialName("owned_by") public val ownedBy: String,
+    /** true for a raw:<model> that takes a suffix on /v1/completions, for an editor's autocomplete (#1119, contract 1.172); left out otherwise */
+    @SerialName("fill_in_the_middle") public val fillInTheMiddle: Boolean? = null,
+)
+
+/** An OpenAI text completion. */
+@Serializable
+public data class OpenAICompletion @JvmOverloads constructor(
+    @SerialName("id") public val id: String,
+    /** Known values: `text_completion`; others may be added. */
+    @SerialName("object") public val `object`: String,
+    @SerialName("created") public val created: Long,
+    /** raw:<model id>, as asked */
+    @SerialName("model") public val model: String,
+    @SerialName("choices") public val choices: List<OpenAICompletionChoices>,
+    @SerialName("usage") public val usage: OpenAICompletionUsage? = null,
 )
 
 @Serializable
@@ -3297,6 +4227,8 @@ public data class ModelFit @JvmOverloads constructor(
     @SerialName("reason") public val reason: String? = null,
     @SerialName("est_tok_per_sec") public val estTokPerSec: Double? = null,
     @SerialName("tok_per_sec_measured") public val tokPerSecMeasured: Boolean? = null,
+    /** How many people with similar hardware shared the speed `est_tok_per_sec` is the median of; left out when it is from elsewhere (contract 1.200, #964). */
+    @SerialName("tok_per_sec_people") public val tokPerSecPeople: Long? = null,
     /** `runtime_memory_low_bytes` and RuntimeMemoryHighBytes are a conservative range for weights, KV cache, and runtime buffers. They are not the file size alone. */
     @SerialName("runtime_memory_low_bytes") public val runtimeMemoryLowBytes: Long? = null,
     @SerialName("runtime_memory_high_bytes") public val runtimeMemoryHighBytes: Long? = null,
@@ -3329,6 +4261,13 @@ public data class CategoryWinner @JvmOverloads constructor(
     @SerialName("model_id") public val modelId: String,
     /** True when community ratings from hardware like this computer's moved this model ahead of the curated first choice. */
     @SerialName("community_chosen") public val communityChosen: Boolean? = null,
+)
+
+@Serializable
+public data class SetAccessRecordRequest @JvmOverloads constructor(
+    @SerialName("on") public val on: Boolean,
+    /** 30 to 3650, or 0 to keep it all */
+    @SerialName("keep_days") public val keepDays: Long,
 )
 
 @Serializable
@@ -3381,6 +4320,12 @@ public data class SetBackupRequest @JvmOverloads constructor(
 )
 
 @Serializable
+public data class ShareBenchmarkRequest @JvmOverloads constructor(
+    /** Empty for every model whose speeds can be compared. */
+    @SerialName("model_ids") public val modelIds: List<String>? = null,
+)
+
+@Serializable
 public data class ChatRequest @JvmOverloads constructor(
     @SerialName("message") public val message: String,
     @SerialName("conversation_id") public val conversationId: String? = null,
@@ -3402,6 +4347,8 @@ public data class ChatRequest @JvmOverloads constructor(
     @SerialName("top_p") public val topP: Double? = null,
     @SerialName("top_k") public val topK: Long? = null,
     @SerialName("min_p") public val minP: Double? = null,
+    @SerialName("frequency_penalty") public val frequencyPenalty: Double? = null,
+    @SerialName("presence_penalty") public val presencePenalty: Double? = null,
     /** off asks a reasoning model to answer without thinking first, as reasoning_effort none does on /v1/chat/completions; on asks a model that answers first by default, such as Qwen 3.5, to think (#593); empty leaves it as the model does (#840, contract 1.61) Known values: `on`, `off`; others may be added. */
     @SerialName("thinking") public val thinking: String? = null,
     /** The person's IANA time zone, such as America/Juneau, for the date and time the answer uses; this computer's when empty or unknown */
@@ -3429,6 +4376,10 @@ public data class ChatRequest @JvmOverloads constructor(
     @SerialName("swarm") public val swarm: String? = null,
     /** Stop the models kept running on this computer when this answer's model doesn't fit beside them (contract 1.98, #966). They load again once that model is unloaded. Needs the admin role. Offered after a model_health failure that names kept_running_model_id. */
     @SerialName("make_room") public val makeRoom: Boolean? = null,
+    /** Keep the turn to model_id (contract 1.180). When it can't answer now, such as while other answers hold the graphics card, the turn waits, up to an hour, and tries it again instead of answering with another model; chat.waiting_for_model events say so. In a saved chat it goes on when the connection closes, until POST /api/v1/chat/stop. Ignored with auto. */
+    @SerialName("wait_for_model") public val waitForModel: Boolean? = null,
+    /** The app shows the private items an answer names in meta.private, read from /api/v1/private/items (contract 1.202, #453). Without it, an answer to a phone, car, watch or TV says they're in Toskar on the computer. */
+    @SerialName("private_cards") public val privateCards: Boolean? = null,
     /** The app's own functions, offered to the model as app.<name> for this turn only (contract 1.147, #1593). Needs stream. When the model calls one, the stream sends a tool_call event and the turn waits, up to 5 minutes, for POST /api/v1/chat/tool-results. */
     @SerialName("client_tools") public val clientTools: List<ClientTool>? = null,
 )
@@ -3451,11 +4402,29 @@ public data class SaveComfyWorkflowRequest @JvmOverloads constructor(
     @SerialName("graph") public val graph: JsonObject,
     @SerialName("description") public val description: String? = null,
     @SerialName("inputs") public val inputs: ComfyWorkflowInputs? = null,
+    /** Left out or empty Known values: ``, `pictures`, `clips`; others may be added. */
+    @SerialName("use_for") public val useFor: String? = null,
 )
 
 @Serializable
 public data class DetectComfyWorkflowRequest @JvmOverloads constructor(
     @SerialName("graph") public val graph: JsonObject,
+)
+
+@Serializable
+public data class UseComfyWorkflowRequest @JvmOverloads constructor(
+    /** Known values: ``, `pictures`, `clips`; others may be added. */
+    @SerialName("use_for") public val useFor: String,
+)
+
+@Serializable
+public data class AddReolinkCameraRequest @JvmOverloads constructor(
+    @SerialName("values") public val values: Map<String, String>? = null,
+)
+
+@Serializable
+public data class UpdateReolinkCameraRequest @JvmOverloads constructor(
+    @SerialName("values") public val values: Map<String, String>? = null,
 )
 
 @Serializable
@@ -3488,6 +4457,30 @@ public data class UpdateConversationRequest @JvmOverloads constructor(
     @SerialName("project") public val project: String? = null,
     /** Move the chat into one of the caller's projects, or empty to take it out of its project (contract 1.87, */
     @SerialName("project_id") public val projectId: String? = null,
+)
+
+@Serializable
+public data class HandBackChatBrowserRequest @JvmOverloads constructor(
+    /** False when the person didn't do what Toskar asked */
+    @SerialName("done") public val done: Boolean? = null,
+)
+
+@Serializable
+public data class CallPageToolRequest @JvmOverloads constructor(
+    /** The tool's name at its source. */
+    @SerialName("name") public val name: String,
+    @SerialName("arguments") public val arguments: JsonObject? = null,
+)
+
+@Serializable
+public data class ReadPageResourceRequest @JvmOverloads constructor(
+    @SerialName("uri") public val uri: String,
+)
+
+@Serializable
+public data class ShareChatRequest @JvmOverloads constructor(
+    /** How many days from now the link lasts, also one the chat already has; 0 is until it's switched off (contract 1.221). Without it, a new link has no end and an existing one keeps its own. */
+    @SerialName("days") public val days: Long? = null,
 )
 
 @Serializable
@@ -3589,8 +4582,41 @@ public data class PutLicenseRequest @JvmOverloads constructor(
 )
 
 @Serializable
+public data class CreateSharedListRequest @JvmOverloads constructor(
+    /** Up to 60 characters. Packing and Packing list are the same name. */
+    @SerialName("name") public val name: String,
+)
+
+@Serializable
+public data class AddSharedListItemRequest @JvmOverloads constructor(
+    /** Up to 200 characters. */
+    @SerialName("text") public val text: String,
+)
+
+@Serializable
+public data class UpdateSharedListItemRequest @JvmOverloads constructor(
+    /** Up to 200 characters. */
+    @SerialName("text") public val text: String? = null,
+    /** True checks it off. */
+    @SerialName("done") public val done: Boolean? = null,
+)
+
+@Serializable
+public data class ReadListedPluginRequest @JvmOverloads constructor(
+    /** Its name in the registry, such as io.github.ana/weather */
+    @SerialName("name") public val name: String,
+)
+
+@Serializable
 public data class ParseMCPRequest @JvmOverloads constructor(
     @SerialName("text") public val text: String? = null,
+)
+
+@Serializable
+public data class SetPluginRulesRequest @JvmOverloads constructor(
+    /** Known values: `any`, `listed`, `off`; others may be added. */
+    @SerialName("mode") public val mode: String,
+    @SerialName("allowed") public val allowed: List<String>? = null,
 )
 
 @Serializable
@@ -3598,6 +4624,12 @@ public data class AddMCPServerRequest @JvmOverloads constructor(
     @SerialName("preset") public val preset: String? = null,
     @SerialName("spec") public val spec: JsonObject? = null,
     @SerialName("import") public val import: AddMCPServerRequestImport? = null,
+    /** The id POST /api/v1/mcp/bundles gave a file (contract 1.210) */
+    @SerialName("bundle") public val bundle: String? = null,
+    /** Lets the bundle replace the version of it that is installed, keeping its settings, policies, and data. The old version stays when the new one can't start (contract 1.213) */
+    @SerialName("update") public val update: Boolean? = null,
+    /** For a bundle in a sandbox that doesn't say what it needs to reach, what it may: hosts, * for any site on the internet, or none (contract 1.211) */
+    @SerialName("network") public val network: List<String>? = null,
     @SerialName("values") public val values: Map<String, String>? = null,
     @SerialName("redirect_base") public val redirectBase: String? = null,
 )
@@ -3616,6 +4648,11 @@ public data class GetMCPPromptRequest @JvmOverloads constructor(
 @Serializable
 public data class SignInMCPServerRequest @JvmOverloads constructor(
     @SerialName("redirect_base") public val redirectBase: String? = null,
+)
+
+@Serializable
+public data class FinishMCPSignInRequest @JvmOverloads constructor(
+    @SerialName("address") public val address: String,
 )
 
 @Serializable
@@ -3657,6 +4694,8 @@ public data class RegisterPushRequest @JvmOverloads constructor(
 public data class AddMemoryRequest @JvmOverloads constructor(
     @SerialName("content") public val content: String,
     @SerialName("category") public val category: String? = null,
+    /** Save it for everyone; Admins only (contract 1.173, */
+    @SerialName("everyone") public val everyone: Boolean? = null,
 )
 
 @Serializable
@@ -3677,11 +4716,13 @@ public data class UpdateMemoryRequest @JvmOverloads constructor(
     @SerialName("local_only") public val localOnly: Boolean? = null,
     /** Empty moves a project's memory to the person's own (contract 1.87, #1136). One the person already has is kept instead, and that one is returned. A memory can't be moved into a project. */
     @SerialName("project_id") public val projectId: String? = null,
+    /** True shares the memory with everyone, and false makes it the Admin's own (contract 1.173, #1364). One already there is kept instead, and that one is returned. Admins only, as is any change to a memory for everyone. */
+    @SerialName("everyone") public val everyone: Boolean? = null,
 )
 
 @Serializable
 public data class ImportModelRequest @JvmOverloads constructor(
-    /** An absolute path to a .gguf file on this computer */
+    /** An absolute path to a .gguf file on this computer, or to an MLX model's folder, which is always used in place (#72) */
     @SerialName("path") public val path: String,
     @SerialName("in_place") public val inPlace: Boolean? = null,
     @SerialName("id") public val id: String? = null,
@@ -3786,6 +4827,11 @@ public data class ClaimPairingRequest @JvmOverloads constructor(
 )
 
 @Serializable
+public data class UpdateNodeRequest @JvmOverloads constructor(
+    @SerialName("wake_when_needed") public val wakeWhenNeeded: Boolean? = null,
+)
+
+@Serializable
 public data class ApprovePairingRequest @JvmOverloads constructor(
     @SerialName("code") public val code: String? = null,
 )
@@ -3847,6 +4893,27 @@ public data class SetRunRetentionRequest @JvmOverloads constructor(
 )
 
 @Serializable
+public data class SetNothingLeavesRequest @JvmOverloads constructor(
+    @SerialName("on") public val on: Boolean,
+    @SerialName("allowed") public val allowed: List<String>? = null,
+)
+
+@Serializable
+public data class DeletePrivateItemsRequest @JvmOverloads constructor(
+    @SerialName("ids") public val ids: List<String>,
+)
+
+@Serializable
+public data class SetPrivatePassphraseRequest @JvmOverloads constructor(
+    @SerialName("passphrase") public val passphrase: String,
+)
+
+@Serializable
+public data class UnlockPrivateRequest @JvmOverloads constructor(
+    @SerialName("passphrase") public val passphrase: String,
+)
+
+@Serializable
 public data class SetRoleProfilesRequest @JvmOverloads constructor(
     @SerialName("profiles") public val profiles: List<String>? = null,
 )
@@ -3865,6 +4932,11 @@ public data class AddProjectFileRequest @JvmOverloads constructor(
     @SerialName("text") public val text: String? = null,
     /** Another file's bytes, such as a PDF's, in place of text */
     @SerialName("content_base64") public val contentBase64: String? = null,
+)
+
+@Serializable
+public data class ShareProjectRequest @JvmOverloads constructor(
+    @SerialName("members") public val members: List<ShareProjectRequestMembers>,
 )
 
 @Serializable
@@ -3939,7 +5011,7 @@ public data class CreateTaskRequest @JvmOverloads constructor(
 public data class DecideToolRequest @JvmOverloads constructor(
     @SerialName("request_id") public val requestId: String,
     @SerialName("allow") public val allow: Boolean? = null,
-    /** Allow for the rest of the session */
+    /** Allow for the rest of the chat; a click or typing in Toskar's browser, for its site alone (#1370) */
     @SerialName("allow_session") public val allowSession: Boolean? = null,
 )
 
@@ -4083,6 +5155,10 @@ public data class OpenaiChatCompletionsRequest @JvmOverloads constructor(
     @SerialName("top_k") public val topK: Long? = null,
     /** Drops tokens below this share of the most likely one's chance; 0 or left out, the model's own (#839, contract 1.93) */
     @SerialName("min_p") public val minP: Double? = null,
+    /** Makes a word less likely each time the answer has used it; 0 or left out, the model's own (#454, contract 1.205) */
+    @SerialName("frequency_penalty") public val frequencyPenalty: Double? = null,
+    /** Makes a word less likely once the answer has used it; 0 or left out, the model's own (#454, contract 1.205) */
+    @SerialName("presence_penalty") public val presencePenalty: Double? = null,
     /** The most tokens each answer-writing call may use. Left out, the model's default. */
     @SerialName("max_tokens") public val maxTokens: Long? = null,
     /** OpenAI's newer name for max_tokens; wins when both are sent. */
@@ -4096,6 +5172,22 @@ public data class OpenaiChatCompletionsRequest @JvmOverloads constructor(
     @SerialName("stream_options") public val streamOptions: OpenaiChatCompletionsRequestStreamOptions? = null,
     @SerialName("toskar") public val toskar: AssistantOptions? = null,
     @SerialName("yggdrasil") public val yggdrasil: AssistantOptions? = null,
+)
+
+@Serializable
+public data class OpenaiCompletionsRequest @JvmOverloads constructor(
+    /** raw:<model id> */
+    @SerialName("model") public val model: String,
+    /** The text to go on from; a list may hold only one. */
+    @SerialName("prompt") public val prompt: JsonElement? = null,
+    /** The text after the gap */
+    @SerialName("suffix") public val suffix: String? = null,
+    @SerialName("max_tokens") public val maxTokens: Long? = null,
+    @SerialName("temperature") public val temperature: Double? = null,
+    @SerialName("top_p") public val topP: Double? = null,
+    @SerialName("stop") public val stop: JsonElement? = null,
+    @SerialName("stream") public val stream: Boolean? = null,
+    @SerialName("stream_options") public val streamOptions: OpenaiCompletionsRequestStreamOptions? = null,
 )
 
 @Serializable
@@ -4199,6 +5291,41 @@ public data class VoiceSettingsNeeds @JvmOverloads constructor(
     @SerialName("model") public val model: String? = null,
     @SerialName("name") public val name: String? = null,
     @SerialName("size_bytes") public val sizeBytes: Long? = null,
+)
+
+/** The last move to this computer since Toskar started */
+@Serializable
+public data class MoveStatusHere @JvmOverloads constructor(
+    @SerialName("from") public val from: MoveComputer,
+    /** Known values: `asking`, `models`, `data`, `restarting`, `refused`, `stopped`, `failed`; others may be added. */
+    @SerialName("status") public val status: String,
+    /** Of the models */
+    @SerialName("bytes_done") public val bytesDone: Long,
+    @SerialName("bytes_total") public val bytesTotal: Long,
+    @SerialName("error") public val error: String? = null,
+    /** The file being copied */
+    @SerialName("current") public val current: String? = null,
+)
+
+/** A paired computer that asked for what this one has */
+@Serializable
+public data class MoveStatusAway @JvmOverloads constructor(
+    @SerialName("to") public val to: MoveComputer,
+    @SerialName("asked_at") public val askedAt: Instant,
+    @SerialName("allowed") public val allowed: Boolean,
+    /** It is copying the chats, settings and the rest now, so nothing here can change (contract 1.176) */
+    @SerialName("handing") public val handing: Boolean? = null,
+)
+
+/** Where this computer's Toskar went, after it moved */
+@Serializable
+public data class MoveStatusMoved @JvmOverloads constructor(
+    @SerialName("to") public val to: String,
+    @SerialName("at") public val at: Instant,
+    /** Where its data is kept on this computer */
+    @SerialName("folder") public val folder: String,
+    /** The size of the models it copied that are still here and not in use (contract 1.176) */
+    @SerialName("models_bytes") public val modelsBytes: Long? = null,
 )
 
 @Serializable
@@ -4324,6 +5451,65 @@ public data class ModelLanguages @JvmOverloads constructor(
     @SerialName("sources") public val sources: List<String>,
 )
 
+/** Also measure each model answering several requests at once (contract 1.167). With a sweep, no workload_ids means none, not all. */
+@Serializable
+public data class BenchmarkRequestSweep @JvmOverloads constructor(
+    /** Requests at once: 1, 2, 4, and 8 when empty. */
+    @SerialName("concurrency") public val concurrency: List<Long>? = null,
+    /** About how long each prompt is: 512, 4096, and 16384 when empty. */
+    @SerialName("prompt_tokens") public val promptTokens: List<Long>? = null,
+)
+
+/** Also measure each model through one long chat (contract 1.180). As with a sweep, no workload_ids means none. */
+@Serializable
+public data class BenchmarkRequestSession @JvmOverloads constructor(
+    /** Messages the person sends; 24 when left out */
+    @SerialName("turns") public val turns: Long? = null,
+)
+
+/** Which model a rating is about. Ratings of different formats, quantizations, runtimes, or backends are never combined. */
+@Serializable
+public data class BenchmarkSendsModel @JvmOverloads constructor(
+    /** The base model as a lower-case slug, the same whoever converted it */
+    @SerialName("id") public val id: String,
+    @SerialName("format") public val format: String,
+    @SerialName("quantization") public val quantization: String,
+    @SerialName("runtime") public val runtime: String,
+    @SerialName("backend") public val backend: String,
+)
+
+/** A computer's class: never a name, serial, or address. */
+@Serializable
+public data class BenchmarkSendsHardware @JvmOverloads constructor(
+    @SerialName("platform") public val platform: String,
+    @SerialName("architecture") public val architecture: String,
+    @SerialName("vendor") public val vendor: String,
+    @SerialName("family") public val family: String,
+    @SerialName("memory_type") public val memoryType: String,
+    @SerialName("memory_bucket_gb") public val memoryBucketGb: String,
+)
+
+/** The speed at one kind of question. */
+@Serializable
+public data class BenchmarkSendsResults @JvmOverloads constructor(
+    /** coding, writing, chat, reasoning, summarization, quick, long_prompt, or long_chat */
+    @SerialName("workload") public val workload: String,
+    /** How much the model read: 0-8k, 8-32k, 32-128k, or 128k+ */
+    @SerialName("prompt_band") public val promptBand: String,
+    /** How it guessed ahead: none, draft, mtp, or chat */
+    @SerialName("speculation") public val speculation: String,
+    /** How much of it was on the graphics card: all, some, or none */
+    @SerialName("offload") public val offload: String,
+    @SerialName("tokens_per_second") public val tokensPerSecond: Double,
+    @SerialName("runs") public val runs: Long,
+    @SerialName("window_band") public val windowBand: String? = null,
+    @SerialName("prompt_tokens_per_second") public val promptTokensPerSecond: Double? = null,
+    @SerialName("ttft_ms") public val ttftMs: Long? = null,
+    /** The most memory the model took, in MiB (contract 1.197) */
+    @SerialName("memory_mb") public val memoryMb: Long? = null,
+    @SerialName("failures") public val failures: Long? = null,
+)
+
 @Serializable
 public data class FolderListFolders @JvmOverloads constructor(
     @SerialName("name") public val name: String,
@@ -4375,6 +5561,13 @@ public data class ImageSetupJob @JvmOverloads constructor(
     @SerialName("total_bytes") public val totalBytes: Long? = null,
     @SerialName("running") public val running: Boolean? = null,
     @SerialName("error") public val error: String? = null,
+)
+
+@Serializable
+public data class LearnedServiceWords @JvmOverloads constructor(
+    @SerialName("word") public val word: String,
+    /** It has gone with the service often enough that a message with it is offered the service's tools */
+    @SerialName("in_use") public val inUse: Boolean,
 )
 
 /** A language a source is written in, and how many of its passages are in it. */
@@ -4432,23 +5625,27 @@ public data class AutomationInputTrigger @JvmOverloads constructor(
     @SerialName("automation_id") public val automationId: String? = null,
     /** For after, each time that one succeeds (the default) or only when it notifies Known values: `succeeded`, `notified`; others may be added. */
     @SerialName("when") public val `when`: String? = null,
-    /** For device, the connected service whose device it watches (#586) Known values: `homeassistant`; others may be added. */
+    /** For device, the connected service whose device it watches (#586) Known values: `homeassistant`, `reolink`, `frigate`, `sonarr`, `radarr`, `lidarr`, `jellyfin`, `plex`, `seerr`, `plugin`; others may be added. */
     @SerialName("connector") public val connector: String? = null,
-    /** For device, the device as that service names it, such as binary_sensor.front_door_visitor */
+    /** For device, the device as that service names it, such as binary_sensor.front_door_visitor, or Frigate's driveway/person (#1309, contract 1.186), or Sonarr's sonarr/ready, with downloading, failed, and problem, and Radarr's the same (#1309, contract 1.206), or Jellyfin's jellyfin/playing, which is on, paused, or off, and the same with an app's ID, such as jellyfin/playing/3f2a, or Seerr's seerr/request (#1309, contract 1.207), or Plex's plex/playing, as Jellyfin's (#1309, contract 1.208), or Lidarr's lidarr/ready and the rest, as Sonarr's (#1309, contract 1.209), or for plugin a tool source's ID and its event's name, such as weather-station/rain.started (#587, contract 1.212) */
     @SerialName("device") public val device: String? = null,
     /** For device, the state it must change to, such as on; empty runs on any change */
     @SerialName("to") public val to: String? = null,
     /** For device, the seconds after a run during which changes start no other; 0 is 60 */
     @SerialName("cooldown_seconds") public val cooldownSeconds: Long? = null,
+    /** What a tool source's event asks for, by its input_schema in GET /devices; 4 KB at most (#587, contract 1.212) */
+    @SerialName("arguments") public val arguments: JsonObject? = null,
 )
 
 /** One an automation looks at as each run starts (#667): a connected service's camera, whose picture is then shown to a model that can see, like a photo attached in chat. Device is the camera as that service names it; Home Assistant's are the first, such as camera.driveway. */
 @Serializable
 public data class AutomationInputCameras @JvmOverloads constructor(
-    /** Known values: `homeassistant`, `reolink`; others may be added. */
+    /** Known values: `homeassistant`, `reolink`, `frigate`; others may be added. */
     @SerialName("connector") public val connector: String,
-    /** The camera as that service names it, such as Home Assistant's camera.driveway, or Reolink's camera, and camera@4 for the one on its hub's channel 4 (#1333) */
+    /** The camera as that service names it, such as Home Assistant's camera.driveway, or Reolink's camera, and camera@4 for the one on its hub's channel 4 (#1333), or Frigate's driveway (#1309, contract 1.186) */
     @SerialName("device") public val device: String,
+    /** The position saved in a Reolink camera that turns, where it points before its picture is taken (#1476, contract 1.166) */
+    @SerialName("position") public val position: Long? = null,
 )
 
 /** Speaks each run's answer through a camera's speaker (#667, contract 1.110), such as a Reolink doorbell's, read by this computer's voice. The run is told its answer is spoken and answers NOTHING when nobody is there, and then nothing is said. Only an Admin or the Owner sets it. On update, one with no connector stops speaking. */
@@ -4467,6 +5664,12 @@ public data class AutomationInputSay @JvmOverloads constructor(
     @SerialName("listen") public val listen: Boolean? = null,
     /** Leaves out the soft chime the door plays while a visitor waits more than a moment for an answer (#1334, contract 1.121). Off by default, so the chime plays; quiet hours mute it too. */
     @SerialName("no_thinking_sound") public val noThinkingSound: Boolean? = null,
+)
+
+/** Tells about animals its one camera sees (#1508, contract 1.165). Needs a device trigger, the camera's motion: each change starts a look by a model on this computer, and only an animal in animals starts a run, with its picture. animals are bear, moose, mountain_lion, wolf, boar, deer, coyote, fox, raccoon, dog and cat, or any alone; an empty list is bear, moose and deer. Only an Admin or the Owner sets it. */
+@Serializable
+public data class AutomationInputAlert @JvmOverloads constructor(
+    @SerialName("animals") public val animals: List<String>,
 )
 
 @Serializable
@@ -4490,14 +5693,16 @@ public data class AutomationTrigger @JvmOverloads constructor(
     @SerialName("automation_id") public val automationId: String? = null,
     /** For after, each time that one succeeds (the default) or only when it notifies Known values: `succeeded`, `notified`; others may be added. */
     @SerialName("when") public val `when`: String? = null,
-    /** For device, the connected service whose device it watches (#586) Known values: `homeassistant`; others may be added. */
+    /** For device, the connected service whose device it watches (#586) Known values: `homeassistant`, `reolink`, `frigate`, `sonarr`, `radarr`, `lidarr`, `jellyfin`, `plex`, `seerr`, `plugin`; others may be added. */
     @SerialName("connector") public val connector: String? = null,
-    /** For device, the device as that service names it, such as binary_sensor.front_door_visitor */
+    /** For device, the device as that service names it, such as binary_sensor.front_door_visitor, or Frigate's driveway/person (#1309, contract 1.186), or Sonarr's sonarr/ready, with downloading, failed, and problem, and Radarr's the same (#1309, contract 1.206), or Jellyfin's jellyfin/playing, which is on, paused, or off, and the same with an app's ID, such as jellyfin/playing/3f2a, or Seerr's seerr/request (#1309, contract 1.207), or Plex's plex/playing, as Jellyfin's (#1309, contract 1.208), or Lidarr's lidarr/ready and the rest, as Sonarr's (#1309, contract 1.209), or for plugin a tool source's ID and its event's name, such as weather-station/rain.started (#587, contract 1.212) */
     @SerialName("device") public val device: String? = null,
     /** For device, the state it must change to, such as on; empty runs on any change */
     @SerialName("to") public val to: String? = null,
     /** For device, the seconds after a run during which changes start no other; 0 is 60 */
     @SerialName("cooldown_seconds") public val cooldownSeconds: Long? = null,
+    /** What a tool source's event asks for, by its input_schema in GET /devices; 4 KB at most (#587, contract 1.212) */
+    @SerialName("arguments") public val arguments: JsonObject? = null,
 )
 
 /** One an automation looks at as each run starts (#667): a connected service's camera, whose picture is then shown to a model that can see, like a photo attached in chat. Device is the camera as that service names it; Home Assistant's are the first, such as camera.driveway. */
@@ -4505,6 +5710,8 @@ public data class AutomationTrigger @JvmOverloads constructor(
 public data class AutomationCameras @JvmOverloads constructor(
     @SerialName("connector") public val connector: String,
     @SerialName("device") public val device: String,
+    /** The position saved in a Reolink camera that turns, where it points before its picture is taken (#1476, contract 1.166) */
+    @SerialName("position") public val position: Long? = null,
 )
 
 /** Speaks each run's answer through a camera's speaker (#667, contract 1.110), such as a Reolink doorbell's, read by this computer's voice. The run is told its answer is spoken and answers NOTHING when nobody is there, and then nothing is said. Only an Admin or the Owner sets it. On update, one with no connector stops speaking. */
@@ -4523,6 +5730,12 @@ public data class AutomationSay @JvmOverloads constructor(
     @SerialName("listen") public val listen: Boolean? = null,
     /** Leaves out the soft chime the door plays while a visitor waits more than a moment for an answer (#1334, contract 1.121). Off by default, so the chime plays; quiet hours mute it too. */
     @SerialName("no_thinking_sound") public val noThinkingSound: Boolean? = null,
+)
+
+/** Tells about animals its one camera sees (#1508, contract 1.165). Needs a device trigger, the camera's motion: each change starts a look by a model on this computer, and only an animal in animals starts a run, with its picture. animals are bear, moose, mountain_lion, wolf, boar, deer, coyote, fox, raccoon, dog and cat, or any alone; an empty list is bear, moose and deer. Only an Admin or the Owner sets it. */
+@Serializable
+public data class AutomationAlert @JvmOverloads constructor(
+    @SerialName("animals") public val animals: List<String>,
 )
 
 @Serializable
@@ -4711,6 +5924,24 @@ public data class MessageMetaReasoning @JvmOverloads constructor(
     @SerialName("text") public val text: String? = null,
 )
 
+@Serializable
+public data class MessageMetaPages @JvmOverloads constructor(
+    @SerialName("id") public val id: String,
+    /** The tool's name, for people. */
+    @SerialName("title") public val title: String,
+    /** Who the page is from. */
+    @SerialName("source") public val source: String,
+)
+
+/** Marks a question and answer about the person's private notes (#453, contract 1.188). A chat keeps which they were, never what they say; the question's words aren't kept either. */
+@Serializable
+public data class MessageMetaPrivate @JvmOverloads constructor(
+    /** The items to show, read from `/api/v1/private/items` while they're unlocked. A question has none. */
+    @SerialName("ids") public val ids: List<String>? = null,
+    /** A request to delete them, which the person confirms. */
+    @SerialName("delete") public val delete: Boolean? = null,
+)
+
 /** Assignment within a profile. */
 @Serializable
 public data class RecommendationRoles @JvmOverloads constructor(
@@ -4722,6 +5953,12 @@ public data class RecommendationRoles @JvmOverloads constructor(
 
 @Serializable
 public data class QualityResultScoresValue @JvmOverloads constructor(
+    @SerialName("passed") public val passed: Long,
+    @SerialName("of") public val of: Long,
+)
+
+@Serializable
+public data class QualityResultAreasValue @JvmOverloads constructor(
     @SerialName("passed") public val passed: Long,
     @SerialName("of") public val of: Long,
 )
@@ -4805,6 +6042,7 @@ public data class AutomationDetailTrigger @JvmOverloads constructor(
     @SerialName("device") public val device: String? = null,
     @SerialName("to") public val to: String? = null,
     @SerialName("cooldown_seconds") public val cooldownSeconds: Long? = null,
+    @SerialName("arguments") public val arguments: JsonObject? = null,
 )
 
 /** One an automation looks at as each run starts (#667): a connected service's camera, whose picture is then shown to a model that can see, like a photo attached in chat. Device is the camera as that service names it; Home Assistant's are the first, such as camera.driveway. */
@@ -4812,6 +6050,8 @@ public data class AutomationDetailTrigger @JvmOverloads constructor(
 public data class AutomationDetailCameras @JvmOverloads constructor(
     @SerialName("connector") public val connector: String,
     @SerialName("device") public val device: String,
+    /** The position saved in a Reolink camera that turns, where it points before its picture is taken (#1476, contract 1.166) */
+    @SerialName("position") public val position: Long? = null,
 )
 
 /** Speaks each run's answer through a camera's speaker (#667, contract 1.110), such as a Reolink doorbell's, read by this computer's voice. The run is told its answer is spoken and answers NOTHING when nobody is there, and then nothing is said. Only an Admin or the Owner sets it. On update, one with no connector stops speaking. */
@@ -4830,6 +6070,12 @@ public data class AutomationDetailSay @JvmOverloads constructor(
     @SerialName("listen") public val listen: Boolean? = null,
     /** Leaves out the soft chime the door plays while a visitor waits more than a moment for an answer (#1334, contract 1.121). Off by default, so the chime plays; quiet hours mute it too. */
     @SerialName("no_thinking_sound") public val noThinkingSound: Boolean? = null,
+)
+
+/** Tells about animals its one camera sees (#1508, contract 1.165). Needs a device trigger, the camera's motion: each change starts a look by a model on this computer, and only an animal in animals starts a run, with its picture. animals are bear, moose, mountain_lion, wolf, boar, deer, coyote, fox, raccoon, dog and cat, or any alone; an empty list is bear, moose and deer. Only an Admin or the Owner sets it. */
+@Serializable
+public data class AutomationDetailAlert @JvmOverloads constructor(
+    @SerialName("animals") public val animals: List<String>,
 )
 
 @Serializable
@@ -4853,12 +6099,15 @@ public data class AutomationRequestTrigger @JvmOverloads constructor(
     @SerialName("device") public val device: String? = null,
     @SerialName("to") public val to: String? = null,
     @SerialName("cooldown_seconds") public val cooldownSeconds: Long? = null,
+    @SerialName("arguments") public val arguments: JsonObject? = null,
 )
 
 @Serializable
 public data class AutomationRequestCameras @JvmOverloads constructor(
     @SerialName("connector") public val connector: String,
     @SerialName("device") public val device: String,
+    /** The position saved in a Reolink camera that turns, where it points before its picture is taken (#1476, contract 1.166) */
+    @SerialName("position") public val position: Long? = null,
 )
 
 /** Speaking at the door, for a request to greet or answer the visitor (#1341): connector reolink and device camera, and listen to talk with them */
@@ -4873,6 +6122,12 @@ public data class AutomationRequestSay @JvmOverloads constructor(
     @SerialName("listen") public val listen: Boolean? = null,
     /** Leaves out the soft chime the door plays while a visitor waits more than a moment for an answer (#1334, contract 1.121). Off by default, so the chime plays; quiet hours mute it too. */
     @SerialName("no_thinking_sound") public val noThinkingSound: Boolean? = null,
+)
+
+/** Animals to tell about, for a request about what a camera sees (#1508, contract 1.165) */
+@Serializable
+public data class AutomationRequestAlert @JvmOverloads constructor(
+    @SerialName("animals") public val animals: List<String>,
 )
 
 /** One value a service needs to connect, such as a token. */
@@ -4926,9 +6181,25 @@ public data class ConnectorStatusHelper @JvmOverloads constructor(
     @SerialName("license") public val license: String,
     @SerialName("version") public val version: String? = null,
     @SerialName("path") public val path: String? = null,
-    /** Running, stopped (Toskar starts it when a visit needs it), or remote (another computer's, left to whoever runs it). */
+    /** Running, stopped (Toskar starts it when a visit needs it), remote (another computer's, left to whoever runs it), or unreachable (another computer's, and nothing answers there). */
     @SerialName("gateway") public val gateway: String? = null,
     @SerialName("problem") public val problem: String? = null,
+)
+
+/** A camera beside the connection's own, as the app shows it: never its password. */
+@Serializable
+public data class ConnectorStatusCameras @JvmOverloads constructor(
+    /** What its devices have after the @, such as c1 in camera@c1. */
+    @SerialName("id") public val id: String,
+    @SerialName("account") public val account: String,
+    @SerialName("values") public val values: Map<String, String>,
+    @SerialName("error") public val error: String? = null,
+)
+
+@Serializable
+public data class CameraMotionPositions @JvmOverloads constructor(
+    @SerialName("id") public val id: Long,
+    @SerialName("name") public val name: String,
 )
 
 /** A computer in a network. */
@@ -4951,6 +6222,54 @@ public data class JoinResultNode @JvmOverloads constructor(
     @SerialName("fingerprint") public val fingerprint: String? = null,
 )
 
+@Serializable
+public data class MCPBundleFields @JvmOverloads constructor(
+    @SerialName("key") public val key: String,
+    @SerialName("label") public val label: String,
+    @SerialName("help") public val help: String? = null,
+    @SerialName("secret") public val secret: Boolean? = null,
+    @SerialName("optional") public val optional: Boolean? = null,
+    @SerialName("placeholder") public val placeholder: String? = null,
+    @SerialName("default") public val default: String? = null,
+    /** text, folder, file, folders (one per line), number, or switch ("true" when on). */
+    @SerialName("kind") public val kind: String? = null,
+    /** A secret the installed version has. Left blank it stays (contract 1.213). */
+    @SerialName("kept") public val kept: Boolean? = null,
+)
+
+@Serializable
+public data class MCPBundleTools @JvmOverloads constructor(
+    @SerialName("name") public val name: String,
+    @SerialName("description") public val description: String? = null,
+)
+
+@Serializable
+public data class MCPBundleFolders @JvmOverloads constructor(
+    @SerialName("label") public val label: String,
+    @SerialName("write") public val write: Boolean,
+    /** One the installed version didn't use, or only read (contract 1.213). */
+    @SerialName("new") public val new: Boolean? = null,
+)
+
+/** Set for a source installed from an MCP bundle (contract 1.210). */
+@Serializable
+public data class MCPServerPlugin @JvmOverloads constructor(
+    @SerialName("version") public val version: String,
+    /** It runs in a sandbox (contract 1.211). */
+    @SerialName("sandboxed") public val sandboxed: Boolean,
+    /** All it may reach in the sandbox (contract 1.211). */
+    @SerialName("network") public val network: List<String>,
+    @SerialName("author") public val author: String? = null,
+    /** Who signed it, when an authority this computer trusts vouches for the name (contract 1.214). */
+    @SerialName("publisher") public val publisher: String? = null,
+    /** The rules here don't let it run: listed is one that isn't on the list (contract 1.215). Known values: `off`, `listed`; others may be added. */
+    @SerialName("blocked") public val blocked: String? = null,
+    /** Its name in the directory, when it's there (contract 1.218). */
+    @SerialName("listed") public val listed: String? = null,
+    /** The version the directory has, when it's later than this one. Download it with POST /api/v1/mcp/directory/bundle (contract 1.218). */
+    @SerialName("newer") public val newer: String? = null,
+)
+
 /** An environment variable or header; secret values show only their last four characters. */
 @Serializable
 public data class MCPServerEnv @JvmOverloads constructor(
@@ -4967,6 +6286,12 @@ public data class MCPServerHeaders @JvmOverloads constructor(
     @SerialName("secret") public val secret: Boolean,
 )
 
+@Serializable
+public data class MCPServerEvents @JvmOverloads constructor(
+    @SerialName("name") public val name: String,
+    @SerialName("description") public val description: String? = null,
+)
+
 /** One of a source's tools. */
 @Serializable
 public data class MCPServerTools @JvmOverloads constructor(
@@ -4979,6 +6304,8 @@ public data class MCPServerTools @JvmOverloads constructor(
     @SerialName("policy") public val policy: String,
     @SerialName("changed") public val changed: Boolean,
     @SerialName("enabled") public val enabled: Boolean,
+    /** A tool only the source's own page uses, and never the model (#587, contract 1.216). */
+    @SerialName("page_only") public val pageOnly: Boolean? = null,
 )
 
 /** A computer in a network. */
@@ -5012,6 +6339,8 @@ public data class NewsItems @JvmOverloads constructor(
     @SerialName("source") public val source: NewsItemsSource,
     /** The catalog model it's about, so an Admin can install it. */
     @SerialName("model_id") public val modelId: String? = null,
+    /** Set when title and summary are this computer's translation (contract 1.196). */
+    @SerialName("translated") public val translated: Boolean? = null,
 )
 
 /** The daemon's own memory and background work at a moment. */
@@ -5345,6 +6674,21 @@ public data class NodeToolProvidersProviders @JvmOverloads constructor(
 )
 
 @Serializable
+public data class OpenAICompletionChoices @JvmOverloads constructor(
+    @SerialName("text") public val text: String,
+    @SerialName("index") public val index: Long,
+    /** stop, or length at max_tokens */
+    @SerialName("finish_reason") public val finishReason: String? = null,
+)
+
+@Serializable
+public data class OpenAICompletionUsage @JvmOverloads constructor(
+    @SerialName("prompt_tokens") public val promptTokens: Long? = null,
+    @SerialName("completion_tokens") public val completionTokens: Long? = null,
+    @SerialName("total_tokens") public val totalTokens: Long? = null,
+)
+
+@Serializable
 public data class OpenAIChatCompletionChoices @JvmOverloads constructor(
     @SerialName("index") public val index: Long,
     @SerialName("message") public val message: OpenAIChatCompletionChoicesMessage,
@@ -5428,6 +6772,13 @@ public data class AddMCPServerRequestImport @JvmOverloads constructor(
 )
 
 @Serializable
+public data class ShareProjectRequestMembers @JvmOverloads constructor(
+    @SerialName("person_id") public val personId: String,
+    /** Known values: `view`, `chat`; others may be added. */
+    @SerialName("access") public val access: String,
+)
+
+@Serializable
 public data class UpdateAIRequestAdvanced @JvmOverloads constructor(
     /** Known values: `lora`, `qlora`; others may be added. */
     @SerialName("method") public val method: String? = null,
@@ -5471,6 +6822,11 @@ public data class OpenaiChatCompletionsRequestResponseFormat @JvmOverloads const
 /** include_usage ends a stream with a chunk of no choices and the usage (contract 1.58) */
 @Serializable
 public data class OpenaiChatCompletionsRequestStreamOptions @JvmOverloads constructor(
+    @SerialName("include_usage") public val includeUsage: Boolean? = null,
+)
+
+@Serializable
+public data class OpenaiCompletionsRequestStreamOptions @JvmOverloads constructor(
     @SerialName("include_usage") public val includeUsage: Boolean? = null,
 )
 
